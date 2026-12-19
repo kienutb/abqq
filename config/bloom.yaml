@@ -1,0 +1,46 @@
+# Cấu hình 6 mức nhận thức Bloom và tỷ lệ phân bổ mặc định
+# Nguồn: Biểu mẫu BM-01 của Nhà trường
+
+version: "1.0.0"
+
+levels:
+  - id: "nho"
+    name: "Nhớ"
+    order: 1
+    code: "1"
+    description: "Nhận biết, nhớ lại thông tin, định nghĩa, thuật ngữ"
+  - id: "hieu"
+    name: "Hiểu"
+    order: 2
+    code: "2"
+    description: "Giải thích, phân biệt, tóm tắt, diễn đạt lại"
+  - id: "van_dung"
+    name: "Vận dụng"
+    order: 3
+    code: "3"
+    description: "Áp dụng kiến thức, quy tắc, công thức vào tình huống cụ thể"
+  - id: "phan_tich"
+    name: "Phân tích"
+    order: 4
+    code: "4"
+    description: "Phân rã vấn đề thành các bộ phận, tìm nguyên nhân, so sánh"
+  - id: "danh_gia"
+    name: "Đánh giá"
+    order: 5
+    code: "5"
+    description: "Đưa ra nhận định, bảo vệ quan điểm dựa trên tiêu chí chuẩn"
+  - id: "sang_tao"
+    name: "Sáng tạo"
+    order: 6
+    code: "6"
+    description: "Thiết kế, xây dựng, tích hợp các yếu tố thành một tổng thể mới"
+
+# Tỷ lệ phân bổ mặc định trong BM-01 (tổng = 1.0 hay 100%)
+default_distribution:
+  nho: 0.350        # 35.0%
+  hieu: 0.325       # 32.5%
+  van_dung: 0.225   # 22.5%
+  phan_tich: 0.050  # 5.0%
+  danh_gia: 0.025   # 2.5%
+  sang_tao: 0.025   # 2.5%
+

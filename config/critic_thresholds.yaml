@@ -1,0 +1,29 @@
+# Ngưỡng thẩm định chất lượng và giới hạn hệ thống
+version: "1.0.0"
+
+thresholds:
+  # Ngưỡng tương đồng cosine tối đa để coi là trùng lặp câu hỏi (0.0 - 1.0)
+  duplicate_similarity_threshold: 0.85
+  
+  # Số vòng tự sửa tối đa trước khi gắn cờ flagged
+  max_auto_repair_loops: 3
+  
+  # Tỷ lệ tối đa câu hỏi có phương án cố định ("Cả 3 đáp án trên đều đúng...")
+  max_fixed_option_percent: 0.10
+
+limits:
+  # Số luồng sinh câu hỏi đồng thời tối đa (semaphore)
+  max_concurrent_generation_tasks: 5
+  
+  # Giới hạn số câu hỏi tối đa trong một đề xuất chỉnh sửa của Agent (nếu vượt phải cảnh báo thao tác lớn)
+  edit_proposal_large_batch_threshold: 10
+  
+  # Giới hạn kích thước file upload (bytes) - mặc định 30MB
+  max_upload_size_bytes: 31457280
+  
+  # Định dạng file được phép tải lên
+  allowed_upload_extensions:
+    - ".pdf"
+    - ".docx"
+    - ".pptx"
+

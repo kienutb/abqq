@@ -1,0 +1,67 @@
+# Cấu hình vai trò và định danh các mô hình Google Gemini (Google AI Pro Free Tier)
+# Tuyệt đối không lưu API key trong file này. API key được nạp qua biến môi trường GEMINI_API_KEY
+
+version: "2.0.0"
+
+roles:
+  # Trích xuất cấu trúc đề cương và tài liệu
+  syllabus_parser:
+    model: "gemini-3.1-flash-lite"
+    fallback_models:
+      - "gemini-3.5-flash-lite"
+      - "gemini-3.6-flash"
+    temperature: 0.1
+    max_output_tokens: 8192
+
+  # Sinh câu hỏi theo ô ma trận
+  question_generator:
+    model: "gemini-3.1-flash-lite"
+    fallback_models:
+      - "gemini-3.5-flash-lite"
+      - "gemini-3.6-flash"
+      - "gemini-3.5-flash"
+      - "gemini-4-hydrogen"
+    temperature: 0.7
+    max_output_tokens: 8192
+
+  # Thẩm định độc lập: solver giải câu hỏi không nhìn đáp án gốc
+  critic_solver:
+    model: "gemini-3.1-flash-lite"
+    fallback_models:
+      - "gemini-3.5-flash-lite"
+      - "gemini-3.6-flash"
+    temperature: 0.1
+    max_output_tokens: 1024
+
+  # Thẩm định mức Bloom và cấu trúc sư phạm
+  critic_evaluator:
+    model: "gemini-3.1-flash-lite"
+    fallback_models:
+      - "gemini-3.5-flash-lite"
+      - "gemini-3.6-flash"
+    temperature: 0.1
+    max_output_tokens: 1024
+
+  # Tự động sửa câu hỏi bị flagged
+  critic_repairer:
+    model: "gemini-3.1-flash-lite"
+    fallback_models:
+      - "gemini-3.5-flash-lite"
+      - "gemini-3.6-flash"
+      - "gemini-3.5-flash"
+    temperature: 0.4
+    max_output_tokens: 4096
+
+  # Trợ lý hội thoại chỉnh sửa ma trận và ngân hàng
+  edit_agent:
+    model: "gemini-3.1-flash-lite"
+    fallback_models:
+      - "gemini-3.5-flash-lite"
+      - "gemini-3.6-flash"
+    temperature: 0.2
+    max_output_tokens: 2048
+
+  # Mô hình embedding cho chống trùng lặp và RAG
+  embedding:
+    model: "gemini-embedding-001"
+

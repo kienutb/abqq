@@ -1,0 +1,50 @@
+# Quy định về hình thức thi, thời gian và quy mô ngân hàng theo QĐ-1059
+# Điều 9, 10, 12.3, 24, 25 QĐ-1059
+
+version: "1.0.0"
+
+# Quy mô ngân hàng tối thiểu theo Điều 25
+questions_per_credit:
+  trac_nghiem: 50           # 50 câu / 1 tín chỉ
+  tu_luan_de: 3             # 3 đề / 1 tín chỉ (các đề không dùng chung câu)
+  ket_hop_de: 3             # 3 đề / 1 tín chỉ
+  van_dap_cau: 10           # 10 câu / 1 tín chỉ, và tối thiểu 10 đề cho học phần (Điều 12.3)
+  thuc_hanh_de: 10          # 10 đề / 1 học phần (chưa có biểu mẫu chính thức)
+
+# Thời gian làm bài theo Điều 10
+time_limits:
+  trac_nghiem: 60           # 60 phút
+  tu_luan_le_3tc: 60        # 60 hoặc 90 phút (học phần từ 3 tín chỉ trở xuống)
+  tu_luan_gt_3tc: 120       # 120 phút (học phần trên 3 tín chỉ)
+  van_dap:
+    chuan_bi_min_phut: 10   # 10 - 15 phút chuẩn bị
+    chuan_bi_max_phut: 15
+    tra_loi_min_phut: 5     # 5 - 10 phút trả lời mỗi thí sinh
+    tra_loi_max_phut: 10
+
+# Đề xuất mặc định cho một đề thi (Bước 3 - nhãn 'mau_truong' hoặc 'gia_dinh')
+default_exam_specs:
+  trac_nghiem:
+    so_cau_moi_de: 40
+    so_phuong_an: 4
+    thang_diem: 10.0
+  tu_luan_60p:
+    so_cau_moi_de: 4
+    diem_moi_cau: 2.5
+    thang_diem: 10.0
+  tu_luan_90p_120p:
+    so_cau_moi_de: 5
+    diem_moi_cau: 2.0
+    thang_diem: 10.0
+  tn_ket_hop_tl:
+    trac_nghiem:
+      so_cau: 20
+      diem_tong: 4.0
+    tu_luan:
+      so_cau: 3
+      diem_tong: 6.0
+    thang_diem: 10.0
+  van_dap:
+    so_cau_moi_phieu: 2
+    thang_diem: 10.0
+

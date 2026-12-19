@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  aqbb-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: aqbb-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - APP_ENV=production
+      - DEBUG=false
+      - DATABASE_URL=sqlite:////app/data/aqbb.db
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - SECRET_KEY=${SECRET_KEY:-aqbb-production-secret-change-in-env}
+      - ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173
+    volumes:
+      - aqbb_data:/app/data
+
+volumes:
+  aqbb_data:
+    driver: local
+

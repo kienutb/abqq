@@ -1,0 +1,45 @@
+"""SQLAlchemy models for Course and Syllabus."""
+
+from sqlalchemy import Column, Integer, String, Text, JSON, ForeignKey
+from sqlalchemy.orm import relationship
+from app.core.database import Base
+from app.models.base import TimestampMixin
+
+
+class CourseModel(Base, TimestampMixin):
+    """Thông tin học phần."""
+    __tablename__ = "courses"
+
+    id = Column(Integer, primary_key=True, index=True)
+    ma_hoc_phan = Column(String(50), unique=True, index=True, nullable=False)
+    ten_hoc_phan = Column(String(255), nullable=False)
+    so_tin_chi = Column(Integer, nullable=False)
+    doi_tuong = Column(String(100), nullable=True)
+    bank_version = Column(Integer, default=1, nullable=False)  # Phiên bản ngân hàng (SPEC N23)
+
+    # Relationships
+    syllabus = relationship("SyllabusModel", back_populates="course", uselist=False, cascade="all, delete-orphan")
+    modules = relationship("ModuleModel", back_populates="course", cascade="all, delete-orphan")
+    matrices = relationship("MatrixModel", back_populates="course", cascade="all, delete-orphan")
+    questions = relationship("QuestionModel", back_populates="course", cascade="all, delete-orphan")
+    exam_config = relationship("ExamConfigModel", back_populates="course", uselist=False, cascade="all, delete-orphan")
+
+
+class SyllabusModel(Base, TimestampMixin):
+    """Đề cương chi tiết học phần đã parse và xác nhận."""
+    __tablename__ = "syllabuses"
+
+    id = Column(Integer, primary_key=True, index=True)
+    course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), unique=True, nullable=False, index=True)
+    
+    file_path = Column(String(500), nullable=True)
+    file_hash = Column(String(64), nullable=True)
+    parser_version = Column(String(50), default="1.0.0")
+    
+    # Dữ liệu JSON cấu trúc
+    raw_text = Column(Text, nullable=True)
+    clos = Column(JSON, default=list, nullable=False)
+    warnings = Column(JSON, default=list, nullable=False)
+    is_confirmed = Column(Integer, default=0, nullable=False)  # 0: draft, 1: confirmed
+
+    course = relationship("CourseModel", back_populates="syllabus")
