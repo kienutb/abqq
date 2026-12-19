@@ -1,4 +1,8 @@
-# Python
+# =====================================================================
+# AQBB (Assessment Question Bank Builder) - .gitignore
+# =====================================================================
+
+# --- Python & Virtual Environments ---
 __pycache__/
 *.py[cod]
 *$py.class
@@ -7,6 +11,7 @@ __pycache__/
 env/
 venv/
 .venv/
+.venv*/
 ENV/
 build/
 develop-eggs/
@@ -23,39 +28,89 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+pip-wheel-metadata/
 
-# Secrets & Environment variables
+# --- Secrets & Environment Variables ---
 .env
+.env.*
 *.env
 !.env.example
 secrets/
 *.pem
 *.key
+*.crt
+*.p12
+credentials*.json
+*service-account*.json
+*service_account*.json
 
-# Database & Runtime data
+# --- Database, Runtime Data & Backups ---
 data/
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
+backups/
+uploads/
+exports/
+logs/
+*.log
+*.bak
 
-# Testing & Cache
+# --- Generated & Temporary Files ---
+scratch/
+output_demo/
+tmp/
+temp/
+*.tmp
+*.temp
+
+# --- Testing, Coverage & Linting Caches ---
 .pytest_cache/
 .coverage
+.coverage.*
+coverage.xml
 htmlcov/
+.mypy_cache/
+.ruff_cache/
 .tox/
 .nox/
+junit*.xml
 
-# Frontend
+# --- Frontend (Node / Vite / TypeScript) ---
+node_modules/
 frontend/node_modules/
 frontend/dist/
+frontend/dist-ssr/
 frontend/.vite/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
-# IDE & OS
+# --- MS Office Temporary Lock Files ---
+~$*.docx
+~$*.doc
+~$*.xlsx
+~$*.xls
+~$*.pptx
+~$*.ppt
+
+# --- IDE, OS & Cloud Sync (Google Drive) ---
 .vscode/
+!.vscode/extensions.json
 .idea/
 *.swp
 *.swo
 *~
 .DS_Store
 Thumbs.db
-
+desktop.ini
+ehthumbs.db
+*.lnk
+.gdoc
+.gsheet
+.gslides
