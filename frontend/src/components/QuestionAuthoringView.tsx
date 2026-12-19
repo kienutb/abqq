@@ -69,7 +69,7 @@ export const QuestionAuthoringView: React.FC<QuestionAuthoringViewProps> = ({
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [generating, setGenerating] = useState<boolean>(false);
-  const [filterModule, setFilterModule] = useState<string>('');
+  const [filterModule] = useState<string>('');
   const [filterBloom, setFilterBloom] = useState<string>('');
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 

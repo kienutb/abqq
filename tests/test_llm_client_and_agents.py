@@ -45,10 +45,16 @@ def test_aq_api_key_masking_in_logs():
 
 def test_resolve_api_key_priority_and_empty_override(monkeypatch):
     """Kiểm tra ưu tiên key: explicit -> os.environ -> Settings (.env)."""
-    # Clear os.environ override so Settings (.env) is used cleanly
+    from types import SimpleNamespace
+
+    settings = SimpleNamespace(GEMINI_API_KEY="settings-test-key")
+    monkeypatch.setattr("app.core.llm_client.get_settings", lambda: settings)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    resolved = resolve_api_key()
-    assert resolved is not None and resolved.startswith("AQ.")
+    assert resolve_api_key() == "settings-test-key"
+
+    monkeypatch.setenv("GEMINI_API_KEY", "env-test-key")
+    assert resolve_api_key() == "env-test-key"
+    assert resolve_api_key("explicit-test-key") == "explicit-test-key"
 
     # Explicit empty string forces offline mode (None)
     assert resolve_api_key("") is None

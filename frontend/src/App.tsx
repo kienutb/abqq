@@ -14,7 +14,6 @@ import { HealthCheckResponse, Syllabus } from './types';
 export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<string>('syllabus');
   const [health, setHealth] = useState<HealthCheckResponse | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
   const [activeCourseId, setActiveCourseId] = useState<number | null>(null);
   const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
   const [dataVersion, setDataVersion] = useState<number>(1);
@@ -24,11 +23,9 @@ export const App: React.FC = () => {
       .then((res) => res.json())
       .then((data: HealthCheckResponse) => {
         setHealth(data);
-        setLoading(false);
       })
       .catch((err) => {
         console.error('Lỗi kiểm tra sức khỏe hệ thống:', err);
-        setLoading(false);
       });
   }, []);
 

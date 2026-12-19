@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Syllabus, CLO, ModuleSource } from '../types';
+import { Syllabus } from '../types';
 
 interface SyllabusViewProps {
   onSyllabusConfirmed?: (courseId: number, syllabus: Syllabus) => void;

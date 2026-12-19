@@ -122,3 +122,11 @@ Sau mỗi nhiệm vụ, phải báo cáo theo cấu trúc:
 6. **Bước tiếp theo:** Nhiệm vụ tiếp theo theo đúng lộ trình.
 
 Không được báo cáo một chức năng là hoàn thành nếu mới chỉ tạo giao diện, dữ liệu giả hoặc mã khung.
+
+## 13. Bàn giao giữa Codex và Antigravity
+
+- Đầu phiên, kiểm tra git status -sb, nhánh theo dõi và git log -1. Đồng bộ bằng sync.bat khi cây làm việc sạch. Nếu có thay đổi, bảo toàn chúng và đối chiếu với bàn giao trước khi sửa.
+- Đọc PLAN.md để biết thứ tự, CURRENT_TASK.md để biết tiêu chí, docs/HANDOFF.md để biết kết quả gần nhất. Kiểm tra lại với mã nguồn và SPEC.md. Không dựa vào lịch sử chat của máy khác.
+- Một nhánh chỉ nên có một phiên chỉnh sửa tại cùng thời điểm. Nếu làm song song, dùng nhánh riêng cho từng công việc.
+- Cuối phiên, chạy test.bat, xem git diff --check, cập nhật nhiệm vụ và bàn giao. Chỉ sửa PLAN.md khi đổi mốc, CHANGELOG.md khi có thay đổi đáng ghi nhận.
+- Kiểm tra diff trước khi commit. Không đưa khóa, dữ liệu vận hành hay tài liệu nhạy cảm vào Git. Chỉ push theo phạm vi người dùng cho phép. Thông báo rõ nhánh, commit và trạng thái push.

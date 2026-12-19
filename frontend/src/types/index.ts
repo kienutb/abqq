@@ -18,11 +18,22 @@ export interface CLO {
 export interface ModuleSource {
   id: string;
   ten: string;
-  so_tiet: int;
+  so_tiet: number;
   clo_ids: string[];
   noi_dung: string;
   ma_kien_thuc: string;
   nguon_chuong: string[];
+}
+
+export type ModuleItem = ModuleSource;
+export type MatrixType = Matrix['matrix_type'];
+
+export interface ExamConfig {
+  hinh_thuc: ExamFormat;
+  thoi_gian_lam_bai_phut: number | null;
+  quy_mo_ngan_hang: Record<'trac_nghiem' | 'tu_luan' | 'van_dap', number>;
+  nguon: Record<string, string>;
+  is_confirmed: boolean;
 }
 
 export interface Syllabus {

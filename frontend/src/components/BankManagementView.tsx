@@ -63,21 +63,21 @@ export const BankManagementView: React.FC<BankManagementViewProps> = ({
   const [actualMatrix, setActualMatrix] = useState<ActualMatrixData | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
-  const [page, setPage] = useState<number>(1);
+  const [page] = useState<number>(1);
   const [pageSize] = useState<number>(30);
   const [loading, setLoading] = useState<boolean>(true);
   const [replenishing, setReplenishing] = useState<boolean>(false);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [filterModule, setFilterModule] = useState<string>('');
-  const [filterBloom, setFilterBloom] = useState<string>('');
+  const [filterModule] = useState<string>('');
+  const [filterBloom] = useState<string>('');
   const [filterStatus, setFilterStatus] = useState<string>('');
   const [filterLocked, setFilterLocked] = useState<string>('');
 
   // Modals & Editing
   const [selectedQuestion, setSelectedQuestion] = useState<Question | null>(null);
-  const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
+
   const [rejectModalQuestion, setRejectModalQuestion] = useState<Question | null>(null);
   const [rejectReason, setRejectReason] = useState<string>('');
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChatHistoryItem, ChatMessageResponse, EditProposal } from '../types';
+import { ChatHistoryItem, ChatMessageResponse } from '../types';
 
 interface AgentChatDrawerProps {
   courseId: number;

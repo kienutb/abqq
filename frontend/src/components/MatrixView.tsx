@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Matrix, MatrixType, CouncilInfo } from '../types';
+import { Matrix, MatrixType, BloomLevel, CouncilInfo } from '../types';
 
 interface MatrixViewProps {
   courseId: number;
   onMatrixApproved?: () => void;
 }
 
-const BLOOM_COLUMNS = [
+const BLOOM_COLUMNS: { id: BloomLevel; label: string }[] = [
   { id: 'nho', label: 'Nhớ (1)' },
   { id: 'hieu', label: 'Hiểu (2)' },
   { id: 'van_dung', label: 'Vận dụng (3)' },

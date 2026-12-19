@@ -4,6 +4,33 @@ Tài liệu này theo dõi tiến độ chi tiết từng giai đoạn phát tri
 
 ---
 
+## Kết quả sau P0.0
+
+Theo dõi ưu tiên tại [PLAN.md](../PLAN.md). Đã sửa lỗi TypeScript, khóa phiên bản và đổi proxy Vite sang 9000. setup.bat và test.bat đạt trên Windows với 159 kiểm thử Python và bản build React. Chờ xác minh CI và luồng trình duyệt.
+
+## Mốc ban đầu 21a7de5 trước P0.0
+
+**Chưa đủ bằng chứng phát hành.** Các bảng 00–14 bên dưới ghi nhận báo cáo ở thời điểm triển khai. Dùng kết quả mới dưới đây để quyết định công việc tiếp theo.
+
+| Kiểm tra trên Windows | Kết quả |
+|---|---|
+| Python 3.14, pytest, SQLite riêng, không khóa Gemini | Lần đầu 158 đạt, 1 lỗi do test đòi khóa cục bộ bắt đầu bằng AQ. Sau khi giả lập Settings và kiểm tra thứ tự tham số → biến môi trường → Settings, 159/159 đạt. |
+| FastAPI TestClient | GET /, /health, /api/v1/health và /docs đều trả 200. Chưa kiểm tra tương tác trình duyệt. |
+| Node 26.1.0, npm run build | TypeScript dừng trước Vite. Chưa thể xác nhận bản phát hành React. |
+| Luồng thực tế | test_e2e_real_flow.py dùng DOCX thật nhưng đi từ duyệt ma trận tới xuất BM-01 và sao lưu. Cần kiểm chứng riêng bước sinh, thẩm định và xuất danh sách câu hỏi với Gemini. |
+
+### Thứ tự thực hiện đề xuất
+
+1. **P0 — Khôi phục build React (01, 05).** Đối chiếu OpenAPI với frontend/src/types/index.ts, sửa int và các kiểu ExamConfig, ModuleItem còn thiếu. Kiểm tra khóa BloomLevel và xử lý biến thừa mà vẫn giữ kiểm tra kiểu nghiêm ngặt. Chốt khi npm run build thành công từ bản cài sạch. Lưu lockfile và chạy build cùng pytest trong CI.
+2. **P0 — Thống nhất giao diện (02–05).** Giữ dashboard tĩnh hoạt động trong khi đối chiếu chức năng với React theo SPEC. Cấu hình đích proxy Vite qua biến môi trường, mặc định 9000. Kiểm tra upload → xác nhận → sửa module → duyệt ma trận trên trình duyệt. Chỉ chuyển trang gốc sang React khi toàn bộ luồng đến xuất Word đã đạt và có cách quay lại dashboard cũ.
+3. **P1 — Đo trước khi tối ưu (06–08).** Dùng cùng đề cương và tập câu hỏi đối chứng, ghi thời gian từng bước, token, lượt retry, cache hit và số câu đạt ngay lần đầu. Đo riêng lần chạy có và không có cache. So sánh BM25 hiện tại trong app/services/material/retriever.py với Gemini embedding + FAISS theo SPEC bằng tỷ lệ tìm đúng nguồn trong top 5 và độ trễ. Chỉ tăng mức song song khi không tăng lỗi giới hạn API, trùng mã hoặc sai số lượng theo ô.
+4. **P1 — Kiểm chứng quy trình duyệt và khôi phục (09–12).** Đối chiếu yêu cầu checkpoint LangGraph và xuất docxtpl với mã thực thi, vì khai báo thư viện chưa chứng minh đã tích hợp. Thử khởi động lại khi chờ duyệt, hủy đề xuất, áp dụng và hoàn tác. Xác nhận không ghi trước khi duyệt, không sửa câu khóa và không mất lịch sử. Ghi quyết định kiến trúc trước khi thay đổi lưu trữ.
+5. **P2 — Nghiệm thu lại (13–14).** Chạy luồng có Gemini riêng trên tài liệu đã được phép sử dụng. Kiểm tra ma trận đề không vượt ngân hàng từng ô, tổng tỷ lệ 100%, số câu duyệt khớp Mục 6 và đáp án khớp Word. Mở cả hai tệp, kiểm tra ngắt trang và bảng theo mẫu gốc. Thử phục hồi bản sao vào thư mục mới. Ghi commit, lệnh, kết quả và lỗi còn lại vào ACCEPTANCE_REPORT.md trước khi kết luận đạt.
+
+**NEEDS_CONFIRMATION** — Đối chiếu QĐ-1059 và mẫu gốc với đơn vị phụ trách về loại câu, mã mức độ, cột cố định, thang điểm và số câu mặc định. Theo dõi tại [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md). Giữ nguyên SPEC và quy tắc nghiệp vụ trong đợt rà soát này.
+
+## Hồ sơ triển khai trước đợt rà soát
+
 ## 1. Bounded Contexts & Kiến trúc hệ thống
 
 ```
