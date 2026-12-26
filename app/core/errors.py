@@ -22,6 +22,9 @@ class ErrorResponse(BaseModel):
     correlation_id: Optional[str] = Field(default=None, description="Mã định danh phiên theo dõi lỗi")
 
 
+ApiErrorEnvelope = ErrorResponse
+
+
 class AQBBException(Exception):
     """Lớp cơ sở cho toàn bộ Exception nghiệp vụ trong AQBB."""
     def __init__(self, code: str, message: str, status_code: int = status.HTTP_400_BAD_REQUEST, details: Any = None):

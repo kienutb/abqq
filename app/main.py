@@ -4,8 +4,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from pydantic.json_schema import models_json_schema
 from app.api.middleware import CorrelationIdMiddleware
 from app.api.router import api_router
 from app.core.config import get_settings
@@ -42,8 +44,8 @@ def create_app() -> FastAPI:
     """Tạo và cấu hình ứng dụng FastAPI."""
     app = FastAPI(
         title="AQBB — Assessment Question Bank Builder API",
-        description="API phục vụ xây dựng ngân hàng câu hỏi thi theo QĐ-1059 và chuẩn BM-NHCHT-01",
-        version="1.0.0",
+        description="API phục vụ xây dựng ngân hàng câu hỏi thi theo QĐ-1059 và chuẩn BM-NHCHT-01..04",
+        version="2.0.0",
         lifespan=lifespan,
     )
 
@@ -74,6 +76,42 @@ def create_app() -> FastAPI:
         @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
         async def serve_index():
             return FileResponse(static_dir / "index.html")
+
+    def custom_openapi():
+        if app.openapi_schema:
+            return app.openapi_schema
+        schema = get_openapi(
+            title=app.title,
+            version=app.version,
+            description=app.description,
+            routes=app.routes,
+        )
+        from app.core.errors import ErrorResponse
+        from app.schemas.acceptance import ExportVerifyResponse, N13CheckItem
+        from app.schemas.council import CouncilPerson
+        from app.schemas.matrix import Matrix, MatrixRow, RejectMatrixRequest
+
+        _, extra_defs = models_json_schema(
+            [
+                (ErrorResponse, "serialization"),
+                (CouncilPerson, "serialization"),
+                (ExportVerifyResponse, "serialization"),
+                (N13CheckItem, "serialization"),
+                (Matrix, "serialization"),
+                (MatrixRow, "serialization"),
+                (RejectMatrixRequest, "serialization"),
+            ],
+            ref_template="#/components/schemas/{model}",
+        )
+        comp_schemas = schema.setdefault("components", {}).setdefault("schemas", {})
+        for name, definition in extra_defs.get("$defs", {}).items():
+            comp_schemas.setdefault(name, definition)
+        if "ErrorResponse" in comp_schemas:
+            comp_schemas.setdefault("ApiErrorEnvelope", comp_schemas["ErrorResponse"])
+        app.openapi_schema = schema
+        return app.openapi_schema
+
+    app.openapi = custom_openapi
 
     return app
 

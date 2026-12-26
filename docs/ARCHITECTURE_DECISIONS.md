@@ -61,3 +61,50 @@ Tài liệu ghi nhận các quyết định kiến trúc quan trọng cho dự �
   - Giữ nguyên toàn bộ cấu trúc bảng và định dạng của mẫu gốc.
   - Sau khi render file, chạy một bước hậu kiểm (Post-export verification) bằng code để đọc lại file DOCX, kiểm tra lại số dòng, các phép cộng tổng và mã câu hỏi trước khi trả về cho người dùng.
 * **Hệ quả:** Đảm bảo 100% tuân thủ thể thức văn bản hành chính của Nhà trường.
+
+---
+
+## ADR-007: Xác thực & Phân quyền Đa vai trò (Multi-Role RBAC & Course Assignment)
+* **Bối cảnh:** Đợt rà soát toàn diện (26/12/2026) phát hiện toàn bộ 80 API endpoint chưa có xác thực/phân quyền (`user_id` hardcode `"giang_vien"`, `"hoi_dong"`, `"admin"`), tồn tại lỗ hổng cross-course IDOR ở `proposals/{id}/apply|reject` và `agent/history`, và lỗ hổng vượt khóa câu hỏi ở `PUT /questions/{id}`.
+* **Quyết định:**
+  - Triển khai xác thực local lưu SQLite (quản lý qua **Alembic migrations**) với bảng `users` (`role`: `giang_vien | hoi_dong | admin`) và bảng `course_members` (gán vai trò theo học phần: `chu_tri | bien_soan | chu_tich | phan_bien | thu_ky | uy_vien`).
+  - Mật khẩu băm bằng `argon2` hoặc `bcrypt`. Phiên đăng nhập sử dụng JWT access token lưu trong `HttpOnly` cookie (kèm kiểm tra `X-CSRF-Token` chống CSRF khi xác thực bằng cookie) và hỗ trợ `Authorization: Bearer <token>` cho kiểm thử/API client.
+  - Mọi endpoint ghi dữ liệu phải kiểm tra đồng thời vai trò hệ thống, tư cách thành viên học phần (chống IDOR) và trạng thái khóa `is_locked`. Toàn bộ `AuditLogModel` và `EditProposalModel` ghi `user_id`/`user_name` thật từ phiên đăng nhập.
+  - Cấm tự tạo dữ liệu giả ở môi trường thực; tài khoản thử nghiệm (`[DEMO]`) chỉ được seed khi `SEED_DEMO_USERS=true` trong cấu hình phát triển.
+* **Hệ quả:** Tuân thủ đầy đủ `AGENTS.md §8`, `SPEC N8` và `SPEC N24`; mở đường triển khai quy trình phản biện/nghiệm thu nhiều thành viên (BM-02, BM-03, BM-04).
+
+---
+
+## ADR-008: Chuẩn hóa Trọn bộ Hồ sơ Nghiệm thu (`BM-NHCHT-01..04`) bằng `docxtpl` & Metadata Thống nhất
+* **Bối cảnh:** Mã nguồn cũ dùng raw `python-docx` thay vì `docxtpl`, bỏ qua `templates/BM-01.template.docx`, làm hỏng CLO ≥ 3, ghi đè mất tiêu đề Mục 4, giữ nguyên ghi chú dữ liệu mẫu, không kiểm tra tổng thực tế trong `verifier.py`, và chưa triển khai 3 biểu mẫu đã có sẵn (`BM-NHCHT-02`, `BM-NHCHT-03`, `BM-NHCHT-04`).
+* **Quyết định:**
+  - Chuẩn hóa bộ Jinja2 templates `templates/BM-01.template.docx`, `templates/BM-02.template.docx`, `templates/BM-03.template.docx`, `templates/BM-04.template.docx` (giữ nguyên file gốc của Trường trong `templates/` làm bản tham chiếu bất biến).
+  - Toàn bộ exporter dùng `docxtpl`, luôn tắt ghi chú dữ liệu mẫu (`show_sample_note=False`), render động N CLO / N giảng viên / N thành viên hội đồng / N dòng giải trình, và **gắn metadata `Author` + `Last Modified By` = `"Phan Trung Kiên"`** cho mọi file `.docx` xuất ra.
+  - Cột `"Loại câu"` của `Mau_TracNghiem.docx` mặc định để trống `""` (theo xác nhận Q-001).
+  - Mọi phép tính bảng điểm BM-02 (thang 100: 30/30/20/10/10), điểm trung bình cộng BM-03 (tính từ các phiếu BM-02 đã nộp), tổng hàng/cột và tỷ lệ 100.0% ở BM-01 (Mục 5 & Mục 6) đều do **code thuần Python** thực hiện (SPEC N5).
+  - `verifier.py` hậu kiểm độc lập bắt buộc kiểm chứng số module, tổng từng hàng/cột, tổng 100.0%, đối chiếu chính xác `expected_total_questions`, kiểm tra file MCQ/Essay/Oral tương ứng và kiểm tra đủ tiêu chí **Điều 24.2 QĐ-1059 (N13)**.
+* **Hệ quả:** Xuất trọn bộ hồ sơ nghiệm thu đúng thể thức Trường Đại học Tây Bắc, không còn lỗi vỡ layout hay lệch số học.
+
+---
+
+## ADR-009: Định tuyến Model Gemini Thực nghiệm, Vector RAG (`FAISS`) & LangGraph Edit Agent
+* **Bối cảnh:** Benchmark thực tế ngày `26/12/2026` chỉ ra nhiều model cũ/thử nghiệm gặp lỗi `404`, `429`, `504`, `503`; đồng thời các phân hệ RAG, Chống trùng lặp, Ingestion PDF và Edit Agent chưa bám sát công nghệ đặc tả trong `SPEC.md` (thiếu Gemini File API, thiếu Embedding + FAISS, thiếu LangGraph checkpoint/interrupt và native function calling).
+* **Quyết định:**
+  - Cập nhật `config/models.yaml` theo chuỗi model đã benchmark `PASS` trực tiếp ngày `26/12/2026`:
+    - Sinh câu hỏi / tự sửa / edit agent: `gemini-helium` → `["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"]`.
+    - Parse đề cương / solver / bloom evaluator: `gemini-3.5-flash-lite` → `["gemini-helium", "gemini-3.1-flash-lite", "gemini-3.6-flash"]`.
+    - Embedding: `gemini-embedding-2` (`dim=3072`) → `["gemini-embedding-001"]` (`dim=3072`).
+  - Nâng cấp Ingestion PDF dùng **Gemini File API** cho PDF scan/bảng phức tạp (thực thi qua `asyncio.to_thread` để không chặn event loop).
+  - Triển khai **Vector RAG + Chống trùng lặp bằng `gemini-embedding-2` + `faiss-cpu`** (fallback BM25 có cảnh báo tường minh khi offline, **tuyệt đối không chèn câu hỏi Hệ điều hành giả** và **không fail-open Solver** khi lỗi API).
+  - Nâng cấp AI Edit Agent dùng **LangGraph** (SQLite checkpointer + `interrupt()` tại bước duyệt `EditProposal`) kết hợp **Gemini Native Function Calling** đa bước, chạy `CriticPipeline` thật và lưu lịch sử chat/LIFO undo theo `applied_at` trong SQLite cô lập theo `course_id`.
+* **Hệ quả:** Đạt độ chính xác ngữ nghĩa và độ ổn định API cao nhất, đúng 100% kiến trúc trong `SPEC.md` và loại bỏ toàn bộ stub/silent fallback nguy hiểm.
+
+---
+
+## ADR-010: Hợp nhất React/TS/Tailwind SPA & Mô hình Multi-Agent Teamwork + Codex UI
+* **Bối cảnh:** Dự án đang bị "split-brain UI" giữa `static/index.html` (6.161 dòng monolith đang phục vụ tại `/`) và `frontend/` (React + TS ở mốc `cff9f33` đã khôi phục build nhưng vẫn thiếu 33 API endpoint và còn nhiều lỗi runtime/UX).
+* **Quyết định:**
+  - Chọn **`frontend/` (React 18 + TypeScript 5.6 strict + Tailwind CSS + React Router v6 + TanStack Query + Lucide React + Vitest/RTL)** làm giao diện duy nhất, build vào `frontend/dist/` và phục vụ trực tiếp qua FastAPI (SPA fallback, bỏ phục vụ `static/index.html` sau Wave 4).
+  - Phát triển song song theo mô hình **Contract-First**: Antigravity `/teamwork` phụ trách Backend/AI/Export/Tests (chia lane AG-W1..W4 + AG-QA theo quyền sở hữu file độc lập), **Codex** phụ trách độc quyền toàn bộ `frontend/**` trên git worktree con của dự án (`D:\coding\aqbb\.worktrees\codex-ui`, nhánh `feat/codex/ui-v2`, đã đưa vào `.gitignore`), giao tiếp qua hợp đồng đóng băng `docs/API_CONTRACT.md` và `docs/openapi.json`.
+  - Môi trường Python chuẩn hóa sang venv ngoài `D:\.venvs\aqbb` (Python `3.13.18`, `uv` cache `D:\.uv-cache`), chuyển dần khỏi `D:\coding\aqbb\.venv` cũ (Python 3.14) trong Wave 0 và tuyệt đối không tạo mới `.venv` trong `D:\coding\aqbb`.
+* **Hệ quả:** Chấm dứt hoàn toàn split-brain UI, tăng tốc độ phát triển gấp 3–4 lần mà không phát sinh xung đột merge.

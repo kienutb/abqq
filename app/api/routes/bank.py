@@ -11,7 +11,14 @@ from app.core.logging import get_logger
 from app.models.course import CourseModel
 from app.models.question import QuestionModel, CriticReportModel
 from app.schemas.critic import CriticReport
-from app.schemas.question import Question, QuestionType, QuestionStatus, Option, RubricItem
+from app.schemas.question import (
+    Question,
+    QuestionType,
+    QuestionStatus,
+    Option,
+    ReassignModuleRequest,
+    RubricItem,
+)
 from app.services.bank.service import (
     get_question_by_code,
     update_question,
@@ -218,6 +225,20 @@ def restore_question_endpoint(
     """Khôi phục câu hỏi từ trạng thái archived về draft."""
     res_q = restore_question(course_id, question_code, db=db)
     return _to_question_schema(res_q, db)
+
+
+@router.post("/questions/{question_code}/reassign-module", status_code=status.HTTP_200_OK, response_model=Question)
+def reassign_question_module_endpoint(
+    course_id: int,
+    question_code: str,
+    req: ReassignModuleRequest,
+) -> Question:
+    """Chuyển câu hỏi sang module mới, giữ nguyên mã định danh bất biến (v2 contract stub, Wave 1)."""
+    raise AQBBException(
+        code="NOT_IMPLEMENTED",
+        message="Tính năng chuyển module cho câu hỏi đang được hoàn thiện ở Wave 1.",
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    )
 
 
 @router.get("/actual-matrix", status_code=status.HTTP_200_OK)

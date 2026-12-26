@@ -22,6 +22,8 @@ class MatrixStatus(str, Enum):
 class MatrixRow(BaseSchema):
     """Một hàng trong ma trận (tương ứng 1 Module)."""
     module_id: str = Field(..., description="Mã module (M1, M2...)")
+    ten_module: str = Field(default="", description="Tên module hiển thị trong Mục 5 BM-01")
+    ma_kien_thuc: str = Field(default="", description="Mã kiến thức (C1, C2...)")
     clo_ids: List[str] = Field(default_factory=list, description="Danh sách CLO liên quan")
     # Số câu tại 6 mức Bloom
     bloom: Dict[str, int] = Field(
@@ -59,4 +61,14 @@ class Matrix(BaseSchema):
     )
     ti_le_tong: float = Field(default=100.0, description="Tổng các tỉ lệ % (phải bằng 100.0% theo SPEC N4)")
     status: MatrixStatus = Field(default=MatrixStatus.DRAFT, description="Trạng thái duyệt ma trận")
+
+
+class BloomDistributionRequest(BaseSchema):
+    """Payload cập nhật phân bổ tỉ lệ 6 mức Bloom."""
+    bloom_distribution: Dict[str, float] = Field(..., description="Tỷ lệ phân bổ 6 mức Bloom, tổng = 1.0")
+
+
+class RejectMatrixRequest(BaseSchema):
+    """Payload từ chối ma trận kèm lý do."""
+    reason: str = Field(default="Cần chỉnh sửa lại", description="Lý do từ chối ma trận")
 

@@ -16,7 +16,14 @@ from app.models.course import CourseModel
 from app.models.material import MaterialModel, MaterialChunkModel
 from app.models.matrix import ModuleModel
 from app.models.proposal import AuditLogModel
-from app.schemas.material import MaterialInfo, MaterialChunk, RetrievalQuery, RetrievalResult, MaterialFileType
+from app.schemas.material import (
+    MaterialInfo,
+    MaterialChunk,
+    RetrievalQuery,
+    RetrievalResult,
+    MaterialFileType,
+    UpdateChunkMappingRequest,
+)
 from app.services.ingestion.file_manager import sanitize_filename
 from app.services.material.extractor import extract_material_chunks
 from app.services.material.matcher import match_chunk_to_module
@@ -243,4 +250,19 @@ def get_material_chunks_endpoint(
         )
         for c in chunks
     ]
+
+
+@router.put("/{material_id}/chunks/{chunk_id}", status_code=status.HTTP_200_OK, response_model=MaterialChunk)
+def update_material_chunk_mapping_endpoint(
+    course_id: int,
+    material_id: int,
+    chunk_id: int,
+    req: UpdateChunkMappingRequest,
+) -> MaterialChunk:
+    """Gán lại module/CLO cho chunk và gỡ cờ needs_review (v2 contract stub, Wave 1)."""
+    raise AQBBException(
+        code="NOT_IMPLEMENTED",
+        message="Tính năng gán lại module cho chunk đang được hoàn thiện ở Wave 1.",
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    )
 

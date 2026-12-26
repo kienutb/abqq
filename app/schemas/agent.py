@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.schemas.proposal import EditProposal, ToolAction
 
@@ -31,6 +31,10 @@ class ChatMessageResponse(BaseModel):
         ...,
         description="Phân loại phản hồi: 'answer' | 'proposal' | 'clarification' | 'rejected' | 'undo'",
     )
+    intent: Optional[str] = Field(
+        default=None,
+        description="Đồng bộ chuẩn API Contract v2 với type",
+    )
     agent_type: str = Field(
         default="auto",
         description="Loại Agent chuyên trách đã xử lý ('matrix' hoặc 'bank')",
@@ -52,6 +56,12 @@ class ChatMessageResponse(BaseModel):
         description="Các câu lệnh hoặc câu hỏi gợi ý tiếp theo cho người dùng",
     )
     conversation_id: str = Field(..., description="ID phiên hội thoại hiện tại")
+
+    @model_validator(mode="after")
+    def _sync_intent(self) -> "ChatMessageResponse":
+        if not self.intent:
+            object.__setattr__(self, "intent", self.type)
+        return self
 
 
 class ChatHistoryItem(BaseModel):

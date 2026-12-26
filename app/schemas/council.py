@@ -5,6 +5,13 @@ from pydantic import Field
 from app.schemas.common import BaseSchema
 
 
+class CouncilPerson(BaseSchema):
+    """Thông tin cá nhân trong hội đồng hoặc tổ biên soạn (docs/API_CONTRACT.md)."""
+    ho_ten: str = Field(..., description="Họ và tên")
+    hoc_ham_hoc_vi: Optional[str] = Field(default=None, description="Học hàm, học vị (e.g., TS., ThS., PGS.TS.)")
+    don_vi: Optional[str] = Field(default=None, description="Bộ môn / Khoa công tác")
+
+
 class LecturerInfo(BaseSchema):
     """Thông tin giảng viên biên soạn ngân hàng câu hỏi."""
     ho_ten: str = Field(..., description="Họ và tên giảng viên")

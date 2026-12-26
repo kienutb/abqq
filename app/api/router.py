@@ -2,24 +2,32 @@
 
 from fastapi import APIRouter
 from app.api.routes import (
-    health,
-    dashboard,
-    syllabus,
-    exam_policy,
-    modules,
-    matrix,
-    council,
-    material,
-    questions,
-    critic,
-    bank,
-    export,
-    agent_proposals,
+    acceptance,
     agent_chat,
+    agent_proposals,
+    audit,
+    auth,
     backup,
+    bank,
+    council,
+    critic,
+    dashboard,
+    exam_policy,
+    export,
+    health,
+    material,
+    matrix,
+    modules,
+    questions,
+    syllabus,
+    users,
 )
 
 api_router = APIRouter()
+
+# Mount auth & user management routes (v2)
+api_router.include_router(auth.router)
+api_router.include_router(users.router)
 
 # Mount health routes
 api_router.include_router(health.router)
@@ -65,6 +73,10 @@ api_router.include_router(agent_chat.router)
 
 # Mount backup & restore routes (Prompt 13 Backup & Restore)
 api_router.include_router(backup.router)
+
+# Mount acceptance & audit log routes (v2)
+api_router.include_router(acceptance.router)
+api_router.include_router(audit.router)
 
 
 

@@ -2,7 +2,7 @@
 
 import math
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from app.schemas.critic import DuplicateEvaluation
 from app.schemas.question import Question
 

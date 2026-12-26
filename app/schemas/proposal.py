@@ -50,13 +50,22 @@ class ProposalCriticSummary(BaseSchema):
 class EditProposal(BaseSchema):
     """Bản đề xuất chỉnh sửa do AI Agent tạo ra sau lượt chạy Dry-run (SPEC lines 191-202)."""
     id: str = Field(..., description="Mã định danh duy nhất của proposal")
+    course_id: Optional[int] = Field(default=None, description="ID học phần liên kết")
     lenh_goc: str = Field(..., description="Yêu cầu tự nhiên ban đầu của người dùng")
     pham_vi: ProposalScope = Field(..., description="Phạm vi thay đổi: ma_tran, ngan_hang, ca_hai")
     thao_tac: List[ToolAction] = Field(default_factory=list, description="Danh sách các lệnh công cụ dự kiến thực thi")
     diff: ProposalDiff = Field(default_factory=ProposalDiff, description="Bản so sánh dữ liệu trước và sau")
     canh_bao: List[str] = Field(default_factory=list, description="Các cảnh báo tác động (ví dụ thay đổi >10 câu, ma trận mất duyệt)")
     critic: ProposalCriticSummary = Field(default_factory=ProposalCriticSummary, description="Tóm tắt chất lượng critic các câu liên quan")
+    requires_large_batch_confirm: bool = Field(default=False, description="True nếu tác động >= 10 câu hoặc có archive (SPEC N19)")
+    affected_question_count: int = Field(default=0, ge=0, description="Số câu hỏi bị tác động")
     trang_thai: ProposalStatus = Field(default=ProposalStatus.PENDING, description="Trạng thái đề xuất")
     nguoi_dung: str = Field(default="system", description="Tên giảng viên hoặc tài khoản thực hiện")
     thoi_gian: datetime = Field(default_factory=datetime.utcnow, description="Thời điểm tạo đề xuất")
+    applied_at: Optional[datetime] = Field(default=None, description="Thời điểm áp dụng phục vụ kiểm tra LIFO Undo")
+
+
+class ApplyProposalRequest(BaseSchema):
+    """Payload xác nhận áp dụng đề xuất (hỗ trợ xác nhận lớp 2 N19)."""
+    confirm_large_batch: bool = Field(default=False)
 

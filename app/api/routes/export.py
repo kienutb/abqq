@@ -62,6 +62,49 @@ def export_bm01_endpoint(course_id: int, db: Session = Depends(get_db)):
     )
 
 
+@router.get("/bm02/{review_id}")
+def export_bm02_endpoint(course_id: int, review_id: int):
+    """Xuất Phiếu nhận xét BM-NHCHT-02 (.docx) (v2 contract stub, Wave 2)."""
+    raise AQBBException(
+        code="NOT_IMPLEMENTED",
+        message="Tính năng xuất biểu mẫu BM-NHCHT-02 đang được hoàn thiện ở Wave 2.",
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    )
+
+
+@router.get("/bm03")
+def export_bm03_endpoint(course_id: int):
+    """Xuất Biên bản họp hội đồng BM-NHCHT-03 (.docx) (v2 contract stub, Wave 2)."""
+    raise AQBBException(
+        code="NOT_IMPLEMENTED",
+        message="Tính năng xuất biểu mẫu BM-NHCHT-03 đang được hoàn thiện ở Wave 2.",
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    )
+
+
+@router.get("/bm04")
+def export_bm04_endpoint(course_id: int):
+    """Xuất Báo cáo chỉnh sửa sau nghiệm thu BM-NHCHT-04 (.docx) (v2 contract stub, Wave 2)."""
+    raise AQBBException(
+        code="NOT_IMPLEMENTED",
+        message="Tính năng xuất biểu mẫu BM-NHCHT-04 đang được hoàn thiện ở Wave 2.",
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    )
+
+
+@router.get("/acceptance-bundle")
+def export_acceptance_bundle_endpoint(
+    course_id: int,
+    only_approved: bool = Query(default=True, description="Chỉ xuất câu hỏi đã duyệt"),
+):
+    """Xuất trọn bộ hồ sơ nghiệm thu ZIP (BM-01..04 + Câu hỏi) (v2 contract stub, Wave 2)."""
+    raise AQBBException(
+        code="NOT_IMPLEMENTED",
+        message="Tính năng xuất gói hồ sơ nghiệm thu đang được hoàn thiện ở Wave 2.",
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    )
+
+
 @router.get("/questions")
 def export_questions_endpoint(
     course_id: int,

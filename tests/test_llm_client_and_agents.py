@@ -69,14 +69,17 @@ def test_model_chains_avoid_deprecated_25_and_unstable_38(monkeypatch):
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
 
     gen_chain = get_model_chain_for_role("question_generator")
-    assert gen_chain[0] == "gemini-3.1-flash-lite"
+    assert gen_chain[0] == "gemini-helium"
     assert "gemini-3.5-flash-lite" in gen_chain
+    assert "gemini-3.1-flash-lite" in gen_chain
     assert "gemini-3.6-flash" in gen_chain
     assert "gemini-2.5-flash" not in gen_chain
+    assert "gemini-3.5-flash" not in gen_chain
 
     fast_chain = get_model_chain_for_role("critic_solver")
-    assert fast_chain[0] == "gemini-3.1-flash-lite"
-    assert "gemini-3.5-flash-lite" in fast_chain
+    assert fast_chain[0] == "gemini-3.5-flash-lite"
+    assert "gemini-helium" in fast_chain
+    assert "gemini-3.1-flash-lite" in fast_chain
 
 
 def test_generate_content_with_fallback_rotates_on_503_504(monkeypatch):

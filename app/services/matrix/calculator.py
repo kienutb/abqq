@@ -2,7 +2,7 @@
 SPEC N3, N4, N5, N6 & AGENTS.md N5: No LLM calculation, 100% deterministic code.
 """
 
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from app.core.config import get_app_config
 from app.core.errors import MatrixConstraintException, AQBBException
 from app.schemas.common import BloomLevel

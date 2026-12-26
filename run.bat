@@ -31,9 +31,10 @@ echo.
 REM 1. Tim Python Virtualenv hop le (co san uvicorn)
 set "PYTHON_CMD="
 if defined AQBB_PYTHON call :try_python "%AQBB_PYTHON%"
+if not defined PYTHON_CMD call :try_python "D:\.venvs\aqbb\Scripts\python.exe"
+if not defined PYTHON_CMD call :try_python "%PROJECT_DIR%\.venv\Scripts\python.exe"
 if not defined PYTHON_CMD call :try_python "C:\venvs\aqbb\Scripts\python.exe"
 if not defined PYTHON_CMD call :try_python "%LOCALAPPDATA%\AQBB\.venv\Scripts\python.exe"
-if not defined PYTHON_CMD call :try_python "%PROJECT_DIR%\.venv\Scripts\python.exe"
 if not defined PYTHON_CMD call :try_python "%PROJECT_DIR%\..\nhcht\.venv\Scripts\python.exe"
 if not defined PYTHON_CMD (
     for /f "delims=" %%P in ('where python 2^>nul') do (

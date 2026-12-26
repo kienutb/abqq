@@ -99,6 +99,9 @@ pnpm-debug.log*
 ~$*.pptx
 ~$*.ppt
 
+# --- Git Worktrees (Multi-Agent) ---
+.worktrees/
+
 # --- IDE, OS & Cloud Sync (Google Drive) ---
 .vscode/
 !.vscode/extensions.json

@@ -41,6 +41,35 @@ from app.schemas.proposal import (
     ProposalDiff,
     ProposalCriticSummary,
 )
+from app.schemas.user import (
+    UserRole,
+    CourseRole,
+    User,
+    UserCreateRequest,
+    UserUpdateRequest,
+    LoginRequest,
+    AuthTokenResponse,
+    AuthMeResponse,
+    CourseMember,
+    CourseMembersUpdateRequest,
+)
+from app.schemas.acceptance import (
+    ReviewVerdictBM02,
+    MinutesConclusionBM03,
+    ReviewStatusBM02,
+    MinutesStatusBM03,
+    RevisionApprovalStatusBM04,
+    CouncilReviewBM02,
+    CouncilReviewCreateRequest,
+    CouncilMinutesBM03,
+    CouncilMinutesUpdateRequest,
+    RevisionItemBM04,
+    RevisionReportBM04,
+    RevisionReportUpdateRequest,
+    N13CheckItem,
+    ExportVerifyResponse,
+)
+from app.schemas.audit import AuditLogItem, AuditLogListResponse
 
 __all__ = [
     "BaseSchema",

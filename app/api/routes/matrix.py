@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.errors import AQBBException
-from app.schemas.matrix import Matrix, MatrixType
+from app.schemas.matrix import BloomDistributionRequest, Matrix, MatrixType
 from app.services.matrix.bm01_importer import import_bm01_matrices
 from app.services.matrix.service import (
     generate_matrices_for_course,
@@ -64,6 +64,19 @@ def generate_matrices_endpoint(course_id: int, db: Session = Depends(get_db)) ->
         "bank_matrix": bank_m.model_dump(),
         "exam_matrix": exam_m.model_dump(),
     }
+
+
+@router.put("/bloom-distribution", status_code=status.HTTP_200_OK)
+def update_bloom_distribution_endpoint(
+    course_id: int,
+    req: BloomDistributionRequest,
+) -> Dict[str, Any]:
+    """Cập nhật tỷ lệ phân bổ Bloom 6 mức và tính lại ma trận (v2 contract stub, Wave 1)."""
+    raise AQBBException(
+        code="NOT_IMPLEMENTED",
+        message="Tính năng cấu hình tỷ lệ Bloom tùy chỉnh đang được hoàn thiện ở Wave 1.",
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    )
 
 
 @router.put("/cell", status_code=status.HTTP_200_OK)

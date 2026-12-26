@@ -13,7 +13,13 @@ from app.models.material import MaterialModel
 from app.models.matrix import ModuleModel, ExamConfigModel, MatrixModel
 from app.models.proposal import AuditLogModel
 from app.models.question import QuestionModel
-from app.schemas.question import Question, QuestionType, QuestionStatus, QuestionUpdate
+from app.schemas.question import (
+    DuplicatesResponse,
+    Question,
+    QuestionType,
+    QuestionStatus,
+    QuestionUpdate,
+)
 from app.services.authoring.generator import QuestionGeneratorEngine
 from app.services.authoring.id_generator import QuestionIdAllocator
 from app.services.authoring.bank_importer import import_bank_questions, recalibrate_matrices_from_bank
@@ -123,6 +129,19 @@ def get_matrix_progress_endpoint(
         "completion_rate": round((total_actual / total_planned * 100), 2) if total_planned > 0 else 0.0,
         "rows": progress_rows,
     }
+
+
+@router.get("/duplicates", status_code=status.HTTP_200_OK, response_model=DuplicatesResponse)
+def get_duplicate_questions_endpoint(
+    course_id: int,
+    threshold: float = Query(default=0.85, ge=0.0, le=1.0, description="Ngưỡng tương đồng cosine"),
+) -> DuplicatesResponse:
+    """Liệt kê các cặp câu hỏi nghi ngờ trùng lặp trong ngân hàng (v2 contract stub, Wave 1)."""
+    raise AQBBException(
+        code="NOT_IMPLEMENTED",
+        message="Tính năng liệt kê cặp câu hỏi trùng lặp đang được hoàn thiện ở Wave 1.",
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    )
 
 
 @router.get("/{question_id}", status_code=status.HTTP_200_OK, response_model=Question)

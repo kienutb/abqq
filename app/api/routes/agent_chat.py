@@ -71,34 +71,40 @@ def bank_agent_chat_endpoint(
 @router.get("/agents", status_code=status.HTTP_200_OK)
 def list_available_agents_endpoint(course_id: int) -> Dict[str, Any]:
     """Danh mục các Agent AI chuyên trách hỗ trợ giảng viên trong học phần."""
+    matrix_prompts = [
+        "Cân đối lại tỷ lệ Bloom 40-30-20-10",
+        "Tăng 2 câu Vận dụng cho Module 1",
+        "Kiểm tra ràng buộc giữa đề thi và ngân hàng",
+        "Chuyển 1 câu từ M1-Nhớ sang M1-Hiểu",
+        "Đặt tổng số câu đề thi thành 30 câu",
+    ]
+    bank_prompts = [
+        "Sửa đáp án câu đang chọn thành B",
+        "Kiểm tra các câu hỏi bị Critic gắn cờ hoặc lỗi",
+        "Tìm các câu hỏi có nguy cơ trùng lặp > 75%",
+        "Khóa bảo vệ các câu hỏi đã duyệt",
+        "Lưu trữ câu hỏi bị lỗi",
+    ]
     return {
         "course_id": course_id,
         "agents": [
             {
+                "id": "matrix",
                 "type": "matrix",
                 "name": "Trợ lý AI Ma trận Đề thi",
                 "role": "Chuyên gia Tối ưu & Cân đối Ma trận Đề thi & Ngân hàng",
                 "description": "Cân đối tỷ lệ Bloom 6 mức, kiểm tra ràng buộc số câu đề thi <= ngân hàng, điều chỉnh số câu theo từng module.",
-                "sample_prompts": [
-                    "Cân đối lại tỷ lệ Bloom 40-30-20-10",
-                    "Tăng 2 câu Vận dụng cho Module 1",
-                    "Kiểm tra ràng buộc giữa đề thi và ngân hàng",
-                    "Chuyển 1 câu từ M1-Nhớ sang M1-Hiểu",
-                    "Đặt tổng số câu đề thi thành 30 câu",
-                ],
+                "quick_commands": matrix_prompts,
+                "sample_prompts": matrix_prompts,
             },
             {
+                "id": "bank",
                 "type": "bank",
                 "name": "Trợ lý AI Ngân hàng câu hỏi",
                 "role": "Chuyên gia Biên tập & Thẩm định Ngân hàng câu hỏi",
                 "description": "Sửa nội dung và đáp án trắc nghiệm (A-D), kiểm định Critic 4 lớp, tìm câu trùng lặp, giải thích chi tiết, khóa bảo vệ.",
-                "sample_prompts": [
-                    "Sửa đáp án câu đang chọn thành B",
-                    "Kiểm tra các câu hỏi bị Critic gắn cờ hoặc lỗi",
-                    "Tìm các câu hỏi có nguy cơ trùng lặp > 75%",
-                    "Khóa bảo vệ các câu hỏi đã duyệt",
-                    "Lưu trữ câu hỏi bị lỗi",
-                ],
+                "quick_commands": bank_prompts,
+                "sample_prompts": bank_prompts,
             },
         ],
     }

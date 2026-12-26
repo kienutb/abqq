@@ -1,8 +1,8 @@
 """API routes for Edit Agent Proposals and Tool execution (Prompt 11, SPEC N18-N23)."""
 
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, Query, status
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Body, Depends, Query, status
+from pydantic import AliasChoices, BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -10,7 +10,7 @@ from app.core.errors import EntityNotFoundException
 from app.core.logging import get_logger
 from app.models.course import CourseModel
 from app.models.proposal import EditProposalModel
-from app.schemas.proposal import EditProposal
+from app.schemas.proposal import ApplyProposalRequest, EditProposal
 from app.services.agent.proposal_engine import (
     create_proposal,
     apply_proposal,
@@ -28,7 +28,11 @@ router = APIRouter(prefix="/api/v1/courses/{course_id}/proposals", tags=["Edit P
 class CreateProposalRequest(BaseModel):
     """Yêu cầu tạo đề xuất chỉnh sửa sau lượt chạy mô phỏng Dry-run."""
     lenh_goc: str = Field(..., description="Câu lệnh tự nhiên ban đầu của người dùng hoặc agent")
-    tool_actions: List[Dict[str, Any]] = Field(..., description="Danh sách các công cụ dự kiến thực thi")
+    tool_actions: List[Dict[str, Any]] = Field(
+        ...,
+        validation_alias=AliasChoices("thao_tac", "tool_actions"),
+        description="Danh sách các công cụ dự kiến thực thi",
+    )
 
 
 @router.post("/dry-run", response_model=EditProposal, status_code=status.HTTP_201_CREATED)
@@ -86,6 +90,7 @@ def get_proposal_endpoint(
 def apply_proposal_endpoint(
     course_id: int,
     proposal_id: str,
+    req: Optional[ApplyProposalRequest] = Body(default=None),
     db: Session = Depends(get_db),
 ) -> EditProposal:
     """
