@@ -1,0 +1,3869 @@
+{
+  "ApplyProposalRequest": {
+    "properties": {
+      "confirm_large_batch": {
+        "type": "boolean",
+        "default": false
+      }
+    },
+    "type": "object",
+    "title": "ApplyProposalRequest"
+  },
+  "AuditLogItem": {
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "course_id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "entity_type": {
+        "type": "string"
+      },
+      "entity_id": {
+        "type": "string"
+      },
+      "action": {
+        "type": "string"
+      },
+      "before_state": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "after_state": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "user_id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "type": "object",
+    "required": [
+      "id",
+      "entity_type",
+      "entity_id",
+      "action",
+      "user_id",
+      "created_at"
+    ],
+    "title": "AuditLogItem"
+  },
+  "AuditLogListResponse": {
+    "properties": {
+      "total": {
+        "type": "integer"
+      },
+      "page": {
+        "type": "integer"
+      },
+      "page_size": {
+        "type": "integer"
+      },
+      "items": {
+        "items": {
+          "$ref": "#/components/schemas/AuditLogItem"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "required": [
+      "total",
+      "page",
+      "page_size"
+    ],
+    "title": "AuditLogListResponse"
+  },
+  "AuthMeResponse": {
+    "properties": {
+      "user": {
+        "$ref": "#/components/schemas/User"
+      },
+      "csrf_token": {
+        "type": "string"
+      }
+    },
+    "type": "object",
+    "required": [
+      "user",
+      "csrf_token"
+    ],
+    "title": "AuthMeResponse"
+  },
+  "AuthTokenResponse": {
+    "properties": {
+      "user": {
+        "$ref": "#/components/schemas/User"
+      },
+      "access_token": {
+        "type": "string"
+      },
+      "csrf_token": {
+        "type": "string"
+      }
+    },
+    "type": "object",
+    "required": [
+      "user",
+      "access_token",
+      "csrf_token"
+    ],
+    "title": "AuthTokenResponse"
+  },
+  "BankScaleConfig": {
+    "properties": {
+      "trac_nghiem": {
+        "type": "integer",
+        "minimum": 0,
+        "default": 0
+      },
+      "tu_luan": {
+        "type": "integer",
+        "minimum": 0,
+        "default": 0
+      },
+      "van_dap": {
+        "type": "integer",
+        "minimum": 0,
+        "default": 0
+      }
+    },
+    "type": "object",
+    "title": "BankScaleConfig"
+  },
+  "BloomDistributionRequest": {
+    "properties": {
+      "bloom_distribution": {
+        "additionalProperties": {
+          "type": "number"
+        },
+        "type": "object"
+      }
+    },
+    "type": "object",
+    "required": [
+      "bloom_distribution"
+    ],
+    "title": "BloomDistributionRequest"
+  },
+  "BloomEvaluation": {
+    "properties": {
+      "pass": {
+        "type": "boolean"
+      },
+      "bloom_du_doan": {
+        "type": "string"
+      },
+      "ly_do": {
+        "type": "string",
+        "default": ""
+      }
+    },
+    "type": "object",
+    "required": [
+      "pass",
+      "bloom_du_doan"
+    ],
+    "title": "BloomEvaluation"
+  },
+  "BloomLevel": {
+    "type": "string",
+    "enum": [
+      "nho",
+      "hieu",
+      "van_dung",
+      "phan_tich",
+      "danh_gia",
+      "sang_tao"
+    ],
+    "title": "BloomLevel"
+  },
+  "Body_upload_bm01_matrix_endpoint_api_v1_courses__course_id__matrix_upload_bm01_post": {
+    "properties": {
+      "file": {
+        "type": "string",
+        "format": "binary",
+        "contentMediaType": "application/octet-stream"
+      },
+      "sync_bank_if_empty": {
+        "type": "boolean",
+        "default": true
+      }
+    },
+    "type": "object",
+    "required": [
+      "file"
+    ],
+    "title": "Body_upload_bm01_matrix_endpoint_api_v1_courses__course_id__matrix_upload_bm01_post"
+  },
+  "Body_upload_material_endpoint_api_v1_courses__course_id__materials_upload_post": {
+    "properties": {
+      "file": {
+        "type": "string",
+        "format": "binary",
+        "contentMediaType": "application/octet-stream"
+      }
+    },
+    "type": "object",
+    "required": [
+      "file"
+    ],
+    "title": "Body_upload_material_endpoint_api_v1_courses__course_id__materials_upload_post"
+  },
+  "Body_upload_question_bank_endpoint_api_v1_courses__course_id__questions_upload_post": {
+    "properties": {
+      "file": {
+        "type": "string",
+        "format": "binary",
+        "contentMediaType": "application/octet-stream"
+      },
+      "replace_existing": {
+        "type": "boolean",
+        "default": true
+      }
+    },
+    "type": "object",
+    "required": [
+      "file"
+    ],
+    "title": "Body_upload_question_bank_endpoint_api_v1_courses__course_id__questions_upload_post"
+  },
+  "Body_upload_syllabus_endpoint_api_v1_syllabus_upload_post": {
+    "properties": {
+      "file": {
+        "type": "string",
+        "format": "binary",
+        "contentMediaType": "application/octet-stream"
+      },
+      "bm01_file": {
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "bank_file": {
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "sync_bank_if_empty": {
+        "type": "boolean",
+        "default": true
+      },
+      "replace_existing_bank": {
+        "type": "boolean",
+        "default": true
+      },
+      "allow_overwrite": {
+        "type": "boolean",
+        "default": false
+      }
+    },
+    "type": "object",
+    "required": [
+      "file"
+    ],
+    "title": "Body_upload_syllabus_endpoint_api_v1_syllabus_upload_post"
+  },
+  "CLO": {
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "noi_dung": {
+        "type": "string"
+      }
+    },
+    "type": "object",
+    "required": [
+      "id",
+      "noi_dung"
+    ],
+    "title": "CLO"
+  },
+  "ChatHistoryItem": {
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "sender": {
+        "type": "string"
+      },
+      "text": {
+        "type": "string"
+      },
+      "type": {
+        "type": "string",
+        "default": "answer"
+      },
+      "intent": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "proposal": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/EditProposal"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "timestamp": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "type": "object",
+    "required": [
+      "id",
+      "sender",
+      "text"
+    ],
+    "title": "ChatHistoryItem"
+  },
+  "ChatMessageRequest": {
+    "properties": {
+      "message": {
+        "type": "string"
+      },
+      "agent_type": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": "auto"
+      },
+      "selected_question_mas": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "conversation_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "required": [
+      "message"
+    ],
+    "title": "ChatMessageRequest"
+  },
+  "ChatMessageResponse": {
+    "properties": {
+      "reply": {
+        "type": "string"
+      },
+      "type": {
+        "type": "string"
+      },
+      "intent": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "agent_type": {
+        "type": "string",
+        "default": "auto"
+      },
+      "agent_title": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "proposal": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/EditProposal"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "tool_calls": {
+        "items": {
+          "$ref": "#/components/schemas/ToolAction"
+        },
+        "type": "array"
+      },
+      "suggestions": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "conversation_id": {
+        "type": "string"
+      }
+    },
+    "type": "object",
+    "required": [
+      "reply",
+      "type",
+      "conversation_id"
+    ],
+    "title": "ChatMessageResponse"
+  },
+  "CouncilInfo": {
+    "properties": {
+      "giang_vien_bien_soan": {
+        "items": {
+          "$ref": "#/components/schemas/CouncilPerson"
+        },
+        "type": "array"
+      },
+      "chu_tich": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/CouncilPerson"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "thu_ky": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/CouncilPerson"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "uy_vien_phan_bien": {
+        "items": {
+          "$ref": "#/components/schemas/CouncilPerson"
+        },
+        "type": "array"
+      },
+      "uy_vien": {
+        "items": {
+          "$ref": "#/components/schemas/CouncilPerson"
+        },
+        "type": "array"
+      },
+      "so_quyet_dinh": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "ngay_quyet_dinh": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "ngay_nghiem_thu": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "dia_diem": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "title": "CouncilInfo"
+  },
+  "CouncilMinutesBM03": {
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "course_id": {
+        "type": "integer"
+      },
+      "thoi_gian_hop": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "dia_diem": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "nhan_xet_6_1": {
+        "type": "string",
+        "default": ""
+      },
+      "nhan_xet_6_2": {
+        "type": "string",
+        "default": ""
+      },
+      "nhan_xet_6_3": {
+        "type": "string",
+        "default": ""
+      },
+      "nhan_xet_6_4": {
+        "type": "string",
+        "default": ""
+      },
+      "nhan_xet_6_5": {
+        "type": "string",
+        "default": ""
+      },
+      "diem_tb_tc1": {
+        "type": "number",
+        "maximum": 30,
+        "minimum": 0,
+        "default": 0
+      },
+      "diem_tb_tc2": {
+        "type": "number",
+        "maximum": 30,
+        "minimum": 0,
+        "default": 0
+      },
+      "diem_tb_tc3": {
+        "type": "number",
+        "maximum": 20,
+        "minimum": 0,
+        "default": 0
+      },
+      "diem_tb_tc4": {
+        "type": "number",
+        "maximum": 10,
+        "minimum": 0,
+        "default": 0
+      },
+      "diem_tb_tc5": {
+        "type": "number",
+        "maximum": 10,
+        "minimum": 0,
+        "default": 0
+      },
+      "tong_diem_tb": {
+        "type": "number",
+        "maximum": 100,
+        "minimum": 0,
+        "default": 0
+      },
+      "source_review_count": {
+        "type": "integer",
+        "default": 0
+      },
+      "is_manual_override": {
+        "type": "boolean",
+        "default": false
+      },
+      "override_reason": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "noi_dung_chinh_sua": {
+        "type": "string",
+        "default": ""
+      },
+      "ket_luan": {
+        "$ref": "#/components/schemas/MinutesConclusionBM03",
+        "default": "nghiem_thu"
+      },
+      "ngay_ky": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "trang_thai": {
+        "$ref": "#/components/schemas/MinutesStatusBM03",
+        "default": "draft"
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "type": "object",
+    "required": [
+      "id",
+      "course_id",
+      "updated_at"
+    ],
+    "title": "CouncilMinutesBM03"
+  },
+  "CouncilMinutesUpdateRequest": {
+    "properties": {
+      "thoi_gian_hop": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "dia_diem": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "nhan_xet_6_1": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "nhan_xet_6_2": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "nhan_xet_6_3": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "nhan_xet_6_4": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "nhan_xet_6_5": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "diem_tb_tc1": {
+        "anyOf": [
+          {
+            "type": "number",
+            "maximum": 30,
+            "minimum": 0
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "diem_tb_tc2": {
+        "anyOf": [
+          {
+            "type": "number",
+            "maximum": 30,
+            "minimum": 0
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "diem_tb_tc3": {
+        "anyOf": [
+          {
+            "type": "number",
+            "maximum": 20,
+            "minimum": 0
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "diem_tb_tc4": {
+        "anyOf": [
+          {
+            "type": "number",
+            "maximum": 10,
+            "minimum": 0
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "diem_tb_tc5": {
+        "anyOf": [
+          {
+            "type": "number",
+            "maximum": 10,
+            "minimum": 0
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "is_manual_override": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "override_reason": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "noi_dung_chinh_sua": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "ket_luan": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/MinutesConclusionBM03"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "ngay_ky": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "title": "CouncilMinutesUpdateRequest"
+  },
+  "CouncilPerson": {
+    "properties": {
+      "ho_ten": {
+        "type": "string",
+        "minLength": 1
+      },
+      "hoc_ham_hoc_vi": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "don_vi": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "required": [
+      "ho_ten"
+    ],
+    "title": "CouncilPerson"
+  },
+  "CouncilReviewBM02": {
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "course_id": {
+        "type": "integer"
+      },
+      "reviewer_user_id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "reviewer_name": {
+        "type": "string"
+      },
+      "reviewer_unit": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "reviewer_role_label": {
+        "type": "string"
+      },
+      "nhan_xet_2_1": {
+        "type": "string",
+        "default": ""
+      },
+      "nhan_xet_2_2": {
+        "type": "string",
+        "default": ""
+      },
+      "nhan_xet_2_3": {
+        "type": "string",
+        "default": ""
+      },
+      "nhan_xet_2_4": {
+        "type": "string",
+        "default": ""
+      },
+      "nhan_xet_2_5": {
+        "type": "string",
+        "default": ""
+      },
+      "diem_tc1": {
+        "type": "number",
+        "maximum": 30,
+        "minimum": 0
+      },
+      "diem_tc2": {
+        "type": "number",
+        "maximum": 30,
+        "minimum": 0
+      },
+      "diem_tc3": {
+        "type": "number",
+        "maximum": 20,
+        "minimum": 0
+      },
+      "diem_tc4": {
+        "type": "number",
+        "maximum": 10,
+        "minimum": 0
+      },
+      "diem_tc5": {
+        "type": "number",
+        "maximum": 10,
+        "minimum": 0
+      },
+      "tong_diem": {
+        "type": "number",
+        "maximum": 100,
+        "minimum": 0
+      },
+      "noi_dung_chinh_sua": {
+        "type": "string",
+        "default": ""
+      },
+      "danh_gia_chung": {
+        "$ref": "#/components/schemas/ReviewVerdictBM02"
+      },
+      "ngay_ky": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "trang_thai": {
+        "$ref": "#/components/schemas/ReviewStatusBM02",
+        "default": "draft"
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "type": "object",
+    "required": [
+      "id",
+      "course_id",
+      "reviewer_name",
+      "reviewer_role_label",
+      "diem_tc1",
+      "diem_tc2",
+      "diem_tc3",
+      "diem_tc4",
+      "diem_tc5",
+      "tong_diem",
+      "danh_gia_chung",
+      "updated_at"
+    ],
+    "title": "CouncilReviewBM02"
+  },
+  "CouncilReviewCreateRequest": {
+    "properties": {
+      "reviewer_name": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "reviewer_unit": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "reviewer_role_label": {
+        "type": "string",
+        "default": "Phản biện"
+      },
+      "nhan_xet_2_1": {
+        "type": "string",
+        "default": ""
+      },
+      "nhan_xet_2_2": {
+        "type": "string",
+        "default": ""
+      },
+      "nhan_xet_2_3": {
+        "type": "string",
+        "default": ""
+      },
+      "nhan_xet_2_4": {
+        "type": "string",
+        "default": ""
+      },
+      "nhan_xet_2_5": {
+        "type": "string",
+        "default": ""
+      },
+      "diem_tc1": {
+        "type": "number",
+        "maximum": 30,
+        "minimum": 0,
+        "default": 0
+      },
+      "diem_tc2": {
+        "type": "number",
+        "maximum": 30,
+        "minimum": 0,
+        "default": 0
+      },
+      "diem_tc3": {
+        "type": "number",
+        "maximum": 20,
+        "minimum": 0,
+        "default": 0
+      },
+      "diem_tc4": {
+        "type": "number",
+        "maximum": 10,
+        "minimum": 0,
+        "default": 0
+      },
+      "diem_tc5": {
+        "type": "number",
+        "maximum": 10,
+        "minimum": 0,
+        "default": 0
+      },
+      "noi_dung_chinh_sua": {
+        "type": "string",
+        "default": ""
+      },
+      "danh_gia_chung": {
+        "$ref": "#/components/schemas/ReviewVerdictBM02",
+        "default": "dat"
+      },
+      "ngay_ky": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "title": "CouncilReviewCreateRequest"
+  },
+  "CourseMember": {
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "course_id": {
+        "type": "integer"
+      },
+      "user_id": {
+        "type": "integer"
+      },
+      "username": {
+        "type": "string"
+      },
+      "full_name": {
+        "type": "string"
+      },
+      "don_vi": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "hoc_ham_hoc_vi": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "course_role": {
+        "$ref": "#/components/schemas/CourseRole"
+      }
+    },
+    "type": "object",
+    "required": [
+      "id",
+      "course_id",
+      "user_id",
+      "username",
+      "full_name",
+      "course_role"
+    ],
+    "title": "CourseMember"
+  },
+  "CourseMemberAssignment": {
+    "properties": {
+      "user_id": {
+        "type": "integer"
+      },
+      "course_role": {
+        "$ref": "#/components/schemas/CourseRole"
+      }
+    },
+    "type": "object",
+    "required": [
+      "user_id",
+      "course_role"
+    ],
+    "title": "CourseMemberAssignment"
+  },
+  "CourseMembersUpdateRequest": {
+    "properties": {
+      "members": {
+        "items": {
+          "$ref": "#/components/schemas/CourseMemberAssignment"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "title": "CourseMembersUpdateRequest"
+  },
+  "CourseRole": {
+    "type": "string",
+    "enum": [
+      "chu_tri",
+      "bien_soan",
+      "chu_tich",
+      "phan_bien",
+      "thu_ky",
+      "uy_vien"
+    ],
+    "title": "CourseRole"
+  },
+  "CreateProposalRequest": {
+    "properties": {
+      "lenh_goc": {
+        "type": "string"
+      },
+      "thao_tac": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "required": [
+      "lenh_goc",
+      "thao_tac"
+    ],
+    "title": "CreateProposalRequest"
+  },
+  "CriticReport": {
+    "properties": {
+      "dap_an_hop_ly": {
+        "$ref": "#/components/schemas/SubCriterionResult"
+      },
+      "khong_trung": {
+        "$ref": "#/components/schemas/DuplicateEvaluation"
+      },
+      "dung_bloom": {
+        "$ref": "#/components/schemas/BloomEvaluation"
+      },
+      "cau_truc": {
+        "$ref": "#/components/schemas/SubCriterionResult"
+      },
+      "so_vong_sua": {
+        "type": "integer",
+        "maximum": 5,
+        "minimum": 0,
+        "default": 0
+      }
+    },
+    "type": "object",
+    "required": [
+      "dap_an_hop_ly",
+      "khong_trung",
+      "dung_bloom"
+    ],
+    "title": "CriticReport"
+  },
+  "DuplicateEvaluation": {
+    "properties": {
+      "pass": {
+        "type": "boolean"
+      },
+      "cau_gan_nhat": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "do_tuong_dong": {
+        "type": "number",
+        "maximum": 1,
+        "minimum": 0,
+        "default": 0
+      },
+      "ly_do": {
+        "type": "string",
+        "default": ""
+      }
+    },
+    "type": "object",
+    "required": [
+      "pass"
+    ],
+    "title": "DuplicateEvaluation"
+  },
+  "DuplicatePair": {
+    "properties": {
+      "ma_a": {
+        "type": "string"
+      },
+      "ma_b": {
+        "type": "string"
+      },
+      "similarity": {
+        "type": "number"
+      }
+    },
+    "type": "object",
+    "required": [
+      "ma_a",
+      "ma_b",
+      "similarity"
+    ],
+    "title": "DuplicatePair"
+  },
+  "DuplicatesResponse": {
+    "properties": {
+      "pairs": {
+        "items": {
+          "$ref": "#/components/schemas/DuplicatePair"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "title": "DuplicatesResponse"
+  },
+  "EditProposal": {
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "course_id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "lenh_goc": {
+        "type": "string"
+      },
+      "pham_vi": {
+        "$ref": "#/components/schemas/ProposalScope"
+      },
+      "thao_tac": {
+        "items": {
+          "$ref": "#/components/schemas/ToolAction"
+        },
+        "type": "array"
+      },
+      "diff": {
+        "$ref": "#/components/schemas/ProposalDiff"
+      },
+      "canh_bao": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "critic": {
+        "$ref": "#/components/schemas/ProposalCriticSummary"
+      },
+      "requires_large_batch_confirm": {
+        "type": "boolean",
+        "default": false
+      },
+      "affected_question_count": {
+        "type": "integer",
+        "minimum": 0,
+        "default": 0
+      },
+      "trang_thai": {
+        "$ref": "#/components/schemas/ProposalStatus",
+        "default": "pending"
+      },
+      "nguoi_dung": {
+        "type": "string",
+        "default": "system"
+      },
+      "thoi_gian": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "applied_at": {
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "date-time"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "required": [
+      "id",
+      "lenh_goc",
+      "pham_vi"
+    ],
+    "title": "EditProposal"
+  },
+  "EssayExamConfig": {
+    "properties": {
+      "so_cau_moi_de": {
+        "type": "integer",
+        "maximum": 20,
+        "minimum": 1,
+        "default": 5
+      },
+      "diem_moi_cau": {
+        "type": "number",
+        "maximum": 10,
+        "exclusiveMinimum": 0,
+        "default": 2
+      }
+    },
+    "type": "object",
+    "title": "EssayExamConfig"
+  },
+  "ExamConfig": {
+    "properties": {
+      "hinh_thuc": {
+        "$ref": "#/components/schemas/ExamFormat"
+      },
+      "thoi_gian_lam_bai_phut": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "maximum": 300,
+            "minimum": 10
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": 60
+      },
+      "thang_diem": {
+        "type": "number",
+        "default": 10
+      },
+      "trac_nghiem": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/MCQExamConfig"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "tu_luan": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/EssayExamConfig"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "van_dap": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/OralExamConfig"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "quy_mo_ngan_hang": {
+        "$ref": "#/components/schemas/BankScaleConfig"
+      },
+      "tai_lieu_duoc_su_dung": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": "Không được sử dụng tài liệu"
+      },
+      "nguon": {
+        "additionalProperties": {
+          "$ref": "#/components/schemas/ProvenanceSource"
+        },
+        "type": "object"
+      },
+      "ly_do_ngoai_le": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "is_confirmed": {
+        "type": "boolean",
+        "default": false
+      },
+      "warnings": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "required": [
+      "hinh_thuc"
+    ],
+    "title": "ExamConfig"
+  },
+  "ExamFormat": {
+    "type": "string",
+    "enum": [
+      "trac_nghiem",
+      "tu_luan",
+      "tn_ket_hop_tl",
+      "van_dap"
+    ],
+    "title": "ExamFormat"
+  },
+  "ExportVerifyResponse": {
+    "properties": {
+      "is_ready_for_release": {
+        "type": "boolean"
+      },
+      "n13_checks": {
+        "items": {
+          "$ref": "#/components/schemas/N13CheckItem"
+        },
+        "type": "array"
+      },
+      "bm01_verification": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "questions_verification": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "missing_items": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "required": [
+      "is_ready_for_release"
+    ],
+    "title": "ExportVerifyResponse"
+  },
+  "GenerateBankRequest": {
+    "properties": {
+      "source_mode": {
+        "type": "string",
+        "default": "auto"
+      },
+      "archive_existing_drafts": {
+        "type": "boolean",
+        "default": false
+      },
+      "run_critic": {
+        "type": "boolean",
+        "default": true
+      }
+    },
+    "type": "object",
+    "title": "GenerateBankRequest"
+  },
+  "GenerateBankResponse": {
+    "properties": {
+      "course_id": {
+        "type": "integer"
+      },
+      "total_requested": {
+        "type": "integer"
+      },
+      "total_generated": {
+        "type": "integer"
+      },
+      "generated_count": {
+        "type": "integer",
+        "default": 0
+      },
+      "cells_processed": {
+        "type": "integer"
+      },
+      "status_summary": {
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "type": "object"
+      },
+      "warnings": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "errors": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "required": [
+      "course_id",
+      "total_requested",
+      "total_generated",
+      "cells_processed"
+    ],
+    "title": "GenerateBankResponse"
+  },
+  "GenerateCellRequest": {
+    "properties": {
+      "module_id": {
+        "type": "string"
+      },
+      "bloom_level": {
+        "type": "string"
+      },
+      "count": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "question_type": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/QuestionType"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "score_per_question": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "source_mode": {
+        "type": "string",
+        "default": "auto"
+      }
+    },
+    "type": "object",
+    "required": [
+      "module_id",
+      "bloom_level"
+    ],
+    "title": "GenerateCellRequest"
+  },
+  "GenerateMatrixRequest": {
+    "properties": {
+      "bloom_distribution": {
+        "anyOf": [
+          {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "title": "GenerateMatrixRequest"
+  },
+  "HTTPValidationError": {
+    "properties": {
+      "detail": {
+        "items": {
+          "$ref": "#/components/schemas/ValidationError"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+  },
+  "LoginRequest": {
+    "properties": {
+      "username": {
+        "type": "string"
+      },
+      "password": {
+        "type": "string"
+      }
+    },
+    "type": "object",
+    "required": [
+      "username",
+      "password"
+    ],
+    "title": "LoginRequest"
+  },
+  "MCQExamConfig": {
+    "properties": {
+      "so_cau_moi_de": {
+        "type": "integer",
+        "maximum": 200,
+        "minimum": 1,
+        "default": 40
+      },
+      "diem_tong": {
+        "type": "number",
+        "maximum": 10,
+        "minimum": 0.5,
+        "default": 10
+      }
+    },
+    "type": "object",
+    "title": "MCQExamConfig"
+  },
+  "ManualEditRequest": {
+    "properties": {
+      "noi_dung": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "phuong_an": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "dap_an_dung": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "giai_thich": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "co_dinh": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "diem": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "huong_dan_cham": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/components/schemas/RubricItem"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "title": "ManualEditRequest"
+  },
+  "MaterialChunk": {
+    "properties": {
+      "id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "material_id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "chunk_id": {
+        "type": "string"
+      },
+      "file_name": {
+        "type": "string"
+      },
+      "page_or_slide": {
+        "type": "string"
+      },
+      "text": {
+        "type": "string"
+      },
+      "module_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "clo_ids": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "needs_review": {
+        "type": "boolean",
+        "default": false
+      },
+      "chunk_hash": {
+        "type": "string"
+      }
+    },
+    "type": "object",
+    "required": [
+      "chunk_id",
+      "file_name",
+      "page_or_slide",
+      "text",
+      "chunk_hash"
+    ],
+    "title": "MaterialChunk"
+  },
+  "MaterialFileType": {
+    "type": "string",
+    "enum": [
+      "pdf",
+      "docx",
+      "pptx"
+    ],
+    "title": "MaterialFileType"
+  },
+  "MaterialInfo": {
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "course_id": {
+        "type": "integer"
+      },
+      "file_name": {
+        "type": "string"
+      },
+      "file_type": {
+        "$ref": "#/components/schemas/MaterialFileType"
+      },
+      "file_size_bytes": {
+        "type": "integer"
+      },
+      "file_hash": {
+        "type": "string"
+      },
+      "total_chunks": {
+        "type": "integer",
+        "default": 0
+      },
+      "embedding_status": {
+        "type": "string",
+        "default": "bm25_fallback"
+      },
+      "created_at": {
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "date-time"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "required": [
+      "id",
+      "course_id",
+      "file_name",
+      "file_type",
+      "file_size_bytes",
+      "file_hash"
+    ],
+    "title": "MaterialInfo"
+  },
+  "MatrixType": {
+    "type": "string",
+    "enum": [
+      "bank_matrix",
+      "exam_matrix"
+    ],
+    "title": "MatrixType"
+  },
+  "MinutesConclusionBM03": {
+    "type": "string",
+    "enum": [
+      "nghiem_thu",
+      "nghiem_thu_sau_chinh_sua",
+      "huy_bo"
+    ],
+    "title": "MinutesConclusionBM03"
+  },
+  "MinutesStatusBM03": {
+    "type": "string",
+    "enum": [
+      "draft",
+      "finalized"
+    ],
+    "title": "MinutesStatusBM03"
+  },
+  "ModuleAddOp": {
+    "properties": {
+      "ten": {
+        "type": "string",
+        "minLength": 1
+      },
+      "so_tiet": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "clo_ids": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array",
+        "minItems": 1
+      },
+      "noi_dung": {
+        "type": "string",
+        "default": ""
+      },
+      "preserve_existing_matrix": {
+        "type": "boolean",
+        "default": false
+      }
+    },
+    "type": "object",
+    "required": [
+      "ten",
+      "so_tiet",
+      "clo_ids"
+    ],
+    "title": "ModuleAddOp"
+  },
+  "ModuleItem": {
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "ten": {
+        "type": "string",
+        "minLength": 1
+      },
+      "so_tiet": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "clo_ids": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "noi_dung": {
+        "type": "string",
+        "default": ""
+      },
+      "ma_kien_thuc": {
+        "type": "string"
+      },
+      "nguon_chuong": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "required": [
+      "id",
+      "ten",
+      "so_tiet",
+      "ma_kien_thuc"
+    ],
+    "title": "ModuleItem"
+  },
+  "ModuleMergeOp": {
+    "properties": {
+      "module_ids": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array",
+        "minItems": 2
+      },
+      "merged_name": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "merged_noi_dung": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "required": [
+      "module_ids"
+    ],
+    "title": "ModuleMergeOp"
+  },
+  "ModuleRemoveOp": {
+    "properties": {
+      "module_id": {
+        "type": "string"
+      },
+      "reallocate_hours_to": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "reallocate_hours_mode": {
+        "type": "string",
+        "default": "proportional"
+      },
+      "manual_hours": {
+        "anyOf": [
+          {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "transfer_clos_to": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "preserve_existing_matrix": {
+        "type": "boolean",
+        "default": false
+      },
+      "question_action": {
+        "type": "string",
+        "default": "block"
+      },
+      "move_questions_to": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "confirm_unlock_questions": {
+        "type": "boolean",
+        "default": false
+      }
+    },
+    "type": "object",
+    "required": [
+      "module_id"
+    ],
+    "title": "ModuleRemoveOp"
+  },
+  "ModuleRenameOp": {
+    "properties": {
+      "module_id": {
+        "type": "string"
+      },
+      "new_name": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "type": "object",
+    "required": [
+      "module_id",
+      "new_name"
+    ],
+    "title": "ModuleRenameOp"
+  },
+  "ModuleSource": {
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "ten": {
+        "type": "string"
+      },
+      "so_tiet": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "clo_ids": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "noi_dung": {
+        "type": "string",
+        "default": ""
+      },
+      "ma_kien_thuc": {
+        "type": "string"
+      },
+      "nguon_chuong": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "required": [
+      "id",
+      "ten",
+      "so_tiet",
+      "ma_kien_thuc"
+    ],
+    "title": "ModuleSource"
+  },
+  "ModuleSplitOp": {
+    "properties": {
+      "source_module_id": {
+        "type": "string"
+      },
+      "parts": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/components/schemas/ModuleSplitPart"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "question_reassignments": {
+        "anyOf": [
+          {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "part1_name": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "part1_hours": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "part1_clos": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "part1_content": {
+        "type": "string",
+        "default": ""
+      },
+      "part2_name": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "part2_hours": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "part2_clos": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "part2_content": {
+        "type": "string",
+        "default": ""
+      }
+    },
+    "type": "object",
+    "required": [
+      "source_module_id"
+    ],
+    "title": "ModuleSplitOp"
+  },
+  "ModuleSplitPart": {
+    "properties": {
+      "ten": {
+        "type": "string",
+        "minLength": 1
+      },
+      "so_tiet": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "clo_ids": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array",
+        "minItems": 1
+      },
+      "noi_dung": {
+        "type": "string",
+        "default": ""
+      }
+    },
+    "type": "object",
+    "required": [
+      "ten",
+      "so_tiet",
+      "clo_ids"
+    ],
+    "title": "ModuleSplitPart"
+  },
+  "N13CheckItem": {
+    "properties": {
+      "code": {
+        "type": "string"
+      },
+      "label": {
+        "type": "string"
+      },
+      "passed": {
+        "type": "boolean"
+      },
+      "detail": {
+        "type": "string",
+        "default": ""
+      }
+    },
+    "type": "object",
+    "required": [
+      "code",
+      "label",
+      "passed"
+    ],
+    "title": "N13CheckItem"
+  },
+  "Option": {
+    "properties": {
+      "key": {
+        "type": "string"
+      },
+      "text": {
+        "type": "string"
+      }
+    },
+    "type": "object",
+    "required": [
+      "key",
+      "text"
+    ],
+    "title": "Option"
+  },
+  "OralExamConfig": {
+    "properties": {
+      "chuan_bi_phut": {
+        "type": "integer",
+        "maximum": 60,
+        "minimum": 5,
+        "default": 15
+      },
+      "tra_loi_phut": {
+        "type": "integer",
+        "maximum": 30,
+        "minimum": 5,
+        "default": 10
+      },
+      "so_cau_moi_phieu": {
+        "type": "integer",
+        "maximum": 10,
+        "minimum": 1,
+        "default": 2
+      }
+    },
+    "type": "object",
+    "title": "OralExamConfig"
+  },
+  "ProposalCriticSummary": {
+    "properties": {
+      "dat": {
+        "type": "integer",
+        "minimum": 0,
+        "default": 0
+      },
+      "khong_dat": {
+        "type": "integer",
+        "minimum": 0,
+        "default": 0
+      }
+    },
+    "type": "object",
+    "title": "ProposalCriticSummary"
+  },
+  "ProposalDiff": {
+    "properties": {
+      "ma_tran": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "cau_hoi": {
+        "items": {
+          "$ref": "#/components/schemas/QuestionDiff"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "title": "ProposalDiff"
+  },
+  "ProposalScope": {
+    "type": "string",
+    "enum": [
+      "ma_tran",
+      "ngan_hang",
+      "ca_hai"
+    ],
+    "title": "ProposalScope"
+  },
+  "ProposalStatus": {
+    "type": "string",
+    "enum": [
+      "pending",
+      "applied",
+      "rejected",
+      "undone"
+    ],
+    "title": "ProposalStatus"
+  },
+  "ProvenanceSource": {
+    "type": "string",
+    "enum": [
+      "qd1059",
+      "mau_truong",
+      "gia_dinh",
+      "nguoi_dung"
+    ],
+    "title": "ProvenanceSource"
+  },
+  "Question": {
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "ma": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "module_id": {
+        "type": "string"
+      },
+      "clo_ids": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "bloom": {
+        "$ref": "#/components/schemas/BloomLevel"
+      },
+      "loai": {
+        "$ref": "#/components/schemas/QuestionType"
+      },
+      "noi_dung": {
+        "type": "string"
+      },
+      "phuong_an": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "dap_an_dung": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "co_dinh": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "loai_cau": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "giai_thich": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "diem": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "huong_dan_cham": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/components/schemas/RubricItem"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "source_refs": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "needs_regen": {
+        "type": "boolean",
+        "default": false
+      },
+      "status": {
+        "$ref": "#/components/schemas/QuestionStatus",
+        "default": "draft"
+      },
+      "is_locked": {
+        "type": "boolean",
+        "default": false
+      },
+      "critic": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/CriticReport"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "required": [
+      "id",
+      "module_id",
+      "bloom",
+      "loai",
+      "noi_dung"
+    ],
+    "title": "Question"
+  },
+  "QuestionDiff": {
+    "properties": {
+      "ma": {
+        "type": "string"
+      },
+      "truoc": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "sau": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    "type": "object",
+    "required": [
+      "ma"
+    ],
+    "title": "QuestionDiff"
+  },
+  "QuestionStatus": {
+    "type": "string",
+    "enum": [
+      "draft",
+      "repaired",
+      "approved",
+      "flagged",
+      "archived"
+    ],
+    "title": "QuestionStatus"
+  },
+  "QuestionType": {
+    "type": "string",
+    "enum": [
+      "trac_nghiem",
+      "tu_luan",
+      "van_dap"
+    ],
+    "title": "QuestionType"
+  },
+  "QuestionUpdate": {
+    "properties": {
+      "noi_dung": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "phuong_an": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "dap_an_dung": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "giai_thich": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "co_dinh": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "loai_cau": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "bloom": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/BloomLevel"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "clo_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "diem": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "huong_dan_cham": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/components/schemas/RubricItem"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "status": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/QuestionStatus"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "is_locked": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "title": "QuestionUpdate"
+  },
+  "ReassignModuleRequest": {
+    "properties": {
+      "new_module_id": {
+        "type": "string"
+      },
+      "new_clo_ids": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "required": [
+      "new_module_id"
+    ],
+    "title": "ReassignModuleRequest"
+  },
+  "RejectMatrixRequest": {
+    "properties": {
+      "reason": {
+        "type": "string",
+        "default": "Cần chỉnh sửa lại"
+      }
+    },
+    "type": "object",
+    "title": "RejectMatrixRequest"
+  },
+  "RejectQuestionRequest": {
+    "properties": {
+      "reason": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "type": "object",
+    "required": [
+      "reason"
+    ],
+    "title": "RejectQuestionRequest"
+  },
+  "RetrievalQuery": {
+    "properties": {
+      "module_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "clo_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "query": {
+        "type": "string",
+        "default": ""
+      },
+      "top_k": {
+        "type": "integer",
+        "maximum": 10,
+        "minimum": 1,
+        "default": 3
+      }
+    },
+    "type": "object",
+    "title": "RetrievalQuery"
+  },
+  "RetrievalResult": {
+    "properties": {
+      "context": {
+        "type": "string"
+      },
+      "source_refs": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "has_material": {
+        "type": "boolean"
+      },
+      "retrieval_mode": {
+        "type": "string",
+        "default": "bm25"
+      },
+      "chunks": {
+        "items": {
+          "$ref": "#/components/schemas/MaterialChunk"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "required": [
+      "context",
+      "has_material"
+    ],
+    "title": "RetrievalResult"
+  },
+  "ReviewStatusBM02": {
+    "type": "string",
+    "enum": [
+      "draft",
+      "submitted"
+    ],
+    "title": "ReviewStatusBM02"
+  },
+  "ReviewVerdictBM02": {
+    "type": "string",
+    "enum": [
+      "dat",
+      "dat_can_chinh_sua",
+      "khong_dat"
+    ],
+    "title": "ReviewVerdictBM02"
+  },
+  "RevisionApprovalStatusBM04": {
+    "type": "string",
+    "enum": [
+      "draft",
+      "submitted",
+      "approved"
+    ],
+    "title": "RevisionApprovalStatusBM04"
+  },
+  "RevisionItemBM04": {
+    "properties": {
+      "tt": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "y_kien_hoi_dong": {
+        "type": "string"
+      },
+      "y_kien_giai_trinh": {
+        "type": "string",
+        "default": ""
+      },
+      "ghi_chu": {
+        "type": "string",
+        "default": ""
+      }
+    },
+    "type": "object",
+    "required": [
+      "tt",
+      "y_kien_hoi_dong"
+    ],
+    "title": "RevisionItemBM04"
+  },
+  "RevisionReportBM04": {
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "course_id": {
+        "type": "integer"
+      },
+      "items": {
+        "items": {
+          "$ref": "#/components/schemas/RevisionItemBM04"
+        },
+        "type": "array"
+      },
+      "trang_thai_duyet": {
+        "$ref": "#/components/schemas/RevisionApprovalStatusBM04",
+        "default": "draft"
+      },
+      "ngay_ky": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "type": "object",
+    "required": [
+      "id",
+      "course_id",
+      "updated_at"
+    ],
+    "title": "RevisionReportBM04"
+  },
+  "RevisionReportUpdateRequest": {
+    "properties": {
+      "items": {
+        "items": {
+          "$ref": "#/components/schemas/RevisionItemBM04"
+        },
+        "type": "array"
+      },
+      "ngay_ky": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "title": "RevisionReportUpdateRequest"
+  },
+  "RubricItem": {
+    "properties": {
+      "y": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "noi_dung": {
+        "type": "string"
+      },
+      "diem": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      }
+    },
+    "type": "object",
+    "required": [
+      "y",
+      "noi_dung",
+      "diem"
+    ],
+    "title": "RubricItem"
+  },
+  "SaveMatricesRequest": {
+    "properties": {
+      "exam_matrix": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "bank_matrix": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "exam_rows": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "bank_rows": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "approve": {
+        "type": "boolean",
+        "default": false
+      }
+    },
+    "type": "object",
+    "title": "SaveMatricesRequest"
+  },
+  "SubCriterionResult": {
+    "properties": {
+      "pass": {
+        "type": "boolean"
+      },
+      "ly_do": {
+        "type": "string",
+        "default": ""
+      }
+    },
+    "type": "object",
+    "required": [
+      "pass"
+    ],
+    "title": "SubCriterionResult"
+  },
+  "Syllabus": {
+    "properties": {
+      "ten_hoc_phan": {
+        "type": "string"
+      },
+      "ma_hoc_phan": {
+        "type": "string"
+      },
+      "so_tin_chi": {
+        "type": "integer",
+        "maximum": 10,
+        "minimum": 1
+      },
+      "doi_tuong": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "hinh_thuc_thi": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "thoi_gian_thi_phut": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "maximum": 300,
+            "minimum": 15
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "clos": {
+        "items": {
+          "$ref": "#/components/schemas/CLO"
+        },
+        "type": "array"
+      },
+      "modules": {
+        "items": {
+          "$ref": "#/components/schemas/ModuleSource"
+        },
+        "type": "array"
+      },
+      "warnings": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "is_confirmed": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "required": [
+      "ten_hoc_phan",
+      "ma_hoc_phan",
+      "so_tin_chi"
+    ],
+    "title": "Syllabus"
+  },
+  "SyncMatrixRequest": {
+    "properties": {
+      "direction": {
+        "type": "string",
+        "default": "exam_to_bank"
+      },
+      "target_total": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "title": "SyncMatrixRequest"
+  },
+  "ToolAction": {
+    "properties": {
+      "tool": {
+        "type": "string"
+      },
+      "args": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    "type": "object",
+    "required": [
+      "tool"
+    ],
+    "title": "ToolAction"
+  },
+  "UnlockQuestionRequest": {
+    "properties": {
+      "reason": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "type": "object",
+    "required": [
+      "reason"
+    ],
+    "title": "UnlockQuestionRequest"
+  },
+  "UpdateCellRequest": {
+    "properties": {
+      "matrix_type": {
+        "$ref": "#/components/schemas/MatrixType"
+      },
+      "module_id": {
+        "type": "string"
+      },
+      "bloom_level": {
+        "type": "string"
+      },
+      "new_value": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "auto_sync": {
+        "type": "boolean",
+        "default": false
+      }
+    },
+    "type": "object",
+    "required": [
+      "matrix_type",
+      "module_id",
+      "bloom_level",
+      "new_value"
+    ],
+    "title": "UpdateCellRequest"
+  },
+  "UpdateChunkMappingRequest": {
+    "properties": {
+      "module_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "clo_ids": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "title": "UpdateChunkMappingRequest"
+  },
+  "UpdateQuestionRequest": {
+    "properties": {
+      "noi_dung": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "phuong_an": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "dap_an_dung": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "giai_thich": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "co_dinh": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "loai_cau": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "bloom": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/BloomLevel"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "diem": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "huong_dan_cham": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/components/schemas/RubricItem"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "clo_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "status": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/QuestionStatus"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "title": "UpdateQuestionRequest"
+  },
+  "User": {
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "username": {
+        "type": "string"
+      },
+      "full_name": {
+        "type": "string"
+      },
+      "email": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "don_vi": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "hoc_ham_hoc_vi": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "role": {
+        "$ref": "#/components/schemas/UserRole"
+      },
+      "is_active": {
+        "type": "boolean",
+        "default": true
+      },
+      "is_demo": {
+        "type": "boolean",
+        "default": false
+      }
+    },
+    "type": "object",
+    "required": [
+      "id",
+      "username",
+      "full_name",
+      "role"
+    ],
+    "title": "User"
+  },
+  "UserCreateRequest": {
+    "properties": {
+      "username": {
+        "type": "string",
+        "maxLength": 64,
+        "minLength": 3
+      },
+      "password": {
+        "type": "string",
+        "minLength": 8
+      },
+      "full_name": {
+        "type": "string",
+        "maxLength": 255,
+        "minLength": 1
+      },
+      "email": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "don_vi": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "hoc_ham_hoc_vi": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "role": {
+        "$ref": "#/components/schemas/UserRole"
+      }
+    },
+    "type": "object",
+    "required": [
+      "username",
+      "password",
+      "full_name",
+      "role"
+    ],
+    "title": "UserCreateRequest"
+  },
+  "UserRole": {
+    "type": "string",
+    "enum": [
+      "giang_vien",
+      "hoi_dong",
+      "admin"
+    ],
+    "title": "UserRole"
+  },
+  "UserUpdateRequest": {
+    "properties": {
+      "full_name": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "email": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "don_vi": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "hoc_ham_hoc_vi": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "role": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "is_active": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "reset_password": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 8
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "title": "UserUpdateRequest"
+  },
+  "ValidationError": {
+    "properties": {
+      "loc": {
+        "items": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            }
+          ]
+        },
+        "type": "array"
+      },
+      "msg": {
+        "type": "string"
+      },
+      "type": {
+        "type": "string"
+      },
+      "input": {},
+      "ctx": {
+        "type": "object"
+      }
+    },
+    "type": "object",
+    "required": [
+      "loc",
+      "msg",
+      "type"
+    ],
+    "title": "ValidationError"
+  },
+  "ErrorDetail": {
+    "properties": {
+      "code": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      },
+      "details": {
+        "anyOf": [
+          {},
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "code",
+      "message"
+    ],
+    "title": "ErrorDetail",
+    "type": "object"
+  },
+  "ErrorResponse": {
+    "properties": {
+      "error": {
+        "$ref": "#/components/schemas/ErrorDetail"
+      },
+      "correlation_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "error"
+    ],
+    "title": "ErrorResponse",
+    "type": "object"
+  },
+  "Matrix": {
+    "properties": {
+      "matrix_type": {
+        "$ref": "#/components/schemas/MatrixType"
+      },
+      "tong_cau": {
+        "default": 0,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "rows": {
+        "items": {
+          "$ref": "#/components/schemas/MatrixRow"
+        },
+        "type": "array"
+      },
+      "tong_cot": {
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "type": "object"
+      },
+      "ti_le_tong": {
+        "default": 100,
+        "type": "number"
+      },
+      "status": {
+        "$ref": "#/components/schemas/MatrixStatus",
+        "default": "draft"
+      }
+    },
+    "required": [
+      "matrix_type"
+    ],
+    "title": "Matrix",
+    "type": "object"
+  },
+  "MatrixRow": {
+    "properties": {
+      "module_id": {
+        "type": "string"
+      },
+      "ten_module": {
+        "default": "",
+        "type": "string"
+      },
+      "ma_kien_thuc": {
+        "default": "",
+        "type": "string"
+      },
+      "clo_ids": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "bloom": {
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "type": "object"
+      },
+      "tong": {
+        "default": 0,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "ti_le": {
+        "default": 0,
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+      }
+    },
+    "required": [
+      "module_id"
+    ],
+    "title": "MatrixRow",
+    "type": "object"
+  },
+  "MatrixStatus": {
+    "enum": [
+      "draft",
+      "pending_review",
+      "approved"
+    ],
+    "title": "MatrixStatus",
+    "type": "string"
+  },
+  "ApiErrorEnvelope": {
+    "properties": {
+      "error": {
+        "$ref": "#/components/schemas/ErrorDetail"
+      },
+      "correlation_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "error"
+    ],
+    "title": "ErrorResponse",
+    "type": "object"
+  }
+}

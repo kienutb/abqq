@@ -1,305 +1,309 @@
-import React, { useState, useEffect } from 'react';
-import { ExamConfig, ModuleItem } from '../types';
-
-interface PolicyAndModuleViewProps {
-  courseId: number;
-  onPolicyConfirmed?: () => void;
-}
-
-export const PolicyAndModuleView: React.FC<PolicyAndModuleViewProps> = ({ courseId, onPolicyConfirmed }) => {
-  const [config, setConfig] = useState<ExamConfig | null>(null);
-  const [modules, setModules] = useState<ModuleItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
-
-  // Thao tác đổi tên
-  const [renameId, setRenameId] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState<string>('');
-
-  const loadData = async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      // 1. Tải Exam Policy
-      const policyRes = await fetch(`/api/v1/courses/${courseId}/exam-policy`);
-      if (!policyRes.ok) throw new Error('Không thể tải chính sách thi');
-      const policyData = await policyRes.json();
-      setConfig(policyData);
-
-      // 2. Tải danh sách Module
-      const modRes = await fetch(`/api/v1/courses/${courseId}/modules`);
-      if (!modRes.ok) throw new Error('Không thể tải danh sách module');
-      const modData = await modRes.json();
-      setModules(modData);
-    } catch (err: any) {
-      setErrorMsg(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (courseId) {
-      loadData();
-    }
-  }, [courseId]);
-
-  const handleFormatChange = async (newFormat: string) => {
-    if (!config) return;
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    try {
-      const res = await fetch(`/api/v1/courses/${courseId}/exam-policy/propose?hinh_thuc=${encodeURIComponent(newFormat)}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.config) {
-          setConfig(data.config);
-          setSuccessMsg('Đã tự động đồng bộ các tham số (thời gian, số câu, quy mô ngân hàng) theo hình thức thi mới.');
-          return;
-        }
-      }
-    } catch (err) {
-      console.warn('Propose policy on format change failed:', err);
-    }
-    setConfig({ ...config, hinh_thuc: newFormat as any });
-  };
-
-  const handleSavePolicy = async () => {
-    if (!config) return;
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    try {
-      const res = await fetch(`/api/v1/courses/${courseId}/exam-policy`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(config),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || 'Lỗi khi lưu chính sách');
-      setConfig(data);
-      setSuccessMsg('Đã lưu các tùy chỉnh chính sách đề thi thành công.');
-    } catch (err: any) {
-      setErrorMsg(err.message);
-    }
-  };
-
-  const handleConfirmPolicy = async () => {
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    try {
-      const res = await fetch(`/api/v1/courses/${courseId}/exam-policy/confirm`, {
-        method: 'POST',
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        const details = data.error?.details ? data.error.details.join('; ') : data.error?.message;
-        throw new Error(details || 'Lỗi khi xác nhận chính sách thi');
-      }
-      setSuccessMsg('Chính sách thi đã được xác nhận chính thức theo QĐ-1059!');
-      if (onPolicyConfirmed) onPolicyConfirmed();
-    } catch (err: any) {
-      setErrorMsg(err.message);
-    }
-  };
-
-  const handleRename = async (moduleId: string) => {
-    if (!renameValue.trim()) return;
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    try {
-      const res = await fetch(`/api/v1/courses/${courseId}/modules/rename`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ module_id: moduleId, new_name: renameValue.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || 'Lỗi khi đổi tên module');
-      setModules(data);
-      setRenameId(null);
-      setRenameValue('');
-      setSuccessMsg('Đã cập nhật tên module (Mã kiến thức C1, C2... giữ nguyên).');
-    } catch (err: any) {
-      setErrorMsg(err.message);
-    }
-  };
-
-  if (loading) {
-    return <div style={{ padding: '24px', textAlign: 'center' }}>Đang tải dữ liệu chính sách và module...</div>;
-  }
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* Alert Messages */}
-      {errorMsg && (
-        <div style={{ padding: '12px 16px', backgroundColor: '#fef2f2', color: '#b91c1c', borderRadius: '6px', fontSize: '13px' }}>
-          {errorMsg}
-        </div>
-      )}
-      {successMsg && (
-        <div style={{ padding: '12px 16px', backgroundColor: '#f0fdf4', color: '#15803d', borderRadius: '6px', fontSize: '13px' }}>
-          {successMsg}
-        </div>
-      )}
-
-      {/* Part A: Exam Policy */}
-      {config && (
-        <div style={{
-          backgroundColor: '#ffffff',
-          border: '1px solid #e2e8f0',
-          borderRadius: '8px',
-          padding: '24px',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-            <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#0f172a' }}>
-                Chính sách đề thi & Quy mô ngân hàng (QĐ-1059)
-              </h3>
-              <p style={{ fontSize: '12px', color: '#64748b' }}>
-                Hệ thống đề xuất tự động kèm nguồn provenance; giảng viên có thể điều chỉnh và xác nhận.
-              </p>
-            </div>
-            {config.is_confirmed && (
-              <span style={{ backgroundColor: '#dcfce7', color: '#15803d', padding: '4px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: 600 }}>
-                ✓ Đã xác nhận chính sách
-              </span>
-            )}
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '16px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
-                Hình thức thi
-              </label>
-              <select
-                value={config.hinh_thuc}
-                disabled={config.is_confirmed}
-                onChange={(e) => handleFormatChange(e.target.value)}
-                style={{ width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '14px' }}
-              >
-                <option value="trac_nghiem">Trắc nghiệm</option>
-                <option value="tu_luan">Tự luận</option>
-                <option value="tn_ket_hop_tl">Trắc nghiệm kết hợp Tự luận</option>
-                <option value="van_dap">Vấn đáp</option>
-              </select>
-              <span style={{ fontSize: '11px', color: '#64748b' }}>Nguồn: {config.nguon?.hinh_thuc || 'qd1059'}</span>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
-                Thời gian làm bài (phút)
-              </label>
-              <input
-                type="number"
-                value={config.thoi_gian_lam_bai_phut || 60}
-                disabled={config.is_confirmed}
-                onChange={(e) => setConfig({ ...config, thoi_gian_lam_bai_phut: parseInt(e.target.value) || 60 })}
-                style={{ width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '14px' }}
-              />
-              <span style={{ fontSize: '11px', color: '#64748b' }}>Theo Điều 10 QĐ-1059</span>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
-                Quy mô ngân hàng tối thiểu
-              </label>
-              <div style={{ padding: '8px 12px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '4px', fontSize: '14px', fontWeight: 600, color: '#1e293b' }}>
-                {config.hinh_thuc === 'trac_nghiem' && `${config.quy_mo_ngan_hang.trac_nghiem} câu trắc nghiệm`}
-                {config.hinh_thuc === 'tu_luan' && `${config.quy_mo_ngan_hang.tu_luan} câu tự luận`}
-                {config.hinh_thuc === 'tn_ket_hop_tl' && `${config.quy_mo_ngan_hang.trac_nghiem} câu TN + ${config.quy_mo_ngan_hang.tu_luan} câu TL`}
-                {config.hinh_thuc === 'van_dap' && `${config.quy_mo_ngan_hang.van_dap} câu vấn đáp`}
-              </div>
-              <span style={{ fontSize: '11px', color: '#64748b' }}>Theo Điều 25 QĐ-1059</span>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-            <button
-              onClick={handleSavePolicy}
-              disabled={config.is_confirmed}
-              style={{ padding: '8px 16px', border: '1px solid #cbd5e1', borderRadius: '6px', background: '#ffffff', cursor: 'pointer', fontSize: '13px' }}
-            >
-              Lưu thay đổi
-            </button>
-            <button
-              onClick={handleConfirmPolicy}
-              disabled={config.is_confirmed}
-              style={{ padding: '8px 20px', borderRadius: '6px', background: config.is_confirmed ? '#16a34a' : '#2563eb', color: '#ffffff', border: 'none', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}
-            >
-              {config.is_confirmed ? '✓ Đã xác nhận' : 'Xác nhận chính sách thi'}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Part B: Module Management */}
-      <div style={{
-        backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
-        padding: '24px',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-          <div>
-            <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#0f172a' }}>
-              Quản lý Module học phần (SPEC N17)
-            </h3>
-            <p style={{ fontSize: '12px', color: '#64748b' }}>
-              Các module được khởi tạo từ chương đề cương. Giảng viên được đổi tên, thêm, bớt, tách, gộp bằng thuật toán xác định.
-            </p>
-          </div>
-        </div>
-
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-          <thead>
-            <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
-              <th style={{ padding: '10px 12px', width: '70px' }}>Mã</th>
-              <th style={{ padding: '10px 12px' }}>Tên Module / Chương</th>
-              <th style={{ padding: '10px 12px', width: '80px' }}>Số tiết</th>
-              <th style={{ padding: '10px 12px', width: '90px' }}>Mã KT</th>
-              <th style={{ padding: '10px 12px', width: '120px' }}>CLO</th>
-              <th style={{ padding: '10px 12px', width: '140px', textAlign: 'center' }}>Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            {modules.map((m) => (
-              <tr key={m.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                <td style={{ padding: '10px 12px', fontWeight: 600 }}>{m.id}</td>
-                <td style={{ padding: '10px 12px' }}>
-                  {renameId === m.id ? (
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                      <input
-                        type="text"
-                        value={renameValue}
-                        onChange={(e) => setRenameValue(e.target.value)}
-                        style={{ padding: '4px 8px', border: '1px solid #2563eb', borderRadius: '4px', fontSize: '13px', width: '100%' }}
-                      />
-                      <button onClick={() => handleRename(m.id)} style={{ padding: '4px 8px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '12px', cursor: 'pointer' }}>Lưu</button>
-                      <button onClick={() => setRenameId(null)} style={{ padding: '4px 8px', background: '#e2e8f0', border: 'none', borderRadius: '4px', fontSize: '12px', cursor: 'pointer' }}>Hủy</button>
-                    </div>
-                  ) : (
-                    <span>{m.ten}</span>
-                  )}
-                </td>
-                <td style={{ padding: '10px 12px' }}>{m.so_tiet}</td>
-                <td style={{ padding: '10px 12px', color: '#0369a1', fontWeight: 600 }}>{m.ma_kien_thuc}</td>
-                <td style={{ padding: '10px 12px', color: '#64748b' }}>{m.clo_ids.join(', ')}</td>
-                <td style={{ padding: '10px 12px', textAlign: 'center' }}>
-                  <button
-                    onClick={() => { setRenameId(m.id); setRenameValue(m.ten); }}
-                    style={{ background: 'none', border: 'none', color: '#2563eb', cursor: 'pointer', fontSize: '12px', textDecoration: 'underline' }}
-                  >
-                    Đổi tên
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
+import { useState } from "react";
+import {
+  Fields,
+  Info,
+  Load,
+  Modal,
+  S,
+  useApp,
+  useRead,
+  useSend,
+  label,
+  type Row,
+} from "../ui";
+const ops: Row = {
+  rename: ["Đổi tên", "ModuleRenameOp"],
+  add: ["Thêm", "ModuleAddOp"],
+  remove: ["Bớt", "ModuleRemoveOp"],
+  split: ["Tách", "ModuleSplitOp"],
+  merge: ["Gộp", "ModuleMergeOp"],
 };
-
+function Operation({
+  op,
+  mods,
+  close,
+}: {
+  op: string;
+  mods: Row[];
+  close: () => void;
+}) {
+  const { base, state } = useApp(),
+    [v, set] = useState<Row>(op === "split" ? { parts: [{}, {}] } : {}),
+    m = useSend(),
+    ids = mods.map((x) => x.id),
+    questions = useRead(op === "split" ? base + "/questions" : "");
+  const type = ops[op][1],
+    options = {
+      clo_ids: state.syllabus?.clos?.map((x: Row) => x.id),
+      module_ids: ids,
+      module_id: ids,
+      source_module_id: ids,
+      move_questions_to: ids,
+      reallocate_hours_to: ids,
+      transfer_clos_to: ids,
+      question_action: ["block", "move", "archive"],
+      reallocate_hours_mode: ["proportional", "manual"],
+    };
+  return (
+    <Modal title={ops[op][0] + " module"} close={close}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          m.mutate(
+            { path: base + "/modules/" + op, data: v },
+            { onSuccess: close },
+          );
+        }}
+      >
+        <Fields
+          type={type}
+          value={v}
+          set={set}
+          options={options}
+          omit={Object.keys(S[type].properties).filter(
+            (k) =>
+              /^part\d|question_reassignments/.test(k) ||
+              (k === "manual_hours" && v.reallocate_hours_mode !== "manual"),
+          )}
+        />
+        {op === "split" && (
+          <>
+            <p>
+              Chọn ít nhất hai phần. Có thể chuyển từng câu hoặc để hệ thống đối
+              chiếu CLO.
+            </p>
+            {questions.data
+              ?.filter((x: Row) => x.module_id === v.source_module_id)
+              .map((x: Row) => (
+                <label key={x.ma}>
+                  {x.ma}
+                  <select
+                    onChange={(e) =>
+                      set({
+                        ...v,
+                        question_reassignments: {
+                          ...v.question_reassignments,
+                          [x.ma]: e.target.value || undefined,
+                        },
+                      })
+                    }
+                  >
+                    <option value="">Theo CLO</option>
+                    {v.parts.map((p: Row, i: number) => (
+                      <option key={i} value={"part_" + i}>
+                        {p.ten || i + 1}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+          </>
+        )}
+        <button
+          className="primary"
+          disabled={
+            m.isPending ||
+            (op === "split" && v.parts.length < 2) ||
+            (op === "merge" && !(v.module_ids?.length >= 2))
+          }
+        >
+          Xác nhận
+        </button>
+        {m.error?.message}
+      </form>
+    </Modal>
+  );
+}
+function Policy({ initial }: { initial: Row }) {
+  const { base, state, write } = useApp(),
+    [dirty, mark] = useState(false),
+    [v, set] = useState(initial),
+    m = useSend(),
+    path = base + "/exam-policy",
+    format = v.hinh_thuc,
+    credits = state.course?.so_tin_chi,
+    times = format === "trac_nghiem" ? [60] : credits > 3 ? [120] : [60, 90];
+  const modes =
+      format === "tn_ket_hop_tl" ? ["trac_nghiem", "tu_luan"] : [format],
+    low = modes.some((k) => {
+      const minimum =
+        format === "van_dap"
+          ? Math.max(credits * 10, 10 * (v.van_dap?.so_cau_moi_phieu ?? 2))
+          : format === "trac_nghiem"
+            ? credits * 50
+            : credits * 3 * (v[k]?.so_cau_moi_de ?? 0);
+      return (v.quy_mo_ngan_hang?.[k] ?? 0) < minimum;
+    });
+  return (
+    <section>
+      <h2>Quy định đề thi · {v.is_confirmed ? "Đã xác nhận" : "Đề xuất"}</h2>
+      {Object.entries(v.nguon || {}).map(([k, x]) => (
+        <span className="chip" key={k}>
+          {label(k)} · {String(x)}
+        </span>
+      ))}
+      <fieldset disabled={!write || m.isPending} onChange={() => mark(true)}>
+        <Fields
+          type="ExamConfig"
+          value={v}
+          set={(next) => {
+            if (next.hinh_thuc !== format) {
+              for (const k of next.hinh_thuc === "tn_ket_hop_tl"
+                ? ["trac_nghiem", "tu_luan"]
+                : [next.hinh_thuc])
+                if (k && !next[k]) next[k] = {};
+              for (const k of S.QuestionType.enum)
+                if (
+                  k !== next.hinh_thuc &&
+                  !(next.hinh_thuc === "tn_ket_hop_tl" && k !== "van_dap")
+                )
+                  next[k] = null;
+            }
+            for (const k of modes)
+              if (k && next[k] === null && format === next.hinh_thuc)
+                next[k] = {};
+            set(next);
+          }}
+          omit={[
+            "thoi_gian_lam_bai_phut",
+            ...S.QuestionType.enum.filter((k: string) => !modes.includes(k)),
+          ]}
+        />
+        {format === "van_dap" ? (
+          <p>Điều 10 · Chuẩn bị 10–15 phút, trả lời 5–10 phút.</p>
+        ) : (
+          <>
+            <label>
+              Thời gian theo Điều 10
+              <select
+                value={
+                  times.includes(v.thoi_gian_lam_bai_phut)
+                    ? v.thoi_gian_lam_bai_phut
+                    : ""
+                }
+                onChange={(e) =>
+                  set({ ...v, thoi_gian_lam_bai_phut: Number(e.target.value) })
+                }
+              >
+                {times.map((t) => (
+                  <option key={t} value={t}>
+                    {t} phút
+                  </option>
+                ))}
+                <option value="">Khác</option>
+              </select>
+            </label>
+            {!times.includes(v.thoi_gian_lam_bai_phut) && (
+              <label className="text-red-700">
+                Ngoài thời lượng Điều 10, kiểm tra lại số phút
+                <input
+                  type="number"
+                  value={v.thoi_gian_lam_bai_phut ?? ""}
+                  onChange={(e) =>
+                    set({
+                      ...v,
+                      thoi_gian_lam_bai_phut: Number(e.target.value),
+                    })
+                  }
+                />
+              </label>
+            )}
+          </>
+        )}
+        {low && (
+          <p className="text-red-700">
+            Dưới mức tối thiểu. Ghi lý do ngoại lệ theo Điều 25.5.
+          </p>
+        )}
+        {m.error && (
+          <p role="alert" className="text-red-700">
+            {m.error.message}
+          </p>
+        )}
+        <Info value={v.warnings} />
+        <button
+          disabled={low && !v.ly_do_ngoai_le?.trim()}
+          onClick={() =>
+            m.mutate(
+              { path, method: "PUT", data: { ...v, is_confirmed: false } },
+              {
+                onSuccess: (r) => {
+                  set(r);
+                  mark(false);
+                },
+              },
+            )
+          }
+        >
+          Lưu chính sách
+        </button>
+        <button
+          disabled={dirty || (low && !v.ly_do_ngoai_le?.trim())}
+          onClick={() =>
+            m.mutate(
+              { path: path + "/confirm" },
+              { onSuccess: (r) => set(r.config) },
+            )
+          }
+        >
+          Xác nhận bản đã lưu
+        </button>
+      </fieldset>
+    </section>
+  );
+}
+export default function PolicyAndModule() {
+  const { base, write, state } = useApp(),
+    p = useRead(base + "/exam-policy"),
+    mods = useRead(base + "/modules"),
+    [op, set] = useState(""),
+    check = useSend();
+  return (
+    <>
+      <Load q={p}>{(v) => <Policy initial={v} />}</Load>
+      <Load q={mods}>
+        {(list) => (
+          <section>
+            <h2>Module và độ phủ CLO</h2>
+            {write &&
+              state.matrices?.bank_matrix?.status !== "approved" &&
+              Object.entries(ops).map(([k, x]) => (
+                <button key={k} onClick={() => set(k)}>
+                  {x[0]}
+                </button>
+              ))}
+            <button
+              onClick={() => check.mutate({ path: base + "/modules/validate" })}
+            >
+              Kiểm tra CLO
+            </button>
+            {check.data && <Info value={check.data} />}
+            <table>
+              <thead>
+                <tr>
+                  {["Mã", "Module", "Tiết", "CLO", "Nguồn chương"].map((x) => (
+                    <th key={x}>{x}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((r: Row) => (
+                  <tr key={r.id}>
+                    <td>{r.id}</td>
+                    <td>{r.ten}</td>
+                    <td>{r.so_tiet}</td>
+                    <td>{r.clo_ids?.join(", ")}</td>
+                    <td>
+                      <Info value={r.nguon_chuong} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {op && <Operation op={op} mods={list} close={() => set("")} />}
+          </section>
+        )}
+      </Load>
+    </>
+  );
+}
