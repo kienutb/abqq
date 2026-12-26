@@ -25,22 +25,44 @@ logger = get_logger(__name__)
 BLOOM_SYNONYMS = {
     "nho": ["nho", "nhớ", "nhan biet", "nhận biết", "remember", "remembering", "1", "bậc 1", "mức 1", "level 1"],
     "hieu": ["hieu", "hiểu", "thong hieu", "thông hiểu", "understand", "understanding", "2", "bậc 2", "mức 2", "level 2"],
-    "van_dung": ["van dung", "vận dụng", "van dung thap", "vận dụng thấp", "apply", "applying", "3", "bậc 3", "mức 3", "level 3"],
-    "phan_tich": ["phan tich", "phân tích", "analyze", "analyzing", "analysis", "4", "bậc 4", "mức 4", "level 4"],
-    "danh_gia": ["danh gia", "đánh giá", "evaluate", "evaluating", "evaluation", "5", "bậc 5", "mức 5", "level 5"],
-    "sang_tao": ["sang tao", "sáng tạo", "van dung cao", "vận dụng cao", "create", "creating", "synthesis", "6", "bậc 6", "mức 6", "level 6"],
+    "van_dung": ["van_dung", "van dung", "vận dụng", "van dung thap", "vận dụng thấp", "apply", "applying", "3", "bậc 3", "mức 3", "level 3"],
+    "phan_tich": ["phan_tich", "phan tich", "phân tích", "analyze", "analyzing", "analysis", "4", "bậc 4", "mức 4", "level 4"],
+    "danh_gia": ["danh_gia", "danh gia", "đánh giá", "evaluate", "evaluating", "evaluation", "5", "bậc 5", "mức 5", "level 5"],
+    "sang_tao": ["sang_tao", "sang tao", "sáng tạo", "van dung cao", "vận dụng cao", "create", "creating", "synthesis", "6", "bậc 6", "mức 6", "level 6"],
 }
 
 
 def normalize_bloom_level(raw: Optional[str], default: str = "nho") -> str:
-    """Chuẩn hóa chuỗi mức Bloom từ văn bản người dùng về 1 trong 6 mức chuẩn."""
+    """Chuẩn hóa chuỗi mức Bloom từ văn bản người dùng về 1 trong 6 mức chuẩn (bảo toàn idempotent)."""
     if not raw:
         return default
     text = raw.strip().lower()
+    if text in BLOOM_SYNONYMS:
+        return text
+
+    normalized = re.sub(r"\s+", " ", text.replace("_", " ").replace("-", " ")).strip()
+    underscore_cand = normalized.replace(" ", "_")
+    if underscore_cand in BLOOM_SYNONYMS:
+        return underscore_cand
+
     for std_level, syns in BLOOM_SYNONYMS.items():
         for syn in syns:
-            if syn in text or text == syn:
+            if text == syn or normalized == syn:
                 return std_level
+
+    # Ưu tiên khớp cụm từ dài trước (ví dụ "vận dụng cao" -> sang_tao trước "vận dụng" -> van_dung)
+    ranked_syns = sorted(
+        ((syn, std_level) for std_level, syns in BLOOM_SYNONYMS.items() for syn in syns),
+        key=lambda item: len(item[0]),
+        reverse=True,
+    )
+    for syn, std_level in ranked_syns:
+        if syn.isdigit():
+            if re.search(rf"\b{re.escape(syn)}\b", normalized):
+                return std_level
+        elif syn in text or syn in normalized:
+            return std_level
+
     return default
 
 
