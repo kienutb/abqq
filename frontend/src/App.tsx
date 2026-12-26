@@ -4,8 +4,12 @@ import {QueryClient,QueryClientProvider,useQueryClient,useIsMutating} from '@tan
 import {BookOpen,LayoutDashboard,LogOut,Users} from 'lucide-react'
 import {Context,Editor,Load,Modal,useApp,useRead,useSend,label,type Row} from './ui'
 import Syllabus from './components/SyllabusView'
+import Policy from './components/PolicyAndModuleView'
+import Matrix from './components/MatrixView'
+import Materials from './components/MaterialView'
+import Author from './components/QuestionAuthoringView'
 import './style.css'
-const pages:Record<string,string>={syllabus:'Đề cương'}
+const pages:Record<string,string>={syllabus:'Đề cương',policy:'Chính sách thi',matrix:'Ma trận',materials:'Tài liệu',questions:'Sinh câu hỏi'}
 export function Login(){
 const m=useSend(),nav=useNavigate(),client=useQueryClient()
 return <section className="max-w-md mx-auto mt-24"><BookOpen className="text-indigo-600 mb-5"/><h1>Đăng nhập AQBB</h1><form onSubmit={e=>{e.preventDefault();m.mutate({path:'/auth/login',data:Object.fromEntries(new FormData(e.currentTarget))},{onSuccess:r=>{client.setQueryData(['/auth/me'],{user:r.user});nav('/',{replace:true})}})}}><label>Tên đăng nhập<input name="username" required/></label><label>Mật khẩu<input name="password" type="password" required/></label><button disabled={m.isPending} className="primary w-full justify-center">Đăng nhập</button></form>{m.error&&<p role="alert">{m.error.message}</p>}</section>}
@@ -23,7 +27,7 @@ return <Load q={users}>{list=><><h1>Người dùng và phân công</h1><section>
 {u&&<Modal title="Tài khoản" close={()=>set(undefined)}><Editor type={u.id?'UserUpdateRequest':'UserCreateRequest'} path={u.id?'/users/'+u.id:'/users'} method={u.id?'PUT':'POST'} done={()=>set(undefined)}/></Modal>}</>}</Load>}
 function Course(){
 const {courseId:id,page='syllabus'}=useParams(),q=useRead('/dashboard/courses/'+id+'/state'),ctx=useApp(),base='/courses/'+id
-return <Load q={q}>{state=><Context.Provider value={{...ctx,id,base,state,roles:state.my_course_roles||[]}}><div className="lg:grid grid-cols-[210px_minmax(0,1fr)] gap-6"><nav className="flex flex-wrap lg:flex-col mb-5">{Object.entries(pages).map(([p,t],i)=><NavLink key={p} to={base+'/'+p}>{i+1} · {t}</NavLink>)}</nav><div key={base+page}><h1>{pages[page]}</h1>{page==='syllabus'&&<Syllabus/>}</div></div></Context.Provider>}</Load>}
+return <Load q={q}>{state=><Context.Provider value={{...ctx,id,base,state,roles:state.my_course_roles||[]}}><div className="lg:grid grid-cols-[210px_minmax(0,1fr)] gap-6"><nav className="flex flex-wrap lg:flex-col mb-5">{Object.entries(pages).map(([p,t],i)=><NavLink key={p} to={base+'/'+p}>{i+1} · {t}</NavLink>)}</nav><div key={base+page}><h1>{pages[page]}</h1>{page==='syllabus'&&<Syllabus/>}{page==='policy'&&<Policy/>}{page==='matrix'&&<Matrix/>}{page==='materials'&&<Materials/>}{page==='questions'&&<Author/>}</div></div></Context.Provider>}</Load>}
 function Shell(){
 const me=useRead('/auth/me'),stats=useRead(me.data?'/dashboard/stats':''),health=useRead('/health'),m=useSend(),nav=useNavigate(),loc=useLocation(),ctx=useApp()
 return <Load q={me}>{({user})=><Load q={stats}>{data=>{
