@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "vitest run --environment jsdom"
+    "test": "vitest run --environment jsdom",
+    "schema": "openapi-typescript ../docs/openapi.json -o src/types/index.ts && node generate-schema.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.10",
