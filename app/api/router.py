@@ -1,6 +1,7 @@
-"""Central API router mounting all route modules."""
+"""Central API router mounting all route modules with global auth enforcement."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from app.core.security import get_current_user
 from app.api.routes import (
     acceptance,
     agent_chat,
@@ -25,61 +26,27 @@ from app.api.routes import (
 
 api_router = APIRouter()
 
-# Mount auth & user management routes (v2)
-api_router.include_router(auth.router)
-api_router.include_router(users.router)
-
-# Mount health routes
+# Public routes (health & auth login; auth/logout & auth/me tự áp dụng get_current_user)
 api_router.include_router(health.router)
+api_router.include_router(auth.router)
 
-# Mount dashboard routes
-api_router.include_router(dashboard.router)
+# Protected routes (yêu cầu đăng nhập + kiểm tra CSRF khi dùng cookie)
+_AUTH_DEPS = [Depends(get_current_user)]
 
-# Mount syllabus routes
-api_router.include_router(syllabus.router)
-
-# Mount exam policy routes
-api_router.include_router(exam_policy.router)
-
-# Mount module management routes
-api_router.include_router(modules.router)
-
-# Mount matrix routes
-api_router.include_router(matrix.router)
-
-# Mount council routes
-api_router.include_router(council.router)
-
-# Mount material routes (Prompt 06 RAG)
-api_router.include_router(material.router)
-
-# Mount question routes (Prompt 07 Question Generator)
-api_router.include_router(questions.router)
-
-# Mount critic routes (Prompt 08 Critic & Auto-Repair)
-api_router.include_router(critic.router)
-
-# Mount bank management routes (Prompt 09 Bank Management)
-api_router.include_router(bank.router)
-
-# Mount document export routes (Prompt 10 Word Document Export)
-api_router.include_router(export.router)
-
-# Mount agent proposals routes (Prompt 11 Edit Proposals & Agent Tools)
-api_router.include_router(agent_proposals.router)
-
-# Mount agent chat routes (Prompt 12 AI Edit Agent & Chat)
-api_router.include_router(agent_chat.router)
-
-# Mount backup & restore routes (Prompt 13 Backup & Restore)
-api_router.include_router(backup.router)
-
-# Mount acceptance & audit log routes (v2)
-api_router.include_router(acceptance.router)
-api_router.include_router(audit.router)
-
-
-
-
-
-
+api_router.include_router(users.router, dependencies=_AUTH_DEPS)
+api_router.include_router(dashboard.router, dependencies=_AUTH_DEPS)
+api_router.include_router(syllabus.router, dependencies=_AUTH_DEPS)
+api_router.include_router(exam_policy.router, dependencies=_AUTH_DEPS)
+api_router.include_router(modules.router, dependencies=_AUTH_DEPS)
+api_router.include_router(matrix.router, dependencies=_AUTH_DEPS)
+api_router.include_router(council.router, dependencies=_AUTH_DEPS)
+api_router.include_router(material.router, dependencies=_AUTH_DEPS)
+api_router.include_router(questions.router, dependencies=_AUTH_DEPS)
+api_router.include_router(critic.router, dependencies=_AUTH_DEPS)
+api_router.include_router(bank.router, dependencies=_AUTH_DEPS)
+api_router.include_router(export.router, dependencies=_AUTH_DEPS)
+api_router.include_router(agent_proposals.router, dependencies=_AUTH_DEPS)
+api_router.include_router(agent_chat.router, dependencies=_AUTH_DEPS)
+api_router.include_router(backup.router, dependencies=_AUTH_DEPS)
+api_router.include_router(acceptance.router, dependencies=_AUTH_DEPS)
+api_router.include_router(audit.router, dependencies=_AUTH_DEPS)

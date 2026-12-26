@@ -3,7 +3,7 @@
 from datetime import datetime
 from enum import Enum
 from typing import Any, Dict, List, Optional
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from app.schemas.common import BaseSchema
 
 
@@ -68,4 +68,14 @@ class EditProposal(BaseSchema):
 class ApplyProposalRequest(BaseSchema):
     """Payload xác nhận áp dụng đề xuất (hỗ trợ xác nhận lớp 2 N19)."""
     confirm_large_batch: bool = Field(default=False)
+
+
+class CreateProposalRequest(BaseSchema):
+    """Yêu cầu tạo đề xuất chỉnh sửa sau lượt chạy mô phỏng Dry-run (hỗ trợ cả thao_tac và tool_actions)."""
+    lenh_goc: str = Field(..., description="Câu lệnh tự nhiên ban đầu của người dùng hoặc agent")
+    tool_actions: List[Dict[str, Any]] = Field(
+        ...,
+        validation_alias=AliasChoices("thao_tac", "tool_actions"),
+        description="Danh sách các công cụ dự kiến thực thi",
+    )
 

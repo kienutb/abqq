@@ -1,19 +1,27 @@
-"""Dashboard routes for system-wide statistics, course bank overview, and live monitoring."""
+"""Dashboard routes for system-wide statistics, course bank overview, and course state."""
 
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.orm import Session
-from sqlalchemy import func
 
 from app.core.database import get_db
-from app.models.course import CourseModel, SyllabusModel
-from app.models.matrix import ModuleModel, ExamConfigModel, MatrixModel
-from app.models.question import QuestionModel
-from app.models.proposal import EditProposalModel, AuditLogModel
-from app.models.material import MaterialModel, MaterialChunkModel
+from app.core.errors import AQBBException, EntityNotFoundException
+from app.core.security import get_current_user, require_course_role, require_roles
+from app.models.acceptance import (
+    AgentChatMessageModel,
+    CouncilMinutesBM03Model,
+    CouncilReviewBM02Model,
+    RevisionReportBM04Model,
+)
 from app.models.council import CouncilModel
-from app.services.matrix.service import get_matrices_for_course
+from app.models.course import CourseModel, SyllabusModel
+from app.models.material import MaterialChunkModel, MaterialModel
+from app.models.matrix import ExamConfigModel, MatrixModel, ModuleModel
+from app.models.proposal import AuditLogModel, EditProposalModel
+from app.models.question import QuestionModel
+from app.models.user import CourseMemberModel, UserModel
 from app.services.ingestion.service import get_syllabus_by_course_id
+from app.services.matrix.service import get_matrices_for_course
 
 router = APIRouter(prefix="/api/v1/dashboard", tags=["Dashboard"])
 
@@ -32,27 +40,47 @@ def _format_exam_format_vn(hinh_thuc: Optional[str]) -> str:
 
 
 @router.get("/stats", status_code=status.HTTP_200_OK)
-def get_dashboard_stats(db: Session = Depends(get_db)) -> Dict[str, Any]:
-    """Cung cấp số liệu thống kê tổng hợp và danh sách toàn bộ học phần trong hệ thống."""
-    courses = db.query(CourseModel).order_by(CourseModel.updated_at.desc(), CourseModel.id.desc()).all()
-    
+def get_dashboard_stats(
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Cung cấp số liệu thống kê tổng hợp và danh sách học phần theo phân quyền truy cập."""
+    if current_user.role == "admin":
+        courses = db.query(CourseModel).order_by(CourseModel.updated_at.desc(), CourseModel.id.desc()).all()
+    else:
+        member_course_ids = [
+            row[0]
+            for row in db.query(CourseMemberModel.course_id)
+            .filter(CourseMemberModel.user_id == current_user.id)
+            .distinct()
+            .all()
+        ]
+        if member_course_ids:
+            courses = (
+                db.query(CourseModel)
+                .filter(CourseModel.id.in_(member_course_ids))
+                .order_by(CourseModel.updated_at.desc(), CourseModel.id.desc())
+                .all()
+            )
+        else:
+            courses = []
+
     courses_data: List[Dict[str, Any]] = []
     total_questions = 0
     total_approved = 0
+    accessible_ids = [c.id for c in courses]
 
     for c in courses:
-        # 1. Đếm câu hỏi
         q_count = db.query(QuestionModel).filter_by(course_id=c.id).count()
         app_count = db.query(QuestionModel).filter_by(course_id=c.id, status="approved").count()
         total_questions += q_count
         total_approved += app_count
 
-        # 2. Cấu hình đề thi
         exam_cfg = c.exam_config
         hinh_thuc_raw = exam_cfg.hinh_thuc if exam_cfg else None
         hinh_thuc_label = _format_exam_format_vn(hinh_thuc_raw)
         thoi_gian = exam_cfg.thoi_gian_lam_bai_phut if exam_cfg else 60
-        
+
         so_cau_moi_de = 0
         quy_mo_ngan_hang = 0
         if exam_cfg:
@@ -88,12 +116,10 @@ def get_dashboard_stats(db: Session = Depends(get_db)) -> Dict[str, Any]:
                     or int(qm_cfg.get("van_dap", 0) or 0)
                 )
 
-        # 3. Trạng thái ma trận
         bank_m_rec = db.query(MatrixModel).filter_by(course_id=c.id, matrix_type="bank_matrix").first()
         matrix_status = bank_m_rec.status if bank_m_rec else "chua_tao"
         has_matrices = bank_m_rec is not None
 
-        # 4. Xác định nhãn tiến độ quy trình
         if app_count > 0 and quy_mo_ngan_hang > 0 and app_count >= quy_mo_ngan_hang:
             tien_do_label = "Đã hoàn thành ngân hàng & BM-01"
             tien_do_color = "emerald"
@@ -130,31 +156,41 @@ def get_dashboard_stats(db: Session = Depends(get_db)) -> Dict[str, Any]:
 
         modules_count = db.query(ModuleModel).filter_by(course_id=c.id).count()
 
-        courses_data.append({
-            "id": c.id,
-            "ma_hoc_phan": c.ma_hoc_phan,
-            "ten_hoc_phan": c.ten_hoc_phan,
-            "so_tin_chi": c.so_tin_chi,
-            "bank_version": c.bank_version,
-            "hinh_thuc_thi": hinh_thuc_label,
-            "thoi_gian_phut": thoi_gian,
-            "so_cau_moi_de": so_cau_moi_de,
-            "quy_mo_ngan_hang": quy_mo_ngan_hang,
-            "so_cau_thuc_te": q_count,
-            "so_cau_approved": app_count,
-            "so_modules": modules_count,
-            "matrix_status": matrix_status,
-            "has_matrices": has_matrices,
-            "tien_do_label": tien_do_label,
-            "tien_do_color": tien_do_color,
-            "tien_do_pct": tien_do_pct,
-            "updated_at": c.updated_at.strftime("%d/%m/%Y %H:%M") if c.updated_at else "",
-        })
+        courses_data.append(
+            {
+                "id": c.id,
+                "ma_hoc_phan": c.ma_hoc_phan,
+                "ten_hoc_phan": c.ten_hoc_phan,
+                "so_tin_chi": c.so_tin_chi,
+                "bank_version": c.bank_version,
+                "hinh_thuc_thi": hinh_thuc_label,
+                "thoi_gian_phut": thoi_gian,
+                "so_cau_moi_de": so_cau_moi_de,
+                "quy_mo_ngan_hang": quy_mo_ngan_hang,
+                "so_cau_thuc_te": q_count,
+                "so_cau_approved": app_count,
+                "so_modules": modules_count,
+                "matrix_status": matrix_status,
+                "has_matrices": has_matrices,
+                "tien_do_label": tien_do_label,
+                "tien_do_color": tien_do_color,
+                "tien_do_pct": tien_do_pct,
+                "updated_at": c.updated_at.strftime("%d/%m/%Y %H:%M") if c.updated_at else "",
+            }
+        )
 
-    # Số liệu tổng hợp hệ thống
-    total_matrices = db.query(MatrixModel).count()
-    total_proposals = db.query(EditProposalModel).count()
-    total_audits = db.query(AuditLogModel).count()
+    if current_user.role == "admin":
+        total_matrices = db.query(MatrixModel).count()
+        total_proposals = db.query(EditProposalModel).count()
+        total_audits = db.query(AuditLogModel).count()
+    elif accessible_ids:
+        total_matrices = db.query(MatrixModel).filter(MatrixModel.course_id.in_(accessible_ids)).count()
+        total_proposals = db.query(EditProposalModel).filter(EditProposalModel.course_id.in_(accessible_ids)).count()
+        total_audits = db.query(AuditLogModel).filter(AuditLogModel.course_id.in_(accessible_ids)).count()
+    else:
+        total_matrices = 0
+        total_proposals = 0
+        total_audits = 0
 
     return {
         "status": "success",
@@ -171,22 +207,28 @@ def get_dashboard_stats(db: Session = Depends(get_db)) -> Dict[str, Any]:
 
 
 @router.get("/courses/{course_id}/state", status_code=status.HTTP_200_OK)
-def get_course_full_state(course_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
+def get_course_full_state(
+    course_id: int,
+    request: Request,
+    current_user: UserModel = Depends(require_course_role("giang_vien", "hoi_dong", "admin")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
     """Truy xuất trạng thái toàn diện của một học phần để giao diện người dùng chuyển đổi làm việc."""
     course = db.query(CourseModel).filter_by(id=course_id).first()
     if not course:
-        from app.core.errors import EntityNotFoundException
         raise EntityNotFoundException("Học phần", f"ID {course_id}")
 
-    # Syllabus & Modules
     syllabus_data = None
     try:
         syl = get_syllabus_by_course_id(course_id, db)
+        if course.syllabus:
+            syl.hinh_thuc_thi = course.syllabus.hinh_thuc_thi
+            syl.thoi_gian_thi_phut = course.syllabus.thoi_gian_thi_phut
+            syl.is_confirmed = bool(course.syllabus.is_confirmed)
         syllabus_data = syl.model_dump()
     except Exception:
         pass
 
-    # Exam Policy
     exam_cfg = course.exam_config
     exam_policy_data = None
     if exam_cfg:
@@ -204,12 +246,10 @@ def get_course_full_state(course_id: int, db: Session = Depends(get_db)) -> Dict
             "is_confirmed": bool(exam_cfg.is_confirmed),
         }
 
-    # Matrices
     matrices = get_matrices_for_course(course_id, db)
     bank_matrix_dict = matrices["bank_matrix"].model_dump() if matrices["bank_matrix"] else None
     exam_matrix_dict = matrices["exam_matrix"].model_dump() if matrices["exam_matrix"] else None
 
-    # Thống kê câu hỏi
     questions = db.query(QuestionModel).filter_by(course_id=course_id).all()
     q_stats = {
         "total": len(questions),
@@ -219,6 +259,10 @@ def get_course_full_state(course_id: int, db: Session = Depends(get_db)) -> Dict
         "archived": sum(1 for q in questions if q.status == "archived"),
         "locked": sum(1 for q in questions if q.is_locked),
     }
+
+    my_course_roles = getattr(request.state, "my_course_roles", [])
+    if current_user.role == "admin" and not my_course_roles:
+        my_course_roles = ["admin"]
 
     return {
         "status": "success",
@@ -237,28 +281,54 @@ def get_course_full_state(course_id: int, db: Session = Depends(get_db)) -> Dict
             "exam_matrix": exam_matrix_dict,
         },
         "questions_stats": q_stats,
+        "my_course_roles": my_course_roles,
     }
 
 
 @router.delete("/courses/{course_id}", status_code=status.HTTP_200_OK)
-def delete_course_endpoint(course_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
-    """Xóa bỏ một học phần và toàn bộ dữ liệu ngân hàng liên quan khỏi hệ thống."""
+def delete_course_endpoint(
+    course_id: int,
+    confirm_code: str = Query(..., description="Nhập chính xác mã học phần (ma_hoc_phan) để xác nhận xóa"),
+    current_user: UserModel = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Xóa bỏ một học phần và toàn bộ dữ liệu liên quan (chỉ ADMIN và phải xác nhận mã HP)."""
     course = db.query(CourseModel).filter_by(id=course_id).first()
     if not course:
-        from app.core.errors import EntityNotFoundException
         raise EntityNotFoundException("Học phần", f"ID {course_id}")
+
+    if (confirm_code or "").strip() != course.ma_hoc_phan:
+        raise AQBBException(
+            code="CONFIRM_CODE_MISMATCH",
+            message=f"Mã xác nhận không khớp với mã học phần '{course.ma_hoc_phan}'.",
+            status_code=400,
+        )
 
     code = course.ma_hoc_phan
     name = course.ten_hoc_phan
 
-    # Xóa các liên kết phụ
     db.query(CouncilModel).filter_by(course_id=course_id).delete()
+    db.query(CouncilReviewBM02Model).filter_by(course_id=course_id).delete()
+    db.query(CouncilMinutesBM03Model).filter_by(course_id=course_id).delete()
+    db.query(RevisionReportBM04Model).filter_by(course_id=course_id).delete()
+    db.query(AgentChatMessageModel).filter_by(course_id=course_id).delete()
+    db.query(CourseMemberModel).filter_by(course_id=course_id).delete()
     db.query(MaterialChunkModel).filter_by(course_id=course_id).delete()
     db.query(MaterialModel).filter_by(course_id=course_id).delete()
     db.query(EditProposalModel).filter_by(course_id=course_id).delete()
     db.query(AuditLogModel).filter_by(course_id=course_id).delete()
 
     db.delete(course)
+    db.add(
+        AuditLogModel(
+            course_id=None,
+            entity_type="course",
+            entity_id=str(course_id),
+            action="delete_course",
+            before_state={"ma_hoc_phan": code, "ten_hoc_phan": name},
+            user_id=current_user.username,
+        )
+    )
     db.commit()
 
     return {
@@ -266,5 +336,3 @@ def delete_course_endpoint(course_id: int, db: Session = Depends(get_db)) -> Dic
         "message": f"Đã xóa thành công học phần {code} ({name}) và toàn bộ dữ liệu liên quan.",
         "course_id": course_id,
     }
-
-

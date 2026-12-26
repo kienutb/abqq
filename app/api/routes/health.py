@@ -1,6 +1,7 @@
 """Health check and system diagnostics endpoints."""
 
-from typing import Dict, Any
+import importlib.util
+from typing import Any, Dict
 from fastapi import APIRouter, Depends, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -17,6 +18,7 @@ def health_check() -> Dict[str, Any]:
     return {
         "status": "healthy",
         "app": "AQBB",
+        "version": "2.0.0",
         "environment": settings.APP_ENV,
         "debug": settings.DEBUG,
     }
@@ -31,14 +33,16 @@ def detailed_health_check(db: Session = Depends(get_db)) -> Dict[str, Any]:
     except Exception as e:
         db_status = f"unhealthy: {str(e)}"
 
+    faiss_available = importlib.util.find_spec("faiss") is not None
+
     return {
         "status": "healthy" if db_status == "healthy" else "degraded",
         "app": "AQBB (Assessment Question Bank Builder)",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "environment": settings.APP_ENV,
         "components": {
             "database": db_status,
             "gemini_api_configured": bool(settings.GEMINI_API_KEY),
-        }
+            "faiss_available": faiss_available,
+        },
     }
-

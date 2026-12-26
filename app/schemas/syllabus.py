@@ -33,4 +33,5 @@ class Syllabus(BaseSchema):
     clos: List[CLO] = Field(default_factory=list, description="Danh sách các CLO của học phần")
     modules: List[ModuleSource] = Field(default_factory=list, description="Danh sách các module khởi tạo từ chương")
     warnings: List[str] = Field(default_factory=list, description="Cảnh báo khi parse (trường bị thiếu hoặc cần xác nhận)")
+    is_confirmed: Optional[bool] = Field(default=None, description="Trạng thái xác nhận đề cương")
 
