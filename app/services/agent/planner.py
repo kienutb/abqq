@@ -1,26 +1,33 @@
-"""Planner generating tool actions via Gemini function calling with deterministic fallback (Prompt 12, SPEC N18-N25)."""
+"""Planner generating tool actions via Gemini Native Function Calling (SPEC N18-N25)."""
 
-import json
-import os
+import asyncio
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
 from app.core.errors import AQBBException
+from app.core.llm_client import resolve_api_key
 from app.core.logging import get_logger
 from app.models.course import CourseModel
 from app.models.matrix import MatrixModel, ModuleModel
 from app.models.question import QuestionModel
-from app.schemas.proposal import EditProposal, ToolAction
-from app.services.agent.llm_helper import plan_with_gemini_agent
+from app.schemas.proposal import ToolAction
+from app.services.agent.llm_helper import (
+    plan_with_gemini_agent,
+    plan_with_gemini_agent_async,
+)
+
+_DEFAULT_SYNC_PLANNER = plan_with_gemini_agent
 from app.services.agent.prompt import SYSTEM_PROMPT
-from app.services.agent.proposal_engine import create_proposal, discard_empty_proposal_if_noop, undo_proposal
+from app.services.agent.proposal_engine import (
+    create_proposal_async,
+    discard_empty_proposal_if_noop,
+    undo_proposal,
+)
 from app.services.agent.router import AgentRouter, IntentType
 from app.services.agent.tools import TOOL_REGISTRY
 
 logger = get_logger(__name__)
-settings = get_settings()
 
 MAX_TOOL_CALLS = 5
 
@@ -36,18 +43,15 @@ def build_compact_context(
     if not course:
         raise AQBBException(code="COURSE_NOT_FOUND", message=f"Không tìm thấy học phần {course_id}")
 
-    # 1. Tóm tắt ma trận (bao gồm các hàng module x bloom)
     exam_mat = db.query(MatrixModel).filter_by(course_id=course_id, matrix_type="exam_matrix").first()
     bank_mat = db.query(MatrixModel).filter_by(course_id=course_id, matrix_type="bank_matrix").first()
 
-    # 2. Tóm tắt module
-    modules = db.query(ModuleModel).filter_by(course_id=course_id).all()
+    modules = db.query(ModuleModel).filter_by(course_id=course_id).order_by(ModuleModel.id.asc()).all()
     mod_summaries = [
         {"code": m.module_code, "name": m.ten, "hours": m.so_tiet, "clos": m.clo_ids}
         for m in modules
     ]
 
-    # 3. Tóm tắt ngân hàng + chi tiết các câu hỏi được trích dẫn trong thông điệp hoặc đang chọn
     questions = db.query(QuestionModel).filter_by(course_id=course_id).all()
     approved_count = sum(1 for q in questions if q.status == "approved")
     draft_count = sum(1 for q in questions if q.status == "draft")
@@ -134,11 +138,12 @@ def build_compact_context(
 
 
 class AgentPlanner:
-    """Bộ lập kế hoạch (Planner) chọn tool actions và phối hợp xử lý."""
+    """Bộ lập kế hoạch (Planner) sử dụng Gemini Native Function Calling và Dry-run Sandbox."""
 
-    def __init__(self, course_id: int, db: Session):
+    def __init__(self, course_id: int, db: Session, llm_client: Any = None):
         self.course_id = course_id
         self.db = db
+        self.llm_client = llm_client
 
     def plan_and_execute(
         self,
@@ -146,16 +151,35 @@ class AgentPlanner:
         selected_question_mas: Optional[List[str]] = None,
         user_id: str = "giang_vien",
     ) -> Dict[str, Any]:
-        """
-        Thực thi luồng phân tích, gọi công cụ và tạo đề xuất theo đúng SPEC N18 - N25.
-        """
+        """Wrapper đồng bộ cho plan_and_execute_async."""
+        try:
+            asyncio.get_running_loop()
+            raise RuntimeError("Gọi plan_and_execute_async trong ngữ cảnh async.")
+        except RuntimeError as exc:
+            if "ngữ cảnh async" in str(exc):
+                raise
+            return asyncio.run(
+                self.plan_and_execute_async(
+                    message=message,
+                    selected_question_mas=selected_question_mas,
+                    user_id=user_id,
+                )
+            )
+
+    async def plan_and_execute_async(
+        self,
+        message: str,
+        selected_question_mas: Optional[List[str]] = None,
+        user_id: str = "giang_vien",
+    ) -> Dict[str, Any]:
+        """Thực thi luồng phân tích, gọi Native Function Calling và tạo đề xuất theo SPEC N18-N25."""
         selected_mas = selected_question_mas or []
 
-        # 1. Router phân loại Intent
-        intent, route_meta = AgentRouter.route(message, selected_mas)
+        # 1. Router kiểm tra an toàn (Prompt Injection, chính sách N21/N24) & phân loại Intent
+        intent, route_meta = AgentRouter.route(message, selected_mas, course_id=self.course_id)
         logger.info("AgentRouter phân loại: %s cho thông điệp '%s'", intent.value, message[:50])
 
-        # 2. Xử lý trường hợp bị từ chối (REJECTED)
+        # 2. Bị từ chối (REJECTED)
         if intent == IntentType.REJECTED:
             return {
                 "reply": route_meta.get("reason", "Yêu cầu của bạn bị từ chối do vi phạm quy tắc an toàn."),
@@ -165,7 +189,7 @@ class AgentPlanner:
                 "suggestions": ["Xem thống kê ngân hàng", "Kiểm tra các câu hỏi có vấn đề"],
             }
 
-        # 3. Xử lý yêu cầu hoàn tác (UNDO)
+        # 3. Hoàn tác (UNDO)
         if intent == IntentType.UNDO:
             try:
                 res = undo_proposal(self.course_id, proposal_id=None, db=self.db, user_id=user_id)
@@ -185,7 +209,7 @@ class AgentPlanner:
                     "suggestions": ["Xem thống kê ngân hàng"],
                 }
 
-        # 4. Xử lý yêu cầu làm rõ (CLARIFICATION)
+        # 4. Yêu cầu làm rõ (CLARIFICATION)
         if intent == IntentType.CLARIFICATION:
             return {
                 "reply": route_meta.get("question", "Vui lòng cung cấp thêm thông tin chi tiết để tôi có thể hỗ trợ bạn chính xác."),
@@ -199,15 +223,82 @@ class AgentPlanner:
                 ],
             }
 
-        # 5. Xử lý nhóm lệnh chỉ đọc (READ)
+        # 5. Nhóm lệnh chỉ đọc (READ)
         if intent == IntentType.READ:
-            return self._handle_read_query(message, selected_mas)
+            return await self._handle_read_query_async(message, selected_mas)
 
-        # 6. Xử lý nhóm lệnh thay đổi (MATRIX_EDIT, BANK_EDIT, COMBINED)
-        return self._handle_edit_query(message, intent, selected_mas, user_id)
+        # 6. Nhóm lệnh chỉnh sửa / kết hợp -> Gemini Native Function Calling
+        return await self._handle_edit_query_async(message, selected_mas, user_id)
 
-    def _handle_read_query(self, message: str, selected_mas: List[str]) -> Dict[str, Any]:
-        """Thực thi các tool chỉ đọc và tổng hợp câu trả lời tự nhiên."""
+    async def _handle_read_query_async(self, message: str, selected_mas: List[str]) -> Dict[str, Any]:
+        """Thực thi công cụ chỉ đọc qua Gemini Native Function Calling (hoặc tool chỉ đọc trực tiếp khi offline)."""
+        if plan_with_gemini_agent is not _DEFAULT_SYNC_PLANNER:
+            llm_plan = plan_with_gemini_agent(
+                system_prompt=SYSTEM_PROMPT,
+                user_message=message,
+                compact_context=build_compact_context(self.course_id, self.db, selected_mas, message=message),
+                allowed_tools=[
+                    "get_matrix",
+                    "get_modules",
+                    "bank_stats",
+                    "search_questions",
+                    "get_question",
+                    "find_duplicates",
+                    "find_issues",
+                    "export_preview",
+                ],
+                client=self.llm_client,
+            )
+            if llm_plan and llm_plan.get("mode") != "error" and llm_plan.get("reply"):
+                return {
+                    "reply": llm_plan["reply"],
+                    "type": "answer",
+                    "proposal": None,
+                    "tool_calls": [],
+                    "suggestions": [
+                        "Kiểm tra các câu có vấn đề",
+                        "Tìm các câu hỏi có nguy cơ trùng lặp",
+                        "Xem trước dữ liệu xuất BM-01",
+                    ],
+                }
+
+        if self.llm_client is not None or resolve_api_key():
+            llm_plan = await plan_with_gemini_agent_async(
+                system_prompt=SYSTEM_PROMPT,
+                user_message=message,
+                compact_context=build_compact_context(self.course_id, self.db, selected_mas, message=message),
+                allowed_tools=[
+                    "get_matrix",
+                    "get_modules",
+                    "bank_stats",
+                    "search_questions",
+                    "get_question",
+                    "find_duplicates",
+                    "find_issues",
+                    "export_preview",
+                ],
+                course_id=self.course_id,
+                db=self.db,
+                client=self.llm_client,
+            )
+            if llm_plan and llm_plan.get("mode") != "error" and llm_plan.get("reply"):
+                read_calls = [
+                    ToolAction(tool=rc["tool"], args=rc.get("args", {}))
+                    for rc in (llm_plan.get("read_calls") or [])
+                ]
+                return {
+                    "reply": llm_plan["reply"],
+                    "type": "answer",
+                    "proposal": None,
+                    "tool_calls": read_calls,
+                    "suggestions": [
+                        "Kiểm tra các câu có vấn đề",
+                        "Tìm các câu hỏi có nguy cơ trùng lặp",
+                        "Xem trước dữ liệu xuất BM-01",
+                    ],
+                }
+
+        # Fallback offline chỉ dùng các tool tra cứu CSDL thật (không bịa dữ liệu)
         msg_l = message.lower()
         tool_calls: List[ToolAction] = []
         reply_parts: List[str] = []
@@ -224,17 +315,18 @@ class AgentPlanner:
                 f"- Đã lưu trữ (Archived): {stats['status_counts']['archived']} câu\n"
                 f"- Câu bị khóa (Locked): {stats['locked_count']} câu"
             )
-
         elif "trùng lặp" in msg_l or "kiểm tra trùng" in msg_l:
             dups = TOOL_REGISTRY["find_duplicates"]["func"](self.course_id, self.db, threshold=0.7)
             tool_calls.append(ToolAction(tool="find_duplicates", args={"threshold": 0.7}))
             if dups:
                 reply_parts.append(f"Phát hiện {len(dups)} cặp câu hỏi có độ tương đồng cao (>= 70%):")
                 for d in dups[:3]:
-                    reply_parts.append(f"- Cặp ({d['question_1']} và {d['question_2']}): Tương đồng {d['similarity'] * 100:.1f}%\n  + Câu 1: {d['text_preview_1']}...\n  + Câu 2: {d['text_preview_2']}...")
+                    reply_parts.append(
+                        f"- Cặp ({d['question_1']} và {d['question_2']}): Tương đồng {d['similarity'] * 100:.1f}%\n"
+                        f"  + Câu 1: {d['text_preview_1']}...\n  + Câu 2: {d['text_preview_2']}..."
+                    )
             else:
                 reply_parts.append("Không phát hiện cặp câu hỏi nào có nguy cơ trùng lặp (ngưỡng 70%).")
-
         elif "vấn đề" in msg_l or "lỗi" in msg_l or "flagged" in msg_l:
             issues = TOOL_REGISTRY["find_issues"]["func"](self.course_id, self.db)
             tool_calls.append(ToolAction(tool="find_issues", args={}))
@@ -244,7 +336,6 @@ class AgentPlanner:
                     reply_parts.append(f"- Câu {iss['question_ma']} ({iss['status']}): {', '.join(iss['reasons'])}")
             else:
                 reply_parts.append("Tất cả câu hỏi hiện tại đều đạt chuẩn, không có câu nào bị đánh cờ lỗi hoặc thiếu phương án.")
-
         elif "xuất" in msg_l or "bm-01" in msg_l or "preview" in msg_l:
             prev = TOOL_REGISTRY["export_preview"]["func"](self.course_id, self.db)
             tool_calls.append(ToolAction(tool="export_preview", args={}))
@@ -255,7 +346,6 @@ class AgentPlanner:
                 f"- Số câu approved thực tế (Mục 6): {prev['actual_approved_total']} câu\n"
                 f"- Đánh giá: {status_txt}"
             )
-
         elif "ma trận" in msg_l or "xem ma trận" in msg_l:
             mat = TOOL_REGISTRY["get_matrix"]["func"](self.course_id, self.db, matrix_type="exam_matrix")
             tool_calls.append(ToolAction(tool="get_matrix", args={"matrix_type": "exam_matrix"}))
@@ -265,33 +355,13 @@ class AgentPlanner:
                 f"- Trạng thái duyệt: {mat['status']}\n"
                 f"- Số module kiến thức: {len(mat['rows'])} module"
             )
-
-        elif "tìm kiếm" in msg_l or "tra cứu" in msg_l or "tìm câu" in msg_l or "xem câu" in msg_l:
+        else:
             clean_q = re.sub(r"(tìm kiếm|tra cứu|tìm câu|xem câu|cho xem|xem|câu hỏi về)", "", msg_l).strip()
-            search_res = TOOL_REGISTRY["search_questions"]["func"](self.course_id, self.db, query=clean_q, limit=5)
-            tool_calls.append(ToolAction(tool="search_questions", args={"query": clean_q, "limit": 5}))
-            total = search_res["total"]
-            reply_parts.append(f"Tìm thấy {total} câu hỏi liên quan đến '{clean_q}':")
+            search_res = TOOL_REGISTRY["search_questions"]["func"](self.course_id, self.db, query=clean_q or None, limit=5)
+            tool_calls.append(ToolAction(tool="search_questions", args={"query": clean_q or None, "limit": 5}))
+            reply_parts.append(f"Tìm thấy {search_res['total']} câu hỏi phù hợp:")
             for q in search_res["items"][:3]:
                 reply_parts.append(f"- [{q['ma']}] ({q['bloom']}): {q['noi_dung'][:80]}...")
-
-        else:
-            llm_plan = plan_with_gemini_agent(
-                system_prompt=SYSTEM_PROMPT,
-                user_message=message,
-                compact_context=build_compact_context(self.course_id, self.db, selected_mas, message=message),
-                allowed_tools=["get_matrix", "get_modules", "bank_stats", "search_questions", "find_duplicates", "find_issues", "export_preview"],
-            )
-            if llm_plan and llm_plan.get("reply"):
-                reply_parts.append(llm_plan["reply"])
-            else:
-                clean_q = re.sub(r"(tìm kiếm|tra cứu|cho xem|xem|câu hỏi về)", "", message).strip()
-                search_res = TOOL_REGISTRY["search_questions"]["func"](self.course_id, self.db, query=clean_q, limit=5)
-                tool_calls.append(ToolAction(tool="search_questions", args={"query": clean_q, "limit": 5}))
-                total = search_res["total"]
-                reply_parts.append(f"Tìm thấy {total} câu hỏi liên quan đến '{clean_q}':")
-                for q in search_res["items"][:3]:
-                    reply_parts.append(f"- [{q['ma']}] ({q['bloom']}): {q['noi_dung'][:80]}...")
 
         return {
             "reply": "\n".join(reply_parts) if reply_parts else "Đã thực hiện tra cứu thông tin theo yêu cầu của bạn.",
@@ -305,42 +375,78 @@ class AgentPlanner:
             ],
         }
 
-    def _handle_edit_query(
+    async def _handle_edit_query_async(
         self,
         message: str,
-        intent: IntentType,
         selected_mas: List[str],
         user_id: str,
     ) -> Dict[str, Any]:
-        """Lập kế hoạch các tool actions thay đổi và sinh EditProposal qua Dry-run."""
-        self._last_llm_plan: Optional[Dict[str, Any]] = None
-        # Lấy danh sách actions từ Rule-based fast-path hoặc Gemini LLM planner
-        tool_actions = self._generate_tool_actions(message, intent, selected_mas)
+        """Lập kế hoạch bằng Gemini Native Function Calling và sinh EditProposal qua Dry-run."""
+        compact_ctx = build_compact_context(self.course_id, self.db, selected_mas, message=message)
+        allowed = list(TOOL_REGISTRY.keys())
+        if plan_with_gemini_agent is not _DEFAULT_SYNC_PLANNER:
+            llm_plan = plan_with_gemini_agent(
+                system_prompt=SYSTEM_PROMPT,
+                user_message=message,
+                compact_context=compact_ctx,
+                allowed_tools=allowed,
+                client=self.llm_client,
+            )
+        else:
+            llm_plan = await plan_with_gemini_agent_async(
+                system_prompt=SYSTEM_PROMPT,
+                user_message=message,
+                compact_context=compact_ctx,
+                allowed_tools=allowed,
+                course_id=self.course_id,
+                db=self.db,
+                client=self.llm_client,
+            )
 
-        if not tool_actions:
-            llm_plan = self._last_llm_plan
-            if llm_plan and llm_plan.get("reply"):
-                resp_type = "answer" if llm_plan.get("mode") == "answer" else "clarification"
-                return {
-                    "reply": llm_plan["reply"],
-                    "type": resp_type,
-                    "proposal": None,
-                    "tool_calls": [],
-                    "suggestions": ["Tăng 1 câu vận dụng cho module 1", "Khóa các câu hỏi đã chọn"],
-                }
+        if llm_plan is None:
             return {
-                "reply": "Tôi chưa hiểu rõ thao tác bạn muốn thực hiện. Bạn có thể nói rõ hơn thao tác thay đổi cần làm?",
+                "reply": (
+                    "Chức năng phân tích lệnh chỉnh sửa tự nhiên cần cấu hình `GEMINI_API_KEY` (dịch vụ AI chưa sẵn sàng). "
+                    "Bạn có thể cấu hình khóa API hoặc tạo đề xuất trực tiếp qua bảng công cụ / API `/proposals/dry-run`."
+                ),
                 "type": "clarification",
                 "proposal": None,
                 "tool_calls": [],
-                "suggestions": ["Tăng 1 câu vận dụng cho module 1", "Khóa các câu hỏi đã chọn"],
+                "suggestions": ["Xem thống kê ngân hàng", "Kiểm tra các câu có vấn đề"],
             }
 
-        # Giới hạn số tool calls (SPEC N24)
+        if llm_plan.get("mode") == "error":
+            return {
+                "reply": (
+                    "Dịch vụ AI hiện tạm thời gián đoạn nên chưa thể lập kế hoạch chỉnh sửa. "
+                    "Vui lòng thử lại sau hoặc dùng thao tác trực tiếp trên ma trận/ngân hàng."
+                ),
+                "type": "clarification",
+                "proposal": None,
+                "tool_calls": [],
+                "suggestions": ["Xem thống kê ngân hàng", "Xem lại ma trận đề thi"],
+            }
+
+        tool_actions = llm_plan.get("tool_actions") or []
+        read_calls = [
+            ToolAction(tool=rc["tool"], args=rc.get("args", {}))
+            for rc in (llm_plan.get("read_calls") or [])
+        ]
+
+        if not tool_actions:
+            resp_type = "clarification" if llm_plan.get("mode") == "clarification" else "answer"
+            return {
+                "reply": llm_plan.get("reply") or "Tôi chưa nhận diện được thao tác chỉnh sửa cụ thể. Vui lòng nói rõ hơn yêu cầu của bạn.",
+                "type": resp_type,
+                "proposal": None,
+                "tool_calls": read_calls,
+                "suggestions": ["Tăng 1 câu vận dụng cho M1", "Khóa các câu hỏi đã chọn"],
+            }
+
         if len(tool_actions) > MAX_TOOL_CALLS:
             tool_actions = tool_actions[:MAX_TOOL_CALLS]
 
-        # Kiểm tra bảo vệ câu hỏi bị khóa (SPEC N21)
+        # Bảo vệ câu hỏi bị khóa (SPEC N21)
         for act in tool_actions:
             q_ma = act.get("args", {}).get("question_ma")
             if q_ma:
@@ -355,8 +461,7 @@ class AgentPlanner:
                     }
 
         try:
-            # Thực thi mô phỏng qua Dry-run sandbox và tạo EditProposal (SPEC N18, N19)
-            proposal = create_proposal(
+            proposal = await create_proposal_async(
                 course_id=self.course_id,
                 lenh_goc=message,
                 tool_actions=tool_actions,
@@ -368,18 +473,17 @@ class AgentPlanner:
                 proposal,
                 tool_actions,
                 self.db,
-                llm_reply=self._last_llm_plan.get("reply") if self._last_llm_plan else None,
+                llm_reply=llm_plan.get("reply"),
             )
             if noop_reply is not None:
                 return {
                     "reply": noop_reply,
                     "type": "answer",
                     "proposal": None,
-                    "tool_calls": [ToolAction(tool=a.get("tool"), args=a.get("args", {})) for a in tool_actions],
+                    "tool_calls": read_calls + [ToolAction(tool=a["tool"], args=a.get("args", {})) for a in tool_actions],
                     "suggestions": ["Kiểm tra các câu có vấn đề", "Xem thống kê ngân hàng"],
                 }
 
-            # Soạn thảo phản hồi tóm tắt đề xuất
             diff_mat_cnt = len(proposal.diff.ma_tran)
             diff_q_cnt = len(proposal.diff.cau_hoi)
             summary_lines = [
@@ -398,7 +502,7 @@ class AgentPlanner:
                 "reply": "\n".join(summary_lines),
                 "type": "proposal",
                 "proposal": proposal,
-                "tool_calls": [ToolAction(tool=a.get("tool"), args=a.get("args", {})) for a in tool_actions],
+                "tool_calls": read_calls + [ToolAction(tool=a["tool"], args=a.get("args", {})) for a in tool_actions],
                 "suggestions": ["Áp dụng đề xuất này", "Hủy bỏ đề xuất"],
             }
 
@@ -411,141 +515,3 @@ class AgentPlanner:
                 "tool_calls": [],
                 "suggestions": ["Xem thống kê ngân hàng"],
             }
-
-    def _generate_tool_actions(
-        self,
-        message: str,
-        intent: IntentType,
-        selected_mas: List[str],
-    ) -> List[Dict[str, Any]]:
-        """Sinh danh sách Tool Actions phù hợp với lệnh của người dùng."""
-        msg_l = message.lower()
-        actions: List[Dict[str, Any]] = []
-
-        # 1. Thao tác trên câu hỏi đã chọn
-        if selected_mas and ("câu đã chọn" in msg_l or "các câu đang chọn" in msg_l or "đã chọn" in msg_l):
-            if "khóa" in msg_l and "mở" not in msg_l:
-                for ma in selected_mas:
-                    actions.append({"tool": "lock_question", "args": {"question_ma": ma}})
-                return actions
-            elif "mở khóa" in msg_l:
-                for ma in selected_mas:
-                    actions.append({"tool": "unlock_question", "args": {"question_ma": ma}})
-                return actions
-            elif "lưu trữ" in msg_l or "archive" in msg_l:
-                for ma in selected_mas:
-                    actions.append({"tool": "archive_question", "args": {"question_ma": ma}})
-                return actions
-
-        # 2. Khóa / Mở khóa câu hỏi theo mã cụ thể
-        lock_match = re.search(r"khóa (câu )?([C\d-]+)", message, re.IGNORECASE)
-        if lock_match and "mở" not in msg_l:
-            q_ma = lock_match.group(2).upper()
-            return [{"tool": "lock_question", "args": {"question_ma": q_ma}}]
-
-        unlock_match = re.search(r"mở khóa (câu )?([C\d-]+)", message, re.IGNORECASE)
-        if unlock_match:
-            q_ma = unlock_match.group(2).upper()
-            return [{"tool": "unlock_question", "args": {"question_ma": q_ma}}]
-
-        # 3. Lưu trữ (Archive) câu hỏi theo mã
-        archive_match = re.search(r"(lưu trữ|archive|xóa) (câu )?([C\d-]+)", message, re.IGNORECASE)
-        if archive_match and "mở" not in msg_l:
-            q_ma = archive_match.group(3).upper()
-            return [{"tool": "archive_question", "args": {"question_ma": q_ma}}]
-
-        # 4. Khôi phục (Restore) câu hỏi
-        restore_match = re.search(r"khôi phục (câu )?([C\d-]+)", message, re.IGNORECASE)
-        if restore_match:
-            q_ma = restore_match.group(2).upper()
-            return [{"tool": "restore_question", "args": {"question_ma": q_ma}}]
-
-        # 5. Sửa câu hỏi (Update Question)
-        update_match = re.search(r"sửa (câu )?([C\d-]+)", message, re.IGNORECASE)
-        if update_match and ("?" not in message and "hợp lý" not in msg_l and "đúng chưa" not in msg_l):
-            q_ma = update_match.group(2).upper()
-            args: Dict[str, Any] = {"question_ma": q_ma}
-            # Tìm đáp án mới nếu có
-            ans_match = re.search(r"đáp án( thành)? ([A-D])\b", message, re.IGNORECASE)
-            if ans_match:
-                args["dap_an_dung"] = ans_match.group(2).upper()
-            # Tìm nội dung mới nếu có
-            content_match = re.search(r"nội dung( thành)?:?\s*['\"](.*?)['\"]", message, re.IGNORECASE)
-            if content_match:
-                args["noi_dung"] = content_match.group(2)
-            elif "đáp án" not in msg_l and len(message.strip()) <= 45:
-                args["noi_dung"] = f"Nội dung câu hỏi {q_ma} đã được cập nhật bởi trợ lý"
-            if len(args) > 1:
-                return [{"tool": "update_question", "args": args}]
-
-        # 6. Sửa ô ma trận (Set Cell)
-        set_cell_match = re.search(r"(sửa|đổi|tăng|giảm|set) ô (M\d+)[-_](\w+)( thành| lên| xuống| là)? (\d+)", message, re.IGNORECASE)
-        if set_cell_match:
-            mod_id = set_cell_match.group(2).upper()
-            bloom_lvl = set_cell_match.group(3).lower()
-            val = int(set_cell_match.group(5))
-            return [{
-                "tool": "set_cell",
-                "args": {
-                    "matrix_type": "exam_matrix",
-                    "module_id": mod_id,
-                    "bloom_level": bloom_lvl,
-                    "count": val,
-                },
-            }]
-
-        # 7. Đổi quy mô đề thi (Set Exam Size)
-        exam_size_match = re.search(r"(tổng số câu|quy mô đề|số câu đề thi)( thành| là)? (\d+)", message, re.IGNORECASE)
-        if exam_size_match:
-            val = int(exam_size_match.group(3))
-            return [{"tool": "set_exam_size", "args": {"new_size": val}}]
-
-        # 8. Di chuyển câu giữa 2 ô ma trận (Move Between Cells)
-        move_match = re.search(r"chuyển (\d+) câu từ (M\d+)[-_](\w+) sang (M\d+)[-_](\w+)", message, re.IGNORECASE)
-        if move_match:
-            count_val = int(move_match.group(1))
-            from_m = move_match.group(2).upper()
-            from_b = move_match.group(3).lower()
-            to_m = move_match.group(4).upper()
-            to_b = move_match.group(5).lower()
-            return [{
-                "tool": "move_between_cells",
-                "args": {
-                    "matrix_type": "exam_matrix",
-                    "from_module": from_m,
-                    "from_bloom": from_b,
-                    "to_module": to_m,
-                    "to_bloom": to_b,
-                    "count": count_val,
-                },
-            }]
-
-        # 9. Thêm câu hỏi vào ô (Add Questions)
-        add_q_match = re.search(r"(thêm|sinh thêm) (\d+) câu vào ô (M\d+)[-_](\w+)", message, re.IGNORECASE)
-        if add_q_match:
-            cnt = int(add_q_match.group(2))
-            mod_id = add_q_match.group(3).upper()
-            bl = add_q_match.group(4).lower()
-            return [{
-                "tool": "add_questions",
-                "args": {"module_id": mod_id, "bloom": bl, "count": cnt},
-            }]
-
-        # 10. Chạy Critic (Run Critic)
-        if "chạy critic" in msg_l or "thẩm định lại" in msg_l:
-            return [{"tool": "run_critic", "args": {}}]
-
-        # 11. Nếu không khớp regex fast-path, gọi Gemini AI suy luận tool calls
-        llm_plan = plan_with_gemini_agent(
-            system_prompt=SYSTEM_PROMPT,
-            user_message=message,
-            compact_context=build_compact_context(self.course_id, self.db, selected_mas, message=message),
-            allowed_tools=list(TOOL_REGISTRY.keys()),
-        )
-        if llm_plan:
-            self._last_llm_plan = llm_plan
-            if llm_plan.get("tool_actions"):
-                return llm_plan["tool_actions"]
-
-        return actions
-

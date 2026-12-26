@@ -70,6 +70,13 @@ class ChatHistoryItem(BaseModel):
     sender: str = Field(..., description="'user' hoặc 'assistant'")
     text: str
     type: str = Field(default="answer")
+    intent: Optional[str] = Field(default=None, description="Đồng bộ chuẩn API Contract v2 với type")
     proposal: Optional[EditProposal] = None
     timestamp: datetime = Field(default_factory=datetime.utcnow)
+
+    @model_validator(mode="after")
+    def _sync_history_intent(self) -> "ChatHistoryItem":
+        if not self.intent:
+            object.__setattr__(self, "intent", self.type)
+        return self
 
