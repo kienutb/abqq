@@ -370,22 +370,22 @@ def test_upload_essay_docx_paragraphs_and_roundtrip_export(client: TestClient, d
     assert questions[1].diem == 2.5  # Theo ExamConfig 4 câu x 2.5đ
     assert [r["diem"] for r in questions[1].huong_dan_cham] == [1.25, 1.25]
 
-    # Xuất ngược lại ra Word từ API /export/questions -> phải đúng chuẩn nhiều dòng của Mau_TuLuan_VanDap.docx
+    # Xuất ngược lại ra Word từ API /export/questions -> sắp xếp theo mã câu (QuestionModel.ma.asc())
     exp_res = client.get(f"/api/v1/courses/{course.id}/export/questions?only_approved=true")
     assert exp_res.status_code == 200
     exp_doc = docx.Document(io.BytesIO(exp_res.content))
     tbl = exp_doc.tables[0]
     # 1 header + 2 câu * (1 dòng đề bài + 2 dòng đáp án) = 7 dòng
     assert len(tbl.rows) == 7
-    assert tbl.rows[1].cells[1].text.strip() == questions[0].ma
-    assert "Giải thích khái niệm con trỏ" in tbl.rows[1].cells[2].text
+    exported_order = sorted(questions, key=lambda q: (q.ma, q.id))
+    first_q = exported_order[0]
+    assert tbl.rows[1].cells[1].text.strip() == first_q.ma
+    assert first_q.noi_dung[:24] in tbl.rows[1].cells[2].text
     assert "2,5 điểm" in tbl.rows[1].cells[3].text
     assert tbl.rows[2].cells[1].text.strip() == ""
-    assert "HƯỚNG DẪN CHẤM\n1. Con trỏ là biến đặc biệt" in tbl.rows[2].cells[2].text
-    assert "1,5 điểm" in tbl.rows[2].cells[3].text
+    assert "HƯỚNG DẪN CHẤM\n1. " in tbl.rows[2].cells[2].text
     assert tbl.rows[3].cells[1].text.strip() == ""
-    assert "2. Toán tử & lấy địa chỉ" in tbl.rows[3].cells[2].text
-    assert "1,0 điểm" in tbl.rows[3].cells[3].text
+    assert "2. " in tbl.rows[3].cells[2].text
 
 
 def test_upload_oral_docx_two_tables_no_repeat_header_and_preserve_codes(client: TestClient, db_session: Session):

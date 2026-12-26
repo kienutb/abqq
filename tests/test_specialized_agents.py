@@ -1,10 +1,31 @@
 """Unit & Integration tests for Specialized AI Agents (MatrixEditAgent & QuestionBankAgent)."""
 
+from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.models.question import QuestionModel
+
+
+def _mock_specialized_agent_fc(monkeypatch, tool_name: str, args: dict, reply: str = "Đã lập kế hoạch đề xuất."):
+    monkeypatch.setenv("GEMINI_API_KEY", "AQ.dummy_specialized_agent")
+    calls = {"n": 0}
+
+    async def fake_gen(role: str, contents, config=None, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return (
+                SimpleNamespace(
+                    function_calls=[SimpleNamespace(name=tool_name, args=args)],
+                    candidates=None,
+                    text=None,
+                ),
+                "gemini-helium",
+            )
+        return (SimpleNamespace(function_calls=[], candidates=None, text=reply), "gemini-helium")
+
+    monkeypatch.setattr("app.services.agent.llm_helper.generate_content_with_fallback_async", fake_gen)
 
 
 @pytest.fixture(scope="function")
@@ -103,8 +124,13 @@ def test_matrix_agent_read_and_check(setup_course_with_data, client: TestClient)
     assert "Ma trận Đề thi" in res2.json()["reply"]
 
 
-def test_matrix_agent_edit_proposal(setup_course_with_data, client: TestClient):
+def test_matrix_agent_edit_proposal(setup_course_with_data, client: TestClient, monkeypatch):
     cid = setup_course_with_data
+    _mock_specialized_agent_fc(
+        monkeypatch,
+        "set_cell",
+        {"matrix_type": "exam_matrix", "module_id": "M1", "bloom_level": "van_dung", "count": 4},
+    )
     # Yêu cầu tăng số câu ô ma trận
     res = client.post(
         f"/api/v1/courses/{cid}/agent/matrix/chat",
@@ -120,8 +146,13 @@ def test_matrix_agent_edit_proposal(setup_course_with_data, client: TestClient):
     assert len(prop["diff"]["ma_tran"]) > 0
 
 
-def test_matrix_agent_sync_command(setup_course_with_data, client: TestClient):
+def test_matrix_agent_sync_command(setup_course_with_data, client: TestClient, monkeypatch):
     cid = setup_course_with_data
+    _mock_specialized_agent_fc(
+        monkeypatch,
+        "sync_matrices",
+        {"direction": "exam_to_bank"},
+    )
     # Yêu cầu đồng bộ ma trận qua Matrix Agent
     res = client.post(
         f"/api/v1/courses/{cid}/agent/matrix/chat",
@@ -155,7 +186,7 @@ def test_bank_agent_read_tools(setup_course_with_data, client: TestClient):
     assert "trùng lặp" in res2.json()["reply"].lower()
 
 
-def test_bank_agent_edit_proposal_and_lock_protection(setup_course_with_data, client: TestClient):
+def test_bank_agent_edit_proposal_and_lock_protection(setup_course_with_data, client: TestClient, monkeypatch):
     cid = setup_course_with_data
     # Lấy 1 câu hỏi chưa bị khóa
     q_res = client.get(f"/api/v1/courses/{cid}/questions")
@@ -164,17 +195,11 @@ def test_bank_agent_edit_proposal_and_lock_protection(setup_course_with_data, cl
 
     # Đảm bảo có ít nhất 1 câu chưa khóa
     unlocked_q = next((q for q in questions if not q.get("is_locked")), None)
-    if not unlocked_q:
-        q_ma = questions[0]["id"]
-        client.post(
-            f"/api/v1/courses/{cid}/agent/bank/chat",
-            json={"message": f"Mở khóa câu {q_ma}"},
-        )
-        unlocked_q = questions[0]
-
+    assert unlocked_q is not None
     target_ma = unlocked_q["id"]
 
     # 1. Sửa đáp án câu hỏi chưa khóa -> Phải sinh EditProposal
+    _mock_specialized_agent_fc(monkeypatch, "update_question", {"question_ma": target_ma, "dap_an_dung": "B"})
     res = client.post(
         f"/api/v1/courses/{cid}/agent/bank/chat",
         json={"message": f"Sửa câu {target_ma} đáp án thành B"},
@@ -186,7 +211,8 @@ def test_bank_agent_edit_proposal_and_lock_protection(setup_course_with_data, cl
     assert data["proposal"] is not None
     assert len(data["proposal"]["diff"]["cau_hoi"]) > 0
 
-    # 2. Khóa câu hỏi bằng Agent
+    # 2. Khóa câu hỏi bằng Agent -> tạo proposal và apply
+    _mock_specialized_agent_fc(monkeypatch, "lock_question", {"question_ma": target_ma})
     lock_res = client.post(
         f"/api/v1/courses/{cid}/agent/bank/chat",
         json={"message": f"Khóa câu {target_ma}"},
@@ -194,9 +220,11 @@ def test_bank_agent_edit_proposal_and_lock_protection(setup_course_with_data, cl
     assert lock_res.status_code == 200
     if lock_res.json().get("proposal"):
         prop_id = lock_res.json()["proposal"]["id"]
-        client.post(f"/api/v1/courses/{cid}/proposals/{prop_id}/apply")
+        apply_res = client.post(f"/api/v1/courses/{cid}/proposals/{prop_id}/apply")
+        assert apply_res.status_code == 200
 
     # 3. Thử sửa câu đã bị khóa -> Phải bị TỪ CHỐI theo SPEC N21
+    _mock_specialized_agent_fc(monkeypatch, "update_question", {"question_ma": target_ma, "dap_an_dung": "C"})
     res_locked = client.post(
         f"/api/v1/courses/{cid}/agent/bank/chat",
         json={"message": f"Sửa câu {target_ma} đáp án thành C"},

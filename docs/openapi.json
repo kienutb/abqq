@@ -3939,7 +3939,7 @@
           "Document Export"
         ],
         "summary": "Export Bm02 Endpoint",
-        "description": "Xuất Phiếu nhận xét BM-NHCHT-02 (.docx) (v2 contract stub, Wave 2).",
+        "description": "Xuất Phiếu nhận xét BM-NHCHT-02 (.docx).",
         "operationId": "export_bm02_endpoint_api_v1_courses__course_id__export_bm02__review_id__get",
         "parameters": [
           {
@@ -3989,7 +3989,7 @@
           "Document Export"
         ],
         "summary": "Export Bm03 Endpoint",
-        "description": "Xuất Biên bản họp hội đồng BM-NHCHT-03 (.docx) (v2 contract stub, Wave 2).",
+        "description": "Xuất Biên bản họp hội đồng BM-NHCHT-03 (.docx).",
         "operationId": "export_bm03_endpoint_api_v1_courses__course_id__export_bm03_get",
         "parameters": [
           {
@@ -4030,7 +4030,7 @@
           "Document Export"
         ],
         "summary": "Export Bm04 Endpoint",
-        "description": "Xuất Báo cáo chỉnh sửa sau nghiệm thu BM-NHCHT-04 (.docx) (v2 contract stub, Wave 2).",
+        "description": "Xuất Báo cáo chỉnh sửa sau nghiệm thu BM-NHCHT-04 (.docx).",
         "operationId": "export_bm04_endpoint_api_v1_courses__course_id__export_bm04_get",
         "parameters": [
           {
@@ -4071,7 +4071,7 @@
           "Document Export"
         ],
         "summary": "Export Acceptance Bundle Endpoint",
-        "description": "Xuất trọn bộ hồ sơ nghiệm thu ZIP (BM-01..04 + Câu hỏi) (v2 contract stub, Wave 2).",
+        "description": "Xuất trọn bộ hồ sơ nghiệm thu ZIP (BM-01 + BM-02 + BM-03 + BM-04 + Câu hỏi Word).",
         "operationId": "export_acceptance_bundle_endpoint_api_v1_courses__course_id__export_acceptance_bundle_get",
         "parameters": [
           {
@@ -4177,7 +4177,7 @@
           "Document Export"
         ],
         "summary": "Verify Export Data Endpoint",
-        "description": "Hậu kiểm dữ liệu và cấu trúc các file Word trước khi xuất chính thức (SPEC N13).",
+        "description": "Hậu kiểm dữ liệu, cấu trúc các file Word và tiêu chí QĐ-1059 Điều 24.2 (SPEC N13).",
         "operationId": "verify_export_data_endpoint_api_v1_courses__course_id__export_verify_post",
         "parameters": [
           {
@@ -4196,9 +4196,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Verify Export Data Endpoint Api V1 Courses  Course Id  Export Verify Post"
+                  "$ref": "#/components/schemas/ExportVerifyResponse"
                 }
               }
             }
@@ -4222,7 +4220,7 @@
           "Document Export"
         ],
         "summary": "Export Module Bloom Endpoint",
-        "description": "Xuất file Word danh sách câu hỏi của một Module cụ thể theo mức độ Bloom.",
+        "description": "Xuất file Word (hoặc ZIP nếu có cả TN & TL) danh sách câu hỏi của một Module theo mức độ Bloom.",
         "operationId": "export_module_bloom_endpoint_api_v1_courses__course_id__export_module_bloom_get",
         "parameters": [
           {
@@ -4407,7 +4405,7 @@
           "Edit Proposals & Agent Tools"
         ],
         "summary": "Dry Run Create Proposal Endpoint",
-        "description": "Thực thi mô phỏng Dry-run 100% không ghi CSDL thật và tạo bản đề xuất EditProposal.\nBao gồm diff trước/sau, cảnh báo rủi ro, phân tích tác động ma trận (SPEC N18, N19, N22).",
+        "description": "Thực thi mô phỏng Dry-run 100% không ghi CSDL thật và tạo bản đề xuất EditProposal.\nHỗ trợ cả trường `thao_tac` (API_CONTRACT.md) và `tool_actions`.",
         "operationId": "dry_run_create_proposal_endpoint_api_v1_courses__course_id__proposals_dry_run_post",
         "parameters": [
           {
@@ -4454,13 +4452,61 @@
         }
       }
     },
+    "/api/v1/courses/{course_id}/proposals/tools/metadata": {
+      "get": {
+        "tags": [
+          "Edit Proposals & Agent Tools"
+        ],
+        "summary": "Get Available Tools Metadata",
+        "description": "Lấy danh mục metadata của tất cả các công cụ phục vụ AI Agent Function Calling.",
+        "operationId": "get_available_tools_metadata_api_v1_courses__course_id__proposals_tools_metadata_get",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Get Available Tools Metadata Api V1 Courses  Course Id  Proposals Tools Metadata Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/courses/{course_id}/proposals": {
       "get": {
         "tags": [
           "Edit Proposals & Agent Tools"
         ],
         "summary": "List Proposals Endpoint",
-        "description": "Lấy danh sách các bản đề xuất của học phần.",
+        "description": "Lấy danh sách các bản đề xuất của học phần (mới nhất trước).",
         "operationId": "list_proposals_endpoint_api_v1_courses__course_id__proposals_get",
         "parameters": [
           {
@@ -4525,7 +4571,7 @@
           "Edit Proposals & Agent Tools"
         ],
         "summary": "Get Proposal Endpoint",
-        "description": "Lấy chi tiết một bản đề xuất.",
+        "description": "Lấy chi tiết một bản đề xuất (cô lập theo course_id).",
         "operationId": "get_proposal_endpoint_api_v1_courses__course_id__proposals__proposal_id__get",
         "parameters": [
           {
@@ -4577,7 +4623,7 @@
           "Edit Proposals & Agent Tools"
         ],
         "summary": "Apply Proposal Endpoint",
-        "description": "Xác nhận áp dụng bản đề xuất vào CSDL thật (All-or-Nothing transaction).\nChặn câu locked, chạy lại Critic cho câu sửa, tăng bank_version và ghi Audit Log (SPEC N19-N23).",
+        "description": "Xác nhận áp dụng bản đề xuất vào CSDL thật (All-or-Nothing transaction).\nNếu đề xuất đang tạm dừng tại LangGraph interrupt(), khôi phục graph qua Command(resume=...).\nHỗ trợ xác nhận lớp 2 `confirm_large_batch` theo SPEC N19.",
         "operationId": "apply_proposal_endpoint_api_v1_courses__course_id__proposals__proposal_id__apply_post",
         "parameters": [
           {
@@ -4646,7 +4692,7 @@
           "Edit Proposals & Agent Tools"
         ],
         "summary": "Reject Proposal Endpoint",
-        "description": "Từ chối / Hủy bản đề xuất chỉnh sửa.",
+        "description": "Từ chối / Hủy bản đề xuất chỉnh sửa (khôi phục LangGraph interrupt nếu có, chống IDOR).",
         "operationId": "reject_proposal_endpoint_api_v1_courses__course_id__proposals__proposal_id__reject_post",
         "parameters": [
           {
@@ -4698,7 +4744,7 @@
           "Edit Proposals & Agent Tools"
         ],
         "summary": "Undo Proposal Endpoint",
-        "description": "Hoàn tác một đề xuất đã áp dụng theo thứ tự LIFO (SPEC N23).",
+        "description": "Hoàn tác một đề xuất đã áp dụng theo thứ tự LIFO dựa trên applied_at (SPEC N23).",
         "operationId": "undo_proposal_endpoint_api_v1_courses__course_id__proposals__proposal_id__undo_post",
         "parameters": [
           {
@@ -4746,61 +4792,13 @@
         }
       }
     },
-    "/api/v1/courses/{course_id}/proposals/tools/metadata": {
-      "get": {
-        "tags": [
-          "Edit Proposals & Agent Tools"
-        ],
-        "summary": "Get Available Tools Metadata",
-        "description": "Lấy danh mục metadata của tất cả các công cụ phục vụ AI Agent Function Calling (SPEC lines 171-177).",
-        "operationId": "get_available_tools_metadata_api_v1_courses__course_id__proposals_tools_metadata_get",
-        "parameters": [
-          {
-            "name": "course_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Course Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "additionalProperties": true
-                  },
-                  "title": "Response Get Available Tools Metadata Api V1 Courses  Course Id  Proposals Tools Metadata Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/courses/{course_id}/agent/chat": {
       "post": {
         "tags": [
           "AI Edit Agent Chat"
         ],
         "summary": "Agent Chat Endpoint",
-        "description": "Gửi tin nhắn / câu lệnh đến Trợ lý AI Chỉnh sửa.\nHỗ trợ truyền agent_type ('matrix', 'bank', hoặc 'auto').",
+        "description": "Gửi tin nhắn / câu lệnh đến Trợ lý AI Chỉnh sửa (LangGraph StateGraph).",
         "operationId": "agent_chat_endpoint_api_v1_courses__course_id__agent_chat_post",
         "parameters": [
           {
@@ -4853,7 +4851,7 @@
           "AI Edit Agent Chat"
         ],
         "summary": "Matrix Agent Chat Endpoint",
-        "description": "Kênh tương tác trực tiếp với Trợ lý AI Chuyên gia Ma trận Đề thi & Ngân hàng (MatrixEditAgent).\nChuyên trách tối ưu tỷ lệ Bloom, tăng giảm số câu, kiểm tra ràng buộc exam <= bank và module.",
+        "description": "Kênh tương tác trực tiếp với Trợ lý AI Ma trận Đề thi & Ngân hàng (MatrixEditAgent).",
         "operationId": "matrix_agent_chat_endpoint_api_v1_courses__course_id__agent_matrix_chat_post",
         "parameters": [
           {
@@ -4906,7 +4904,7 @@
           "AI Edit Agent Chat"
         ],
         "summary": "Bank Agent Chat Endpoint",
-        "description": "Kênh tương tác trực tiếp với Trợ lý AI Chuyên gia Ngân hàng câu hỏi & Thẩm định Critic (QuestionBankAgent).\nChuyên trách sửa nội dung câu hỏi, đổi đáp án A-D, kiểm định Critic, phát hiện trùng lặp.",
+        "description": "Kênh tương tác trực tiếp với Trợ lý AI Ngân hàng câu hỏi & Critic (QuestionBankAgent).",
         "operationId": "bank_agent_chat_endpoint_api_v1_courses__course_id__agent_bank_chat_post",
         "parameters": [
           {
@@ -4959,7 +4957,7 @@
           "AI Edit Agent Chat"
         ],
         "summary": "List Available Agents Endpoint",
-        "description": "Danh mục các Agent AI chuyên trách hỗ trợ giảng viên trong học phần.",
+        "description": "Danh mục các Agent AI chuyên trách hỗ trợ giảng viên trong học phần (API_CONTRACT.md §3.10).",
         "operationId": "list_available_agents_endpoint_api_v1_courses__course_id__agent_agents_get",
         "parameters": [
           {
@@ -5004,7 +5002,7 @@
           "AI Edit Agent Chat"
         ],
         "summary": "Get Chat History Endpoint",
-        "description": "Lấy danh sách các tin nhắn trong phiên hội thoại chỉ định.",
+        "description": "Lấy danh sách các tin nhắn trong phiên hội thoại chỉ định (cô lập tuyệt đối theo course_id).",
         "operationId": "get_chat_history_endpoint_api_v1_courses__course_id__agent_history_get",
         "parameters": [
           {
@@ -5744,7 +5742,7 @@
           "Acceptance (BM-02/03/04)"
         ],
         "summary": "Init Bm04 From Reviews Endpoint",
-        "description": "Khởi tạo báo cáo chỉnh sửa BM-NHCHT-04 từ góp ý BM-02 Mục 4 và BM-03 Mục 8.",
+        "description": "Khởi tạo báo cáo chỉnh sửa BM-NHCHT-04 từ góp ý BM-02 Mục 4, BM-03 Mục 8 và đề xuất chỉnh sửa.",
         "operationId": "init_bm04_from_reviews_endpoint_api_v1_courses__course_id__acceptance_revision_report_init_from_reviews_post",
         "parameters": [
           {
@@ -6315,6 +6313,18 @@
             "type": "string",
             "title": "Type",
             "default": "answer"
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent",
+            "description": "Đồng bộ chuẩn API Contract v2 với type"
           },
           "proposal": {
             "anyOf": [
@@ -7366,7 +7376,7 @@
           "thao_tac"
         ],
         "title": "CreateProposalRequest",
-        "description": "Yêu cầu tạo đề xuất chỉnh sửa sau lượt chạy mô phỏng Dry-run."
+        "description": "Yêu cầu tạo đề xuất chỉnh sửa sau lượt chạy mô phỏng Dry-run (hỗ trợ cả thao_tac và tool_actions)."
       },
       "CriticReport": {
         "properties": {
@@ -7740,6 +7750,44 @@
         ],
         "title": "ExamFormat",
         "description": "Hình thức thi được hỗ trợ trong AQBB (SPEC Điều 9 QĐ-1059)."
+      },
+      "ExportVerifyResponse": {
+        "properties": {
+          "is_ready_for_release": {
+            "type": "boolean",
+            "title": "Is Ready For Release"
+          },
+          "n13_checks": {
+            "items": {
+              "$ref": "#/components/schemas/N13CheckItem"
+            },
+            "type": "array",
+            "title": "N13 Checks"
+          },
+          "bm01_verification": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Bm01 Verification"
+          },
+          "questions_verification": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Questions Verification"
+          },
+          "missing_items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_ready_for_release"
+        ],
+        "title": "ExportVerifyResponse",
+        "description": "Phản hồi hậu kiểm xuất bản (SPEC N13)."
       },
       "GenerateBankRequest": {
         "properties": {
@@ -8716,6 +8764,35 @@
         ],
         "title": "ModuleSplitPart",
         "description": "Một phần đích khi tách module (>= 2 phần theo SPEC N17 & API_CONTRACT.md §3.4)."
+      },
+      "N13CheckItem": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "label",
+          "passed"
+        ],
+        "title": "N13CheckItem",
+        "description": "Một tiêu chí kiểm tra theo Điều 24.2 QĐ-1059 (N13)."
       },
       "Option": {
         "properties": {
@@ -10314,44 +10391,6 @@
         "title": "ErrorResponse",
         "type": "object"
       },
-      "ExportVerifyResponse": {
-        "description": "Phản hồi hậu kiểm xuất bản (SPEC N13).",
-        "properties": {
-          "is_ready_for_release": {
-            "title": "Is Ready For Release",
-            "type": "boolean"
-          },
-          "n13_checks": {
-            "items": {
-              "$ref": "#/components/schemas/N13CheckItem"
-            },
-            "title": "N13 Checks",
-            "type": "array"
-          },
-          "bm01_verification": {
-            "additionalProperties": true,
-            "title": "Bm01 Verification",
-            "type": "object"
-          },
-          "questions_verification": {
-            "additionalProperties": true,
-            "title": "Questions Verification",
-            "type": "object"
-          },
-          "missing_items": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Missing Items",
-            "type": "array"
-          }
-        },
-        "required": [
-          "is_ready_for_release"
-        ],
-        "title": "ExportVerifyResponse",
-        "type": "object"
-      },
       "Matrix": {
         "description": "Đối tượng Ma trận hoàn chỉnh (SPEC N3, N4, N5).",
         "properties": {
@@ -10467,35 +10506,6 @@
         ],
         "title": "MatrixStatus",
         "type": "string"
-      },
-      "N13CheckItem": {
-        "description": "Một tiêu chí kiểm tra theo Điều 24.2 QĐ-1059 (N13).",
-        "properties": {
-          "code": {
-            "title": "Code",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "passed": {
-            "title": "Passed",
-            "type": "boolean"
-          },
-          "detail": {
-            "default": "",
-            "title": "Detail",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "label",
-          "passed"
-        ],
-        "title": "N13CheckItem",
-        "type": "object"
       },
       "ApiErrorEnvelope": {
         "description": "Cấu trúc phản hồi lỗi chuẩn RFC/REST.",

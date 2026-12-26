@@ -161,8 +161,10 @@ def test_generate_bm01_docx_and_verifier(db_session: Session, tmp_path: Path):
     # Tổng thực tế approved là 3 (câu draft không được tính vào Mục 6)
     assert check["total_actual_str"] == "3"
 
-    # Kiểm tra nội dung văn bản trong file docx
+    # Kiểm tra metadata và nội dung văn bản trong file docx (Q-008 / ADR-008)
     doc = docx.Document(result_path)
+    assert doc.core_properties.author == "Phan Trung Kiên"
+    assert doc.core_properties.last_modified_by == "Phan Trung Kiên"
     full_text = "\n".join(p.text for p in doc.paragraphs)
     assert "Nhập môn Lập trình" in full_text
     assert "CS101" in full_text
@@ -188,8 +190,10 @@ def test_export_mcq_docx_and_verifier(db_session: Session, tmp_path: Path):
     assert check["actual_count"] == 3
     assert len(check["errors"]) == 0
 
-    # Kiểm tra từng ô trong bảng Word
+    # Kiểm tra metadata, từng ô trong bảng Word và cột 'Loại câu' để trống mặc định (Q-001)
     doc = docx.Document(res_path)
+    assert doc.core_properties.author == "Phan Trung Kiên"
+    assert doc.core_properties.last_modified_by == "Phan Trung Kiên"
     tbl = doc.tables[0]
     # 1 header + 3 câu
     assert len(tbl.rows) == 4
@@ -201,6 +205,7 @@ def test_export_mcq_docx_and_verifier(db_session: Session, tmp_path: Path):
     assert "Từ khóa nào dùng để khai báo số nguyên" in cells[2].text
     assert "A. int" in cells[2].text
     assert cells[3].text == "A"
+    assert cells[4].text.strip() == ""
 
 
 def test_export_essay_docx(db_session: Session, tmp_path: Path):
@@ -363,16 +368,33 @@ def test_api_export_questions_mcq_and_combined_zip(client: TestClient, db_sessio
 
 
 def test_api_verify_export_data_endpoint(client: TestClient, db_session: Session):
-    """Kiểm thử endpoint hậu kiểm chất lượng /export/verify trước khi tải."""
+    """Kiểm thử endpoint hậu kiểm ExportVerifyResponse + N13 (API_CONTRACT §3.9)."""
     course_id = _setup_export_test_course(db_session)
+
+    # 1. Khi chưa khai báo tai_lieu_duoc_su_dung -> N13_ALLOWED_MATERIALS fail -> is_ready_for_release=False
+    resp_missing = client.post(f"/api/v1/courses/{course_id}/export/verify")
+    assert resp_missing.status_code == 200
+    d_miss = resp_missing.json()
+    assert d_miss["is_ready_for_release"] is False
+    assert d_miss["bm01_verification"]["is_valid"] is True
+    assert d_miss["questions_verification"]["is_valid"] is True
+    assert any(c["code"] == "N13_ALLOWED_MATERIALS" and c["passed"] is False for c in d_miss["n13_checks"])
+    assert any("tai_lieu_duoc_su_dung" in m for m in d_miss["missing_items"])
+
+    # 2. Bổ sung tai_lieu_duoc_su_dung -> tất cả N13 checks đạt -> is_ready_for_release=True
+    cfg = db_session.query(ExamConfigModel).filter_by(course_id=course_id).first()
+    cfg.tai_lieu_duoc_su_dung = "Không được sử dụng tài liệu"
+    db_session.commit()
 
     resp = client.post(f"/api/v1/courses/{course_id}/export/verify")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["course_id"] == course_id
-    assert "bm01_verification" in data
-    assert data["bm01_verification"]["is_valid"] is True
     assert data["is_ready_for_release"] is True
+    assert data["bm01_verification"]["is_valid"] is True
+    assert data["questions_verification"]["is_valid"] is True
+    assert len(data["n13_checks"]) >= 6
+    assert all(c["passed"] is True for c in data["n13_checks"])
+    assert data["missing_items"] == []
 
 
 def test_export_module_bloom_docx(db_session: Session, tmp_path: Path):

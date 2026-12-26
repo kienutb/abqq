@@ -184,6 +184,15 @@ def test_chat_agents_use_llm_for_natural_language_and_respect_lock(db_session, m
     # Mock helper Gemini trả về tool call cho lệnh tự nhiên không khớp regex
     from app.services.agent import matrix_agent as ma_mod
     from app.services.agent import bank_agent as ba_mod
+
+    async def fake_solve(self, question):
+        return SubCriterionResult(pass_=True, ly_do="Mock solver OK")
+
+    async def fake_eval(self, question):
+        return BloomEvaluation(pass_=True, bloom_du_doan=question.bloom.lower(), ly_do="Mock bloom OK")
+
+    monkeypatch.setattr(IndependentSolver, "solve_and_verify", fake_solve)
+    monkeypatch.setattr(BloomEvaluator, "evaluate", fake_eval)
     from app.services.agent import planner as pl_mod
 
     monkeypatch.setattr(
@@ -283,6 +292,15 @@ def test_essay_rubric_update_diff_and_noop_critic_never_zero_proposal(db_session
 
     # 3. Hỏi kiểm tra -> kể cả LLM chọn run_critic (không đổi gì), không được tạo EditProposal "0 câu"
     from app.services.agent import bank_agent as ba_mod
+
+    async def fake_solve(self, question):
+        return SubCriterionResult(pass_=True, ly_do="Mock solver OK")
+
+    async def fake_eval(self, question):
+        return BloomEvaluation(pass_=True, bloom_du_doan=question.bloom.lower(), ly_do="Mock bloom OK")
+
+    monkeypatch.setattr(IndependentSolver, "solve_and_verify", fake_solve)
+    monkeypatch.setattr(BloomEvaluator, "evaluate", fake_eval)
     monkeypatch.setattr(
         ba_mod,
         "plan_with_gemini_agent",

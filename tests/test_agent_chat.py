@@ -1,5 +1,6 @@
 """Comprehensive tests for AI Edit Agent, Router, Planner, and Chat UI (Prompt 12, SPEC lines 160-205)."""
 
+from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -12,7 +13,42 @@ from app.services.agent.chat_service import process_chat_message
 from app.services.agent.planner import AgentPlanner, build_compact_context
 from app.services.agent.proposal_engine import apply_proposal
 from app.services.agent.router import AgentRouter, IntentType
+from app.services.critic.bloom_evaluator import BloomEvaluator
+from app.services.critic.solver import IndependentSolver
 from app.services.matrix.service import generate_matrices_for_course
+from app.schemas.critic import BloomEvaluation, SubCriterionResult
+
+
+def _mock_agent_fc(monkeypatch, tool_name: str, args: dict, reply: str = "Đã lập kế hoạch đề xuất."):
+    """Mock Gemini Native Function Calling cho LangGraph & AgentPlanner."""
+    monkeypatch.setenv("GEMINI_API_KEY", "AQ.dummy_test_key_agent")
+    calls = {"n": 0}
+
+    async def fake_gen(role: str, contents, config=None, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return (
+                SimpleNamespace(
+                    function_calls=[SimpleNamespace(name=tool_name, args=args)],
+                    candidates=None,
+                    text=None,
+                ),
+                "gemini-helium",
+            )
+        return (SimpleNamespace(function_calls=[], candidates=None, text=reply), "gemini-helium")
+
+    monkeypatch.setattr("app.services.agent.llm_helper.generate_content_with_fallback_async", fake_gen)
+
+
+def _mock_critic_pass(monkeypatch):
+    async def fake_solve(self, question):
+        return SubCriterionResult(pass_=True, ly_do="Mock solver OK")
+
+    async def fake_eval(self, question):
+        return BloomEvaluation(pass_=True, bloom_du_doan=question.bloom.lower(), ly_do="Mock bloom OK")
+
+    monkeypatch.setattr(IndependentSolver, "solve_and_verify", fake_solve)
+    monkeypatch.setattr(BloomEvaluator, "evaluate", fake_eval)
 
 
 def _setup_chat_test_course(db: Session) -> int:
@@ -174,9 +210,14 @@ def test_read_query_returns_answer_without_proposal(db_session: Session):
     assert res_exp["proposal"] is None
 
 
-def test_matrix_edit_creates_proposal_dry_run(db_session: Session):
-    """Kiểm tra lệnh sửa ma trận tạo EditProposal pending và không commit vào DB (SPEC N18, N19)."""
+def test_matrix_edit_creates_proposal_dry_run(db_session: Session, monkeypatch):
+    """Kiểm tra lệnh sửa ma trận (qua Gemini Function Calling) tạo EditProposal pending và không commit vào DB (SPEC N18, N19)."""
     course_id = _setup_chat_test_course(db_session)
+    _mock_agent_fc(
+        monkeypatch,
+        "set_cell",
+        {"matrix_type": "exam_matrix", "module_id": "M1", "bloom_level": "nho", "count": 12},
+    )
     planner = AgentPlanner(course_id, db_session)
 
     res = planner.plan_and_execute("Sửa ô M1-nho lên 12 câu")
@@ -194,9 +235,10 @@ def test_matrix_edit_creates_proposal_dry_run(db_session: Session):
     assert m1_row["bloom"]["nho"] != 12
 
 
-def test_bank_edit_with_selected_questions_creates_proposal(db_session: Session):
+def test_bank_edit_with_selected_questions_creates_proposal(db_session: Session, monkeypatch):
     """Kiểm tra lệnh sửa ngân hàng với câu đã chọn (SPEC line 189)."""
     course_id = _setup_chat_test_course(db_session)
+    _mock_agent_fc(monkeypatch, "lock_question", {"question_ma": "C1-1-001"})
     planner = AgentPlanner(course_id, db_session)
 
     # Chọn câu C1-1-001 và yêu cầu khóa
@@ -212,9 +254,10 @@ def test_bank_edit_with_selected_questions_creates_proposal(db_session: Session)
     assert prop.diff.cau_hoi[0].sau["is_locked"] is True
 
 
-def test_locked_question_modification_rejected(db_session: Session):
+def test_locked_question_modification_rejected(db_session: Session, monkeypatch):
     """Kiểm tra tuyệt đối từ chối sửa đổi câu hỏi đã bị khóa (SPEC N21)."""
     course_id = _setup_chat_test_course(db_session)
+    _mock_agent_fc(monkeypatch, "update_question", {"question_ma": "C2-2-001", "dap_an_dung": "B"})
     planner = AgentPlanner(course_id, db_session)
 
     # C2-2-001 là câu locked
@@ -224,9 +267,11 @@ def test_locked_question_modification_rejected(db_session: Session):
     assert res["proposal"] is None
 
 
-def test_undo_chat_command(db_session: Session):
+def test_undo_chat_command(db_session: Session, monkeypatch):
     """Kiểm tra hoàn tác qua giao diện chat bằng lệnh 'Hoàn tác' (SPEC N23)."""
     course_id = _setup_chat_test_course(db_session)
+    _mock_agent_fc(monkeypatch, "update_question", {"question_ma": "C1-1-001", "dap_an_dung": "C"})
+    _mock_critic_pass(monkeypatch)
     planner = AgentPlanner(course_id, db_session)
 
     # 1. Tạo và áp dụng một proposal sửa câu C1-1-001
@@ -250,11 +295,11 @@ def test_undo_chat_command(db_session: Session):
     assert q_reverted.dap_an_dung == "B"
 
 
-def test_api_agent_chat_full_flow(client: TestClient, db_session: Session):
-    """Kiểm thử tích hợp đầu cuối API Chat (/agent/chat, /agent/history, /agent/context)."""
+def test_api_agent_chat_full_flow(client: TestClient, db_session: Session, monkeypatch):
+    """Kiểm thử tích hợp đầu cuối API Chat LangGraph (/agent/chat, /agent/history, /agent/context)."""
     course_id = _setup_chat_test_course(db_session)
 
-    # 1. Gửi tin nhắn tra cứu (READ)
+    # 1. Gửi tin nhắn tra cứu (READ offline)
     req1 = {
         "message": "Cho tôi xem thống kê số lượng câu hỏi",
         "selected_question_mas": [],
@@ -263,11 +308,13 @@ def test_api_agent_chat_full_flow(client: TestClient, db_session: Session):
     assert resp1.status_code == 200
     data1 = resp1.json()
     assert data1["type"] == "answer"
+    assert data1["intent"] == "answer"
     assert data1["proposal"] is None
     assert "Approved" in data1["reply"]
     conv_id = data1["conversation_id"]
 
-    # 2. Gửi tin nhắn sửa đổi (EDIT -> Proposal)
+    # 2. Gửi tin nhắn sửa đổi qua LangGraph + Gemini Function Calling (EDIT -> Proposal + interrupt)
+    _mock_agent_fc(monkeypatch, "update_question", {"question_ma": "C1-1-001", "dap_an_dung": "D"})
     req2 = {
         "message": "Sửa câu C1-1-001 đáp án thành D",
         "selected_question_mas": [],
@@ -277,10 +324,11 @@ def test_api_agent_chat_full_flow(client: TestClient, db_session: Session):
     assert resp2.status_code == 200
     data2 = resp2.json()
     assert data2["type"] == "proposal"
+    assert data2["intent"] == "proposal"
     assert data2["proposal"] is not None
     assert data2["proposal"]["trang_thai"] == "pending"
 
-    # 3. Lấy lịch sử hội thoại
+    # 3. Lấy lịch sử hội thoại từ SQLite (cô lập theo course_id)
     resp_hist = client.get(f"/api/v1/courses/{course_id}/agent/history?conversation_id={conv_id}")
     assert resp_hist.status_code == 200
     hist = resp_hist.json()
