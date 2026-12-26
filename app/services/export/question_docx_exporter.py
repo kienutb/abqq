@@ -1,23 +1,34 @@
-"""Exporter for Question list Word documents (Prompt 10, SPEC N10, N14, N15, N16)."""
+"""Exporter for Question list Word documents (Prompt 10, SPEC N10, N14, N15, N16, Q-001)."""
 
-import os
 import re
 from pathlib import Path
 from typing import List, Optional
+import zipfile
 import docx
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
+from app.core.config import get_app_config, get_settings
 from app.core.errors import AQBBException, EntityNotFoundException
 from app.core.logging import get_logger
 from app.models.course import CourseModel
 from app.models.question import QuestionModel
+from app.services.export.metadata import apply_docx_metadata, resolve_template_path
 
 logger = get_logger(__name__)
 settings = get_settings()
 
-TEMPLATE_MCQ_PATH = Path("templates/Mau_TracNghiem.docx")
-TEMPLATE_ESSAY_PATH = Path("templates/Mau_TuLuan_VanDap.docx")
+TEMPLATE_MCQ_FILENAME = "Mau_TracNghiem.docx"
+TEMPLATE_ESSAY_FILENAME = "Mau_TuLuan_VanDap.docx"
+
+
+def _get_default_mcq_loai_cau() -> str:
+    """Lấy giá trị mặc định cột 'Loại câu' từ config/qd1059.yaml (Q-001: mặc định rỗng '')."""
+    try:
+        qd = get_app_config().qd1059 or {}
+        val = qd.get("export", {}).get("default_mcq_loai_cau", "")
+        return "" if val is None else str(val)
+    except Exception:
+        return ""
 
 
 def _clear_template_data_rows(table) -> None:
@@ -38,8 +49,10 @@ def _format_vn_score(val: float, force_decimal: bool = True) -> str:
 
 
 def _populate_mcq_table_rows(table, questions: List[QuestionModel]) -> None:
-    """Điền danh sách câu hỏi trắc nghiệm vào bảng theo mẫu Mau_TracNghiem.docx (SPEC N15)."""
+    """Điền danh sách câu hỏi trắc nghiệm vào bảng theo mẫu Mau_TracNghiem.docx (SPEC N15 & Q-001)."""
     _clear_template_data_rows(table)
+    default_loai_cau = _get_default_mcq_loai_cau()
+
     for idx, q in enumerate(questions, 1):
         row = table.add_row()
         cells = row.cells
@@ -55,7 +68,8 @@ def _populate_mcq_table_rows(table, questions: List[QuestionModel]) -> None:
                 options_text = "\n" + "\n".join(f"{k}. {v}" for k, v in q.phuong_an.items())
         cells[2].text = f"{q.noi_dung}{options_text}"
         cells[3].text = q.dap_an_dung or ""
-        cells[4].text = q.loai_cau or "Nhiều lựa chọn"
+        # Q-001: cột 'Loại câu' mặc định trống "" (chỉ điền khi người dùng nhập tường minh)
+        cells[4].text = q.loai_cau.strip() if isinstance(q.loai_cau, str) and q.loai_cau.strip() else default_loai_cau
         cells[5].text = ", ".join(q.co_dinh) if q.co_dinh else ""
 
 
@@ -125,14 +139,15 @@ def export_mcq_docx(
     questions: List[QuestionModel],
     output_path: Optional[str] = None,
 ) -> str:
-    """Xuất danh sách câu hỏi trắc nghiệm theo mẫu Mau_TracNghiem.docx (SPEC N15)."""
+    """Xuất danh sách câu hỏi trắc nghiệm theo mẫu Mau_TracNghiem.docx (SPEC N15 & Q-001)."""
     course = questions[0].course if questions else None
     course_code = course.ma_hoc_phan if course else f"HP_{course_id}"
 
-    if not TEMPLATE_MCQ_PATH.exists():
-        raise AQBBException(code="TEMPLATE_NOT_FOUND", message=f"Không tìm thấy mẫu trắc nghiệm tại {TEMPLATE_MCQ_PATH}")
+    template_path = resolve_template_path(TEMPLATE_MCQ_FILENAME)
+    if not template_path.exists():
+        raise AQBBException(code="TEMPLATE_NOT_FOUND", message=f"Không tìm thấy mẫu trắc nghiệm tại {template_path}")
 
-    doc = docx.Document(str(TEMPLATE_MCQ_PATH))
+    doc = docx.Document(str(template_path))
     if not doc.tables:
         raise AQBBException(code="INVALID_TEMPLATE", message="Mẫu trắc nghiệm không chứa bảng dữ liệu.")
 
@@ -144,6 +159,7 @@ def export_mcq_docx(
         output_path = str(out_dir / f"Mau_TracNghiem_{course_code}.docx")
 
     doc.save(output_path)
+    apply_docx_metadata(output_path)
     logger.info("Đã xuất file Word câu hỏi trắc nghiệm thành công: %s (%d câu)", output_path, len(questions))
     return output_path
 
@@ -157,10 +173,11 @@ def export_essay_docx(
     course = questions[0].course if questions else None
     course_code = course.ma_hoc_phan if course else f"HP_{course_id}"
 
-    if not TEMPLATE_ESSAY_PATH.exists():
-        raise AQBBException(code="TEMPLATE_NOT_FOUND", message=f"Không tìm thấy mẫu tự luận tại {TEMPLATE_ESSAY_PATH}")
+    template_path = resolve_template_path(TEMPLATE_ESSAY_FILENAME)
+    if not template_path.exists():
+        raise AQBBException(code="TEMPLATE_NOT_FOUND", message=f"Không tìm thấy mẫu tự luận tại {template_path}")
 
-    doc = docx.Document(str(TEMPLATE_ESSAY_PATH))
+    doc = docx.Document(str(template_path))
     if not doc.tables:
         raise AQBBException(code="INVALID_TEMPLATE", message="Mẫu tự luận không chứa bảng dữ liệu.")
 
@@ -172,6 +189,7 @@ def export_essay_docx(
         output_path = str(out_dir / f"Mau_TuLuan_{course_code}.docx")
 
     doc.save(output_path)
+    apply_docx_metadata(output_path)
     logger.info("Đã xuất file Word câu hỏi tự luận/vấn đáp thành công: %s (%d câu)", output_path, len(questions))
     return output_path
 
@@ -186,6 +204,55 @@ BLOOM_VN_INFO = {
 }
 
 
+def _export_single_type_module_bloom_docx(
+    course_id: int,
+    module_id: str,
+    bloom_level: str,
+    questions: List[QuestionModel],
+    is_essay: bool,
+    output_path: str,
+    module_name: str,
+    course_name: str,
+    course_code: str,
+) -> str:
+    bloom_vn, bloom_num = BLOOM_VN_INFO.get(bloom_level, (bloom_level, ""))
+    template_path = resolve_template_path(TEMPLATE_ESSAY_FILENAME if is_essay else TEMPLATE_MCQ_FILENAME)
+    if not template_path.exists():
+        raise AQBBException(code="TEMPLATE_NOT_FOUND", message=f"Không tìm thấy file mẫu tại {template_path}")
+
+    doc = docx.Document(str(template_path))
+    if not doc.tables:
+        raise AQBBException(code="INVALID_TEMPLATE", message="File mẫu Word không chứa bảng dữ liệu.")
+
+    table = doc.tables[0]
+
+    p_top = doc.paragraphs[0].insert_paragraph_before()
+    r_top = p_top.add_run("BỘ CÂU HỎI THI THEO MODULE VÀ MỨC ĐỘ BLOOM\n")
+    r_top.bold = True
+    r_top.font.size = docx.shared.Pt(14)
+    r_top.font.color.rgb = docx.shared.RGBColor(40, 53, 147)
+
+    p_meta = doc.paragraphs[1].insert_paragraph_before()
+    p_meta.add_run("Học phần: ").bold = True
+    p_meta.add_run(f"{course_name} (Mã HP: {course_code})\n")
+    p_meta.add_run("Module/Chương: ").bold = True
+    p_meta.add_run(f"{module_id} — {module_name}\n")
+    p_meta.add_run("Mức độ nhận thức (Bloom): ").bold = True
+    p_meta.add_run(f"Mức {bloom_num} — {bloom_vn}\n")
+    p_meta.add_run("Số lượng câu hỏi: ").bold = True
+    p_meta.add_run(f"{len(questions)} câu\n")
+
+    if is_essay:
+        _populate_essay_table_rows(table, questions)
+    else:
+        _populate_mcq_table_rows(table, questions)
+
+    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+    doc.save(output_path)
+    apply_docx_metadata(output_path)
+    return output_path
+
+
 def export_module_bloom_docx(
     course_id: int,
     module_id: str,
@@ -196,11 +263,13 @@ def export_module_bloom_docx(
     course_name: Optional[str] = None,
     course_code: Optional[str] = None,
 ) -> str:
-    """Xuất danh sách câu hỏi của một Module cụ thể theo từng mức Bloom thành file Word chuẩn."""
+    """Xuất danh sách câu hỏi của một Module cụ thể theo từng mức Bloom.
+    Nếu có cả trắc nghiệm và tự luận/vấn đáp (tn_ket_hop_tl), tách thành 2 file Word trong ZIP.
+    """
     if not questions:
         raise AQBBException(
             code="NO_QUESTIONS_IN_CELL",
-            message=f"Không có câu hỏi nào thuộc Module {module_id} ở mức Bloom '{bloom_level}' để xuất file Word."
+            message=f"Không có câu hỏi nào thuộc Module {module_id} ở mức Bloom '{bloom_level}' để xuất file Word.",
         )
 
     first_q = questions[0]
@@ -208,53 +277,40 @@ def export_module_bloom_docx(
     c_code = course_code or (course.ma_hoc_phan if course else f"HP_{course_id}")
     c_name = course_name or (course.ten_hoc_phan if course else "")
 
-    bloom_vn, bloom_num = BLOOM_VN_INFO.get(bloom_level, (bloom_level, ""))
+    _, bloom_num = BLOOM_VN_INFO.get(bloom_level, (bloom_level, ""))
     m_name = module_name or f"Module {module_id}"
 
-    # Xác định hình thức trắc nghiệm hay tự luận
-    has_essay = any(q.loai in {"tu_luan", "van_dap"} for q in questions)
-    template_path = TEMPLATE_ESSAY_PATH if has_essay else TEMPLATE_MCQ_PATH
+    mcq_qs = [q for q in questions if q.loai == "trac_nghiem"]
+    essay_qs = [q for q in questions if q.loai in {"tu_luan", "van_dap"}]
 
-    if not template_path.exists():
-        raise AQBBException(code="TEMPLATE_NOT_FOUND", message=f"Không tìm thấy file mẫu tại {template_path}")
+    out_dir = Path(settings.DATA_DIR) / "banks" / c_code / "by_module_bloom"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    safe_bloom = bloom_level.lower()
 
-    doc = docx.Document(str(template_path))
-    if not doc.tables:
-        raise AQBBException(code="INVALID_TEMPLATE", message="File mẫu Word không chứa bảng dữ liệu.")
+    if mcq_qs and essay_qs and not output_path:
+        mcq_name = f"{c_code}_{module_id}_Muc{bloom_num}_{safe_bloom}_TracNghiem.docx"
+        essay_name = f"{c_code}_{module_id}_Muc{bloom_num}_{safe_bloom}_TuLuan.docx"
+        mcq_path = _export_single_type_module_bloom_docx(
+            course_id, module_id, bloom_level, mcq_qs, False, str(out_dir / mcq_name), m_name, c_name, c_code
+        )
+        essay_path = _export_single_type_module_bloom_docx(
+            course_id, module_id, bloom_level, essay_qs, True, str(out_dir / essay_name), m_name, c_name, c_code
+        )
+        zip_path = str(out_dir / f"{c_code}_{module_id}_Muc{bloom_num}_{safe_bloom}.zip")
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.write(mcq_path, arcname=mcq_name)
+            zf.write(essay_path, arcname=essay_name)
+        return zip_path
 
-    table = doc.tables[0]
-
-    # Thêm tiêu đề nhận diện rõ ràng ở đầu tài liệu Word
-    p_top = doc.paragraphs[0].insert_paragraph_before()
-    r_top = p_top.add_run("BỘ CÂU HỎI THI THEO MODULE VÀ MỨC ĐỘ BLOOM\n")
-    r_top.bold = True
-    r_top.font.size = docx.shared.Pt(14)
-    r_top.font.color.rgb = docx.shared.RGBColor(40, 53, 147)
-
-    p_meta = doc.paragraphs[1].insert_paragraph_before()
-    p_meta.add_run("Học phần: ").bold = True
-    p_meta.add_run(f"{c_name} (Mã HP: {c_code})\n")
-    p_meta.add_run("Module/Chương: ").bold = True
-    p_meta.add_run(f"{module_id} — {m_name}\n")
-    p_meta.add_run("Mức độ nhận thức (Bloom): ").bold = True
-    p_meta.add_run(f"Mức {bloom_num} — {bloom_vn}\n")
-    p_meta.add_run("Số lượng câu hỏi: ").bold = True
-    p_meta.add_run(f"{len(questions)} câu\n")
-
-    # Điền câu hỏi dùng chung helper chuẩn mẫu
-    if not has_essay:
-        _populate_mcq_table_rows(table, questions)
-    else:
-        _populate_essay_table_rows(table, questions)
-
+    is_essay = bool(essay_qs and not mcq_qs)
+    target_qs = essay_qs if is_essay else (mcq_qs or questions)
     if not output_path:
-        out_dir = Path(settings.DATA_DIR) / "banks" / c_code / "by_module_bloom"
-        out_dir.mkdir(parents=True, exist_ok=True)
-        safe_bloom = bloom_level.lower()
         output_path = str(out_dir / f"{c_code}_{module_id}_Muc{bloom_num}_{safe_bloom}.docx")
 
-    doc.save(output_path)
-    logger.info("Đã xuất file Word Module-Bloom: %s (%d câu)", output_path, len(questions))
+    _export_single_type_module_bloom_docx(
+        course_id, module_id, bloom_level, target_qs, is_essay, output_path, m_name, c_name, c_code
+    )
+    logger.info("Đã xuất file Word Module-Bloom: %s (%d câu)", output_path, len(target_qs))
     return output_path
 
 
@@ -264,9 +320,7 @@ def export_all_modules_bloom_zip(
     only_approved: bool = True,
     output_path: Optional[str] = None,
 ) -> str:
-    """Tạo và đóng gói tất cả các file Word theo từng Module và từng mức độ Bloom thành 1 file ZIP phân loại rõ ràng."""
-    import zipfile
-    import re
+    """Tạo và đóng gói tất cả các file Word theo từng Module và từng mức độ Bloom thành 1 file ZIP."""
     from app.models.matrix import ModuleModel
     from app.services.matrix.calculator import BLOOM_ORDER
 
@@ -304,29 +358,41 @@ def export_all_modules_bloom_zip(
             if not questions:
                 continue
 
-            bloom_vn, bloom_num = BLOOM_VN_INFO.get(b, (b, 1))
-            filename = f"{c_code}_{m_code}_Muc{bloom_num}_{b}.docx"
-            file_path = str(temp_docs_dir / filename)
+            _, bloom_num = BLOOM_VN_INFO.get(b, (b, 1))
+            mcq_qs = [q for q in questions if q.loai == "trac_nghiem"]
+            essay_qs = [q for q in questions if q.loai in {"tu_luan", "van_dap"}]
 
-            export_module_bloom_docx(
-                course_id=course_id,
-                module_id=m_code,
-                bloom_level=b,
-                questions=questions,
-                output_path=file_path,
-                module_name=m_name,
-                course_name=course.ten_hoc_phan,
-                course_code=c_code,
-            )
-
-            # Cấu trúc thư mục bên trong file ZIP: Module_M1_Chương_1.../filename.docx
-            arcname = f"Module_{m_code}_{safe_m_name}/{filename}"
-            generated_files.append((file_path, arcname))
+            if mcq_qs and essay_qs:
+                mcq_name = f"{c_code}_{m_code}_Muc{bloom_num}_{b}_TracNghiem.docx"
+                essay_name = f"{c_code}_{m_code}_Muc{bloom_num}_{b}_TuLuan.docx"
+                mcq_path = _export_single_type_module_bloom_docx(
+                    course_id, m_code, b, mcq_qs, False, str(temp_docs_dir / mcq_name), m_name, course.ten_hoc_phan, c_code
+                )
+                essay_path = _export_single_type_module_bloom_docx(
+                    course_id, m_code, b, essay_qs, True, str(temp_docs_dir / essay_name), m_name, course.ten_hoc_phan, c_code
+                )
+                generated_files.append((mcq_path, f"Module_{m_code}_{safe_m_name}/{mcq_name}"))
+                generated_files.append((essay_path, f"Module_{m_code}_{safe_m_name}/{essay_name}"))
+            else:
+                filename = f"{c_code}_{m_code}_Muc{bloom_num}_{b}.docx"
+                file_path = str(temp_docs_dir / filename)
+                export_module_bloom_docx(
+                    course_id=course_id,
+                    module_id=m_code,
+                    bloom_level=b,
+                    questions=questions,
+                    output_path=file_path,
+                    module_name=m_name,
+                    course_name=course.ten_hoc_phan,
+                    course_code=c_code,
+                )
+                arcname = f"Module_{m_code}_{safe_m_name}/{filename}"
+                generated_files.append((file_path, arcname))
 
     if not generated_files:
         raise AQBBException(
             code="NO_QUESTIONS_TO_EXPORT",
-            message="Chưa có câu hỏi nào trong ngân hàng để xuất file Word theo từng Module và mức độ Bloom."
+            message="Chưa có câu hỏi nào trong ngân hàng để xuất file Word theo từng Module và mức độ Bloom.",
         )
 
     if not output_path:
@@ -338,5 +404,3 @@ def export_all_modules_bloom_zip(
 
     logger.info("Đã đóng gói ZIP câu hỏi theo Module & Bloom thành công: %s (%d files)", output_path, len(generated_files))
     return output_path
-
-
