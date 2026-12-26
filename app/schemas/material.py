@@ -36,6 +36,7 @@ class MaterialInfo(BaseSchema):
     file_size_bytes: int = Field(..., description="Kích thước tệp (bytes)")
     file_hash: str = Field(..., description="Mã băm SHA-256 toàn bộ file")
     total_chunks: int = Field(default=0, description="Tổng số đoạn đã trích xuất")
+    embedding_status: str = Field(default="bm25_fallback", description="Trạng thái embedding/FAISS: faiss | bm25_fallback")
     created_at: Optional[datetime] = Field(default=None, description="Thời điểm tải lên")
 
 

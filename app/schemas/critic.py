@@ -1,18 +1,29 @@
 """Critic and quality evaluation report schemas matching SPEC.md."""
 
 from typing import List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from app.schemas.common import BaseSchema
+
+_ALIAS_SERIALIZE_CONFIG = ConfigDict(
+    populate_by_name=True,
+    serialize_by_alias=True,
+    validate_assignment=True,
+    str_strip_whitespace=True,
+)
 
 
 class SubCriterionResult(BaseSchema):
     """Kết quả kiểm tra của một tiêu chí thẩm định."""
+    model_config = _ALIAS_SERIALIZE_CONFIG
+
     pass_: bool = Field(..., alias="pass", description="Đạt tiêu chí hay không")
     ly_do: str = Field(default="", description="Lý do chi tiết nếu không đạt hoặc ghi chú đánh giá")
 
 
 class DuplicateEvaluation(BaseSchema):
     """Kết quả thẩm định chống trùng lặp câu hỏi."""
+    model_config = _ALIAS_SERIALIZE_CONFIG
+
     pass_: bool = Field(..., alias="pass", description="Đạt tiêu chí không trùng lặp")
     cau_gan_nhat: Optional[str] = Field(default=None, description="Mã câu hỏi gần nhất bị nghi trùng lặp")
     do_tuong_dong: float = Field(default=0.0, ge=0.0, le=1.0, description="Điểm tương đồng cosine (0.0 đến 1.0)")
@@ -21,6 +32,8 @@ class DuplicateEvaluation(BaseSchema):
 
 class BloomEvaluation(BaseSchema):
     """Kết quả thẩm định mức độ nhận thức Bloom thực tế."""
+    model_config = _ALIAS_SERIALIZE_CONFIG
+
     pass_: bool = Field(..., alias="pass", description="Khớp mức Bloom thiết kế")
     bloom_du_doan: str = Field(..., description="Mức Bloom thực tế do Critic phân loại")
     ly_do: str = Field(default="", description="Lý do phân loại nhận thức")
@@ -28,6 +41,7 @@ class BloomEvaluation(BaseSchema):
 
 class CriticReport(BaseSchema):
     """Báo cáo thẩm định chất lượng toàn diện của một câu hỏi (SPEC lines 113-119)."""
+    model_config = _ALIAS_SERIALIZE_CONFIG
     dap_an_hop_ly: SubCriterionResult = Field(..., description="Thẩm định độc lập: solver có giải ra đúng đáp án không")
     khong_trung: DuplicateEvaluation = Field(..., description="Kiểm tra tương đồng cosine với ngân hàng và mẻ sinh")
     dung_bloom: BloomEvaluation = Field(..., description="Kiểm tra mức độ nhận thức thực tế so với nhãn thiết kế")
@@ -56,6 +70,12 @@ class SolverLLMOutput(BaseModel):
     """Schema JSON cho IndependentSolver khi gọi Gemini Structured Output."""
     dap_an_giai_duoc: str = Field(..., description="Chữ cái đáp án A, B, C hoặc D mà solver tự giải được")
     ly_giai: str = Field(..., description="Giải thích ngắn gọn lý do chọn đáp án")
+
+
+class EssaySolverLLMOutput(BaseModel):
+    """Schema JSON cho IndependentSolver khi thẩm định câu Tự luận / Vấn đáp."""
+    dat_yeu_cau: bool = Field(..., description="True nếu đề bài rõ ràng, đủ dữ kiện và hướng dẫn chấm khớp thang điểm")
+    ly_giai: str = Field(..., description="Nhận xét chi tiết về đề bài và tính hợp lý của hướng dẫn chấm")
 
 
 class BloomLLMOutput(BaseModel):
@@ -95,6 +115,7 @@ class RepairLLMOutput(BaseModel):
     phuong_an: Optional[List[RepairOptionLLMOutput]] = None
     dap_an_dung: Optional[str] = None
     giai_thich: Optional[str] = None
+    co_dinh: Optional[List[str]] = None
     diem: Optional[float] = None
     huong_dan_cham: Optional[List[RepairRubricItemLLMOutput]] = None
 

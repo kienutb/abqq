@@ -42,6 +42,8 @@ class QuestionUpdate(BaseSchema):
     phuong_an: Optional[List[Option]] = Field(default=None, description="Danh sách các phương án A-D")
     dap_an_dung: Optional[str] = Field(default=None, description="Ký tự đáp án đúng (A, B, C, D)")
     giai_thich: Optional[str] = Field(default=None, description="Lời giải thích chi tiết")
+    co_dinh: Optional[List[str]] = Field(default=None, description="Danh sách phương án cố định vị trí")
+    loai_cau: Optional[str] = Field(default=None, description="Loại câu ghi trong mẫu Word nếu có")
     bloom: Optional[BloomLevel] = Field(default=None, description="Mức Bloom")
     clo_ids: Optional[List[str]] = Field(default=None, description="Danh sách CLO")
     diem: Optional[float] = Field(default=None, description="Điểm tối đa của câu hỏi")

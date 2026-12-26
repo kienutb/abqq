@@ -1032,7 +1032,7 @@ def parse_text_questions(
     return extracted
 
 
-def recalibrate_matrices_from_bank(course_id: int, db: Session) -> Dict[str, Any]:
+def recalibrate_matrices_from_bank(course_id: int, db: Session, user_id: str = "giang_vien") -> Dict[str, Any]:
     """Hiệu chỉnh lại các ma trận (bank_matrix và exam_matrix) theo ngân hàng câu hỏi thực tế trong CSDL (SPEC N3 & N10)."""
     course = db.query(CourseModel).filter_by(id=course_id).first()
     if not course:
@@ -1042,7 +1042,11 @@ def recalibrate_matrices_from_bank(course_id: int, db: Session) -> Dict[str, Any
     if not modules:
         raise AQBBException(code="NO_MODULES", message="Học phần chưa có module nào.")
 
-    questions = db.query(QuestionModel).filter_by(course_id=course_id).all()
+    questions = (
+        db.query(QuestionModel)
+        .filter(QuestionModel.course_id == course_id, QuestionModel.status != "archived")
+        .all()
+    )
     if not questions:
         raise AQBBException(code="EMPTY_BANK", message="Học phần chưa có câu hỏi nào để hiệu chỉnh ma trận.")
 
@@ -1215,7 +1219,7 @@ def recalibrate_matrices_from_bank(course_id: int, db: Session) -> Dict[str, Any
             "exam_total": exam_target_total,
             "modules_count": len(modules),
         },
-        user_id="giang_vien",
+        user_id=user_id,
     )
     db.add(audit)
     db.commit()
@@ -1236,6 +1240,7 @@ def import_bank_questions(
     replace_existing: bool,
     db: Session,
     recalibrate_matrices: bool = True,
+    user_id: str = "giang_vien",
 ) -> Dict[str, Any]:
     """Quy trình toàn diện nạp ngân hàng câu hỏi từ file và hiệu chỉnh lại ma trận (nếu recalibrate_matrices=True)."""
     course = db.query(CourseModel).filter_by(id=course_id).first()
@@ -1283,18 +1288,23 @@ def import_bank_questions(
             message=f"Không trích xuất được câu hỏi nào từ tệp '{filename}'. Vui lòng kiểm tra lại cấu trúc tệp."
         )
 
-    # 1. Dọn dẹp câu hỏi cũ nếu chọn replace_existing
+    # 1. Lưu trữ mềm các câu hỏi chưa khóa cũ nếu chọn replace_existing (không xóa vật lý, giữ mã bất biến N14/N21)
     if replace_existing:
-        db.query(QuestionModel).filter_by(course_id=course_id).delete(synchronize_session=False)
+        for old_q in db.query(QuestionModel).filter_by(course_id=course_id, is_locked=False).all():
+            if old_q.status != "archived":
+                old_q.status = "archived"
         db.commit()
 
-    # 2. Đếm số câu hiện có và theo dõi mã đã sử dụng để giữ mã nguồn hợp lệ (vd C1-1-001, C3-1-003) hoặc cấp mã tiếp nối
+    # 2. Cấp mã định danh tuần tự toàn ngân hàng (N14: tuyệt đối không reset theo từng ô)
     existing_qs = db.query(QuestionModel).filter_by(course_id=course_id).all()
     used_codes = {q.ma.strip().upper() for q in existing_qs if q.ma}
-    existing_seq_map: Dict[Tuple[str, str], int] = {}
+    seq_pattern = re.compile(r"^C\d+-\d+-(\d+)$", re.IGNORECASE)
+    global_max_seq = 0
     for q in existing_qs:
-        key = (q.module_id, q.bloom)
-        existing_seq_map[key] = existing_seq_map.get(key, 0) + 1
+        if q.ma:
+            m_seq = seq_pattern.match(q.ma.strip())
+            if m_seq:
+                global_max_seq = max(global_max_seq, int(m_seq.group(1)))
 
     saved_questions: List[QuestionModel] = []
     mod_code_to_mod = {m.module_code: m for m in modules}
@@ -1314,20 +1324,32 @@ def import_bank_questions(
         m_num = int(digits[0]) if digits else 1
 
         src_code = (item.get("source_code") or "").strip().upper()
-        if src_code and re.match(r"^C\d+-\d+-\d+$", src_code) and src_code not in used_codes:
+        if src_code and seq_pattern.match(src_code) and src_code not in used_codes:
             ma_cau = src_code
             used_codes.add(ma_cau)
-            cell_key = (mod_id, b_name)
-            existing_seq_map[cell_key] = existing_seq_map.get(cell_key, 0) + 1
+            m_src_seq = seq_pattern.match(src_code)
+            if m_src_seq:
+                global_max_seq = max(global_max_seq, int(m_src_seq.group(1)))
         else:
-            cell_key = (mod_id, b_name)
-            seq = existing_seq_map.get(cell_key, 0) + 1
-            ma_cau = f"C{m_num}-{b_val}-{seq:03d}"
+            global_max_seq += 1
+            ma_cau = f"C{m_num}-{b_val}-{global_max_seq:03d}"
             while ma_cau.upper() in used_codes:
-                seq += 1
-                ma_cau = f"C{m_num}-{b_val}-{seq:03d}"
-            existing_seq_map[cell_key] = seq
+                global_max_seq += 1
+                ma_cau = f"C{m_num}-{b_val}-{global_max_seq:03d}"
             used_codes.add(ma_cau.upper())
+
+        loai_q = item.get("loai", "trac_nghiem")
+        diem_q = item.get("diem")
+        rubric_q = item.get("huong_dan_cham")
+        if loai_q in {"tu_luan", "van_dap"}:
+            target_d = float(diem_q if (diem_q and float(diem_q) > 0) else default_score)
+            if not rubric_q:
+                rubric_q = [{"y": 1, "noi_dung": "Đạt yêu cầu chuyên môn.", "diem": target_d}]
+            else:
+                rubric_q = [r for r in rubric_q if float(r.get("diem", 0) or 0) > 0]
+                if not rubric_q:
+                    rubric_q = [{"y": 1, "noi_dung": "Đạt yêu cầu chuyên môn.", "diem": target_d}]
+            diem_q = target_d
 
         q_model = QuestionModel(
             ma=ma_cau,
@@ -1335,13 +1357,14 @@ def import_bank_questions(
             module_id=mod_id,
             clo_ids=[clo_id],
             bloom=b_name,
-            loai=item.get("loai", "trac_nghiem"),
+            loai=loai_q,
             noi_dung=item["noi_dung"],
             phuong_an=item.get("phuong_an"),
             dap_an_dung=item.get("dap_an_dung"),
+            co_dinh=item.get("co_dinh"),
             giai_thich=item.get("giai_thich"),
-            diem=item.get("diem"),
-            huong_dan_cham=item.get("huong_dan_cham"),
+            diem=diem_q,
+            huong_dan_cham=rubric_q,
             source_refs=["uploaded_bank"],
             status="approved",
             is_locked=True,  # Khóa câu hỏi tải lên để bảo vệ tính toàn vẹn
@@ -1356,13 +1379,17 @@ def import_bank_questions(
     exam_rec = db.query(MatrixModel).filter_by(course_id=course_id, matrix_type="exam_matrix").first()
 
     if recalibrate_matrices or not bank_rec or not exam_rec:
-        recal_result = recalibrate_matrices_from_bank(course_id, db)
+        recal_result = recalibrate_matrices_from_bank(course_id, db, user_id=user_id)
         msg = (
             f"Đã nạp thành công {len(saved_questions)} câu hỏi từ tệp '{filename}' "
             "và tự động hiệu chỉnh lại Ma trận Ngân hàng & Ma trận Đề thi!"
         )
     else:
-        all_qs = db.query(QuestionModel).filter_by(course_id=course_id).all()
+        all_qs = (
+            db.query(QuestionModel)
+            .filter(QuestionModel.course_id == course_id, QuestionModel.status != "archived")
+            .all()
+        )
         actual_counts: Dict[str, Dict[str, int]] = {
             m.module_code: {b: 0 for b in BLOOM_ORDER} for m in modules
         }
@@ -1396,7 +1423,7 @@ def import_bank_questions(
             "new_bank_total": recal_result["bank_total"],
             "new_exam_total": recal_result["exam_total"],
         },
-        user_id="giang_vien",
+        user_id=user_id,
     )
     db.add(audit)
     db.commit()
