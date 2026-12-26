@@ -1,18 +1,20 @@
-# Wave 3 — Backend QA Hoàn tất & Điểm dừng chờ Codex UI (`feat/codex/ui-v2`)
+# Wave 4 — Tích hợp Cuối & Nghiệm thu AQBB v2
 
-Nền tích hợp trên nhánh `chore/multi-machine` (kế thừa Wave 0 `ffa9537` → Wave 1 `62e3e38` → Wave 2 `cfe34d0`).
+Nhánh tích hợp `chore/multi-machine` (đã merge `feat/codex/ui-v2` tại `8d1e488` sau khi review chéo read-only đạt `0 BLOCKER`, `0 HIGH`).
 
-## Đã hoàn tất trong Wave 3 (`AG-QA` — Backend QA)
-- [x] Bổ sung bộ kiểm thử nghiệm thu toàn diện `tests/test_wave3_acceptance_qa.py` phủ N6 (ma trận 2D + `tn_ket_hop_tl` + `bm01_importer`), N17 (đủ 5 thao tác module + `needs_regen` + mã `C#` đơn điệu), N10/N14/N15/N16, Bootstrap `SEED_DEMO_USERS`/`validate_production_security`, Auth/RBAC/CSRF/IDOR, Backup/Restore an toàn FK, FAISS/BM25 RAG & Critic alias `pass`, LangGraph `interrupt()`/resume + N19 large-batch confirm + LIFO Undo theo `applied_at`, và luồng nghiệm thu `BM-02 -> BM-03 -> BM-04` + golden DOCX (`BM-01..04`, MCQ `"Loại câu"=""`, Essay, `acceptance-bundle` ZIP, metadata `"Phan Trung Kiên"`).
-- [x] Sửa lỗi idempotent/ưu tiên cụm dài trong `normalize_bloom_level` tại `app/services/authoring/bank_importer.py` (tránh `"van_dung"` không khớp chuẩn hoặc `"vận dụng cao"` bị khớp nhầm `"vận dụng"`).
-- [x] Cập nhật `docs/SECURITY_CHECKLIST.md` khớp đầy đủ cơ chế Auth/RBAC/CSRF, SecretMaskingFilter, Prompt Injection đa agent và Backup/Restore FK-safe.
-- [x] Kiểm chứng Exit Gate Backend:
-  - `D:\.venvs\aqbb\Scripts\python.exe -c "import app.main"` (Python `3.13.18`): PASS.
-  - `alembic upgrade head` trên SQLite sạch: PASS (`19` bảng), `PRAGMA foreign_keys=1`, `journal_mode=wal`, `busy_timeout=5000`.
-  - `docs/openapi.json` khớp 100% live app và **105/105** endpoint của `docs/API_CONTRACT.md` (`99` paths, `110` operations, `104` schemas).
-  - Rà soát tĩnh: `0` stub `501`, `0` model Gemini bị cấm, `0` fake OS mock, `0` khóa API thật lộ trong mã nguồn; bảo toàn nguyên vẹn `SPEC.md`, `frontend/**`, `.github/workflows/checks.yml`, và các file mẫu gốc trong `templates/`.
-  - `scripts/test_offline.py` và `pytest` trực tiếp (kể cả `test_bank_replenish_endpoint`): **173 passed, 0 failed** (không treo).
+## Đã hoàn tất & Kiểm chứng cục bộ (PASS)
+- [x] Review chéo read-only nhánh `feat/codex/ui-v2` (`2335035`): `0 BLOCKER`, `0 HIGH`, `1 MEDIUM` + `2 LOW` đã xử lý gọn ngay trong Wave 4 (`frontend/src/App.tsx`, `SyllabusView.tsx`, `Bank.tsx`).
+- [x] Merge `feat/codex/ui-v2` (`8d1e488`) vào `chore/multi-machine`.
+- [x] Cập nhật `app/main.py` phục vụ React SPA `frontend/dist` (tách riêng `/api`, `/docs`, `/redoc`, `/openapi.json`, `/health`, đăng ký đầy đủ `RequestValidationError` & `StarletteHTTPException` trả `ApiErrorEnvelope`).
+- [x] Xóa `static/index.html` khỏi repo hoạt động (`git rm static/index.html`); giữ nguyên `D:\coding\aqbb\.venv` cũ trên đĩa nhưng không sử dụng.
+- [x] Cập nhật `Dockerfile` multi-stage (`node:22-alpine` build `frontend/dist` + `python:3.13-slim` kèm `config/`, `alembic*`, `templates/`, `frontend/dist`) và `run.bat` (bỏ `--reload-dir static`).
+- [x] Kiểm chứng cục bộ:
+  - `test.bat` (`173/173` Python pytest + `npm --prefix frontend run build`): PASS.
+  - `npm --prefix frontend test` (Vitest + RTL + MSW): **13/13 PASS**.
+  - `alembic upgrade head` trên SQLite sạch: PASS (`19` bảng).
+  - Live Uvicorn smoke test trên `frontend/dist`: `/api/v1/health` `200 OK` (`database: healthy`, `faiss_available: true`), `/` và `/courses/1/council` `200 OK` HTML SPA, `/api/v1/nonexistent-wave4` `404 NOT_FOUND` JSON `ApiErrorEnvelope`.
+  - E2E trên cả 2 tệp đề cương thật trong `samples/` (`ĐỀ CƯƠNG CHI TIẾT HỌC PHẦN - NLHDH.docx` → `ICT0093`, `DE CUONG CHI TIET HOC PHAN - KTDT-DTS.pdf` → `ICT0045`): xuất đủ `acceptance-bundle` ZIP (6 tệp `.docx`/học phần gồm `BM-01`, `BM-02 x2`, `BM-03`, `BM-04`, `Mau_TracNghiem`), xác nhận `Author = "Phan Trung Kiên"`, `Last Modified By = "Phan Trung Kiên"`, `"Loại câu" = ""`, không sót tag Jinja, đạt `verify_bm01_docx` & `verify_mcq_docx`.
 
-## Đang chờ trước khi mở Wave 4 (Điểm dừng theo kế hoạch)
-- [ ] **Codex UI (`D:\coding\aqbb\.worktrees\codex-ui`, nhánh `feat/codex/ui-v2`):** Kiểm tra read-only ngày `26/12/2026` cho thấy nhánh hiện vẫn đang ở commit nền Wave 0 (`ffa9537`, 0 commit UI mới, chưa cài Tailwind/Router/TanStack Query/Vitest).
-- [ ] Sau khi Codex hoàn tất UI-1..3 trên `feat/codex/ui-v2`: thực hiện **review chéo read-only** (`0 BLOCKER`, `0 HIGH`), sau đó mới mở **Wave 4** (merge `feat/codex/ui-v2`, cập nhật `app/main.py` phục vụ `frontend/dist`, xóa `static/index.html`, chạy E2E Gemini thật trên `samples/` + Docker build/health smoke test, cập nhật `docs/ACCEPTANCE_REPORT.md` & `docs/IMPLEMENTATION_STATUS.md`).
+## 2 Hard Gate Môi trường còn chờ thiết lập trên máy (`PENDING_ENV`)
+- [ ] **Hard Gate 1 — Live Gemini API E2E thật:** Cần điền `GEMINI_API_KEY` hợp lệ vào `.env` (hiện đang để trống) rồi chạy kiểm thử sinh câu hỏi, Critic Solver/Bloom, File API PDF và Embedding thật trên 2 tệp `samples/`.
+- [ ] **Hard Gate 2 — Docker Build & Container `/api/v1/health` Smoke Test:** Cần cài đặt & khởi chạy Docker Desktop (hoặc WSL + Docker Engine) trên máy để chạy `docker build -t aqbb:v2 .` và smoke test container trên cổng `9000`.

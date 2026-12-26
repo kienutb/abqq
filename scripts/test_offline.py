@@ -17,6 +17,9 @@ with tempfile.TemporaryDirectory(prefix="aqbb-") as folder:
                 work / name,
                 ignore=shutil.ignore_patterns("__pycache__", ".env*", "*.db"),
             )
+    frontend_dist = root / "frontend" / "dist"
+    if frontend_dist.exists():
+        shutil.copytree(frontend_dist, work / "frontend" / "dist")
     shutil.copy(root / "pytest.ini", work)
     if (root / "alembic.ini").exists():
         shutil.copy(root / "alembic.ini", work)

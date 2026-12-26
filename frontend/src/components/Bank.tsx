@@ -113,6 +113,7 @@ function Actions({ q, critic }: { q: Row; critic: boolean }) {
               method={act === "edit" ? "PUT" : "POST"}
               options={{
                 new_module_id: state.syllabus?.modules?.map((x: Row) => x.id),
+                new_clo_ids: state.syllabus?.clos?.map((x: Row) => x.id),
                 bloom: S.BloomLevel.enum,
               }}
               omit={[

@@ -4,6 +4,14 @@ Tài liệu này theo dõi tiến độ chi tiết từng giai đoạn phát tri
 
 ---
 
+## Kết quả sau Wave 4 (26/12/2026 — Tích hợp AQBB v2)
+
+Theo dõi ưu tiên tại [PLAN.md](../PLAN.md) và biên bản nghiệm thu chi tiết tại [ACCEPTANCE_REPORT.md](ACCEPTANCE_REPORT.md).
+
+- **Backend (Waves 0–3):** Đã hoàn tất 100% trên `D:\.venvs\aqbb` (Python `3.13.18`), Alembic 19 bảng (`foreign_keys=ON`, `WAL`), chuỗi model Gemini Q-009 (`gemini-helium`, `gemini-3.5-flash-lite`, `gemini-embedding-2`), Auth/RBAC/CSRF, FAISS RAG, Critic fail-closed, LangGraph `AsyncSqliteSaver` + `interrupt()` + LIFO Undo, và `docxtpl` `BM-NHCHT-01..04` (metadata `"Phan Trung Kiên"`, cột `"Loại câu"` trống `""`). Đạt **173/173 pytest** và **105/105** endpoint khớp `docs/API_CONTRACT.md` / `docs/openapi.json`.
+- **Frontend SPA v2 & Tích hợp (Wave 3–4):** Nhánh `feat/codex/ui-v2` (`2335035`) qua review chéo read-only (`0 BLOCKER`, `0 HIGH`) và đã merge vào `chore/multi-machine` (`8d1e488`). Đã gỡ bỏ `static/index.html`, chuyển `app/main.py` phục vụ trực tiếp `frontend/dist`, nâng cấp `Dockerfile` multi-stage Node 22 + Python 3.13. Đạt **13/13 Vitest**, `tsc && vite build` sạch, live local Uvicorn smoke test (`200 OK` `/api/v1/health` + SPA fallback), và E2E xuất trọn bộ 6 `.docx`/học phần chuẩn metadata trên 2 đề cương thật (`NLHDH.docx`, `KTDT-DTS.pdf`).
+- **2 Hard Gate môi trường còn chờ (`PENDING_ENV`):** Chạy live Gemini API E2E thật (khi điền `GEMINI_API_KEY` vào `.env`) và build + smoke test Docker container (trên máy có Docker Desktop / Docker Engine).
+
 ## Kết quả sau P0.0
 
 Theo dõi ưu tiên tại [PLAN.md](../PLAN.md). Đã sửa lỗi TypeScript, khóa phiên bản và đổi proxy Vite sang 9000. setup.bat và test.bat đạt trên Windows với 159 kiểm thử Python và bản build React. Chờ xác minh CI và luồng trình duyệt.

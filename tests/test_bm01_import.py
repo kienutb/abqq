@@ -645,9 +645,12 @@ def test_upload_syllabus_with_only_question_bank_recalibrates_matrices(client: T
     assert out["bank_import"]["imported_count"] == 6
     assert out["bank_import"]["recalibration"]["bank_total"] == 6
 
+    from pathlib import Path
+
     ui_res = client.get("/")
-    assert ui_res.status_code == 200
-    assert "initBm01FileInput" in ui_res.text
-    assert "initBankFileInput" in ui_res.text
-    assert "handleInitBm01FileSelect" in ui_res.text
-    assert "handleInitBankFileSelect" in ui_res.text
+    if Path("frontend/dist/index.html").is_file():
+        assert ui_res.status_code == 200
+        assert '<div id="root">' in ui_res.text
+    else:
+        assert ui_res.status_code == 503
+        assert ui_res.json()["error"]["code"] == "FRONTEND_NOT_BUILT"

@@ -524,26 +524,28 @@ def test_rename_module_preserves_matrix_cells_and_rejects_duplicate_name(client:
     assert (res_dup.json().get("error") or {}).get("code") == "MODULES_INVALID"
 
 
-def test_static_ui_exposes_matrix_edit_toggle_and_add_remove_controls(client: TestClient):
-    """Kiểm tra trang giao diện chính có đủ nút bật/tắt chế độ chỉnh sửa và modal thêm/sửa tên/xóa module."""
+def test_spa_ui_serves_frontend_dist_and_excludes_api_routes(client: TestClient):
+    """Kiểm tra Wave 4: '/' và SPA fallback phục vụ frontend/dist, không còn static/index.html, và /api/* trả 404 JSON."""
+    from pathlib import Path
+
+    assert not Path("static/index.html").exists(), "static/index.html phải được gỡ bỏ ở Wave 4"
+
     res = client.get("/")
-    assert res.status_code == 200
-    html = res.text
-    for token in (
-        "btnToggleMatrixEdit",
-        "toggleMatrixEditMode",
-        "openAddModuleModal",
-        "openRenameModuleModal",
-        "confirmRenameModule",
-        "modalRenameModule",
-        "openRemoveModuleModal",
-        "modalAddModule",
-        "modalRemoveModule",
-        "removeModuleErrorBox",
-        "removeModuleQuestionSection",
-        "matrix-action-col",
-    ):
-        assert token in html, f"Thiếu phần tử giao diện '{token}' trong static/index.html"
+    deep = client.get("/courses/1/policy")
+    if Path("frontend/dist/index.html").is_file():
+        assert res.status_code == 200
+        assert '<div id="root">' in res.text
+        assert deep.status_code == 200
+        assert '<div id="root">' in deep.text
+    else:
+        assert res.status_code == 503
+        assert res.json()["error"]["code"] == "FRONTEND_NOT_BUILT"
+        assert deep.status_code == 503
+
+    api_404 = client.get("/api/v1/does-not-exist-wave4")
+    assert api_404.status_code == 404
+    body = api_404.json()
+    assert "error" in body and body["error"]["code"] == "NOT_FOUND"
 
 
 

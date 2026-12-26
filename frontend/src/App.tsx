@@ -251,7 +251,9 @@ function Admin() {
           {u && (
             <Modal title="Tài khoản" close={() => set(undefined)}>
               <Editor
+                key={u.id ?? "new"}
                 type={u.id ? "UserUpdateRequest" : "UserCreateRequest"}
+                initial={u.id ? u : {}}
                 path={u.id ? "/users/" + u.id : "/users"}
                 method={u.id ? "PUT" : "POST"}
                 done={() => set(undefined)}

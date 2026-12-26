@@ -91,6 +91,8 @@ export default function Syllabus() {
               "Test_2TC.docx",
               "Test_4TC.docx",
               "DE CUONG CHI TIET HOC PHAN - KTDT-DTS.docx",
+              "DE CUONG CHI TIET HOC PHAN - KTDT-DTS.pdf",
+              "ĐỀ CƯƠNG CHI TIẾT HỌC PHẦN - NLHDH.docx",
               "ĐỀ CƯƠNG CHI TIẾT HỌC PHẦN - NLHDH.pdf",
             ].map((x) => (
               <option key={x} value={x}>

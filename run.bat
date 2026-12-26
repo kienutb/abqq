@@ -14,7 +14,7 @@ for %%A in (%*) do (
     if /i "%%~A"=="--no-browser" (
         set "OPEN_BROWSER=0"
     ) else if /i "%%~A"=="--reload" (
-        set "RELOAD_FLAG=--reload --reload-dir app --reload-dir static"
+        set "RELOAD_FLAG=--reload --reload-dir app"
     ) else (
         echo %%~A| findstr /r "^[0-9][0-9]*$" >nul && set "PORT=%%~A"
     )

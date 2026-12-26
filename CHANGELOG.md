@@ -2,6 +2,11 @@
 
 ## Chưa phát hành
 
+- **Wave 4 — Tích hợp React SPA v2 & Nghiệm thu (`chore/multi-machine`):**
+  - Review chéo read-only (`0 BLOCKER`, `0 HIGH`) và merge nhánh `feat/codex/ui-v2` (`8d1e488`, 13 màn hình React/Tailwind/Router/TanStack Query/Vitest 13/13 PASS) kèm hoàn thiện modal sửa user (`initial={u}`), danh sách 7 đề cương mẫu và chip CLO khi chuyển module.
+  - Chuyển `app/main.py` phục vụ trực tiếp `frontend/dist` (SPA fallback loại trừ `/api`, `/docs`, `/redoc`, `/openapi.json`, `/health`; đăng ký đầy đủ `RequestValidationError` & `StarletteHTTPException` trả `ApiErrorEnvelope`) và xóa hoàn toàn `static/index.html`.
+  - Nâng cấp `Dockerfile` sang multi-stage (`node:22-alpine` build `frontend/dist` + `python:3.13-slim`) và cập nhật `run.bat`.
+  - Xác minh live Uvicorn smoke test (`200 OK` `/api/v1/health` + SPA) và E2E xuất trọn bộ `acceptance-bundle` (`BM-01..04` + `Mau_TracNghiem`, `Author`/`Last Modified By = "Phan Trung Kiên"`, `"Loại câu" = ""`) trên cả 2 tệp mẫu thật `NLHDH.docx` & `KTDT-DTS.pdf`; cập nhật `docs/ACCEPTANCE_REPORT.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/HANDOFF.md`, `PLAN.md`, `CURRENT_TASK.md`.
 - **Wave 0–3 Backend v2 (`chore/multi-machine`):**
   - Chuyển môi trường chuẩn sang `D:\.venvs\aqbb` (Python 3.13.18, `uv` + cache `D:\.uv-cache`), cấu hình Alembic (`0001_baseline`, `0002_wave1_v2_schema`) + SQLite `PRAGMA foreign_keys=ON`/`WAL`, đóng băng `docs/openapi.json` khớp 105/105 endpoint của `docs/API_CONTRACT.md`.
   - Cập nhật chuỗi model Gemini chuẩn benchmark Q-009 (`gemini-helium`, `gemini-3.5-flash-lite`, `gemini-embedding-2`) và xóa toàn bộ model lỗi/mock OS giả.

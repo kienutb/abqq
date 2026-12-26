@@ -10,5 +10,6 @@ if not defined PY (
   echo [LOI] Khong tim thay Python venv hop le.
   exit /b 1
 )
-"%PY%" scripts\test_offline.py || exit /b 1
 call npm.cmd --prefix frontend run build || exit /b 1
+call npm.cmd --prefix frontend test || exit /b 1
+"%PY%" scripts\test_offline.py || exit /b 1

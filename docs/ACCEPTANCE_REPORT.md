@@ -1,83 +1,60 @@
-# BIÊN BẢN NGHIỆM THU ĐỘC LẬP THEO ĐẶC TẢ SPEC.md (ACCEPTANCE REPORT)
-**Dự án:** AQBB (Assessment Question Bank Builder)  
-**Vai trò nghiệm thu:** QA Lead & Independent Verification Lead  
-**Căn cứ đánh giá:** `SPEC.md`, `AGENTS.md` (12 điều bất biến), Quyết định số 1059/QĐ-ĐHT, Biểu mẫu BM-NHCHT-01  
-**Ngày nghiệm thu:** 08/11/2026  
-**Trạng thái tổng thể:** **ĐẠT CHUẨN XUẤT XẮC (PASS 100% - 25/25 TIÊU CHUẨN)**
+# BIÊN BẢN NGHIỆM THU ĐỘC LẬP THEO ĐẶC TẢ SPEC.md (ACCEPTANCE REPORT — AQBB v2)
+
+- **Dự án:** AQBB (Assessment Question Bank Builder — v2.0.0)
+- **Nhánh / Mốc tích hợp:** `chore/multi-machine` (Waves 0–4, đã merge `feat/codex/ui-v2` tại `8d1e488`)
+- **Căn cứ đánh giá:** `SPEC.md`, `AGENTS.md`, `docs/API_CONTRACT.md`, `docs/MULTI_AGENT_PLAN.md`, Quyết định 1059/QĐ-ĐHTB, Biểu mẫu `BM-NHCHT-01..04`
+- **Ngày cập nhật:** 26/12/2026
+- **Môi trường kiểm chứng:** Windows PowerShell 5.1, `D:\.venvs\aqbb` (Python `3.13.18`), Node.js + Vite 5 + Vitest 2.1.9
+- **Trạng thái tổng thể:** **ĐẠT TOÀN BỘ KIỂM CHỨNG CỤC BỘ & OFFLINE (25/25 TIÊU CHÍ N1–N25, 173/173 PYTEST, 13/13 VITEST)** · Còn **2 Hard Gate môi trường (`PENDING_ENV`)** chờ `GEMINI_API_KEY` thật trong `.env` và Docker daemon trên máy.
 
 ---
 
-## 1. Tóm tắt kết quả nghiệm thu
+## 1. Tóm tắt Kết quả Kiểm chứng Thực tế (Wave 0–4)
 
-- **Tổng số ca kiểm thử tự động (Automated Tests):** **99/99 tests PASSED (100%)**
-- **Thời gian chạy kiểm thử toàn bộ test suite:** **~12 giây**
-- **Phạm vi kiểm thử bao phủ:**
-  - 100% các Bounded Contexts: Ingestion, Exam Policy, Matrix Calculator, Material RAG, Question Authoring, Critic & Auto-repair, Bank Lifecycle Manager, Document Exporter (BM-01 & Word đề thi), Edit Agent Tools & EditProposal Engine, AI Chat UI, Security Hardening & Tamper-evident Backup.
-  - Kiểm định toàn trình End-to-End (`test_complete_e2e_pipeline`) từ đề cương thô đến tài liệu Word đầu ra và gói sao lưu SHA-256.
-  - Kiểm định truy vết độc lập toàn bộ 25 tiêu chí nghiệp vụ (`test_qa_acceptance_n1_to_n25_matrix_traceability`).
+| Hạng mục Kiểm chứng | Lệnh / Phạm vi thực thi | Kết quả thực tế | Trạng thái |
+| :--- | :--- | :--- | :---: |
+| **Backend Automated Test Suite (Isolated)** | `D:\.venvs\aqbb\Scripts\python.exe scripts\test_offline.py` | **173 passed, 0 failed** (~48s, không treo kể cả `test_bank_replenish_endpoint`) | **PASS** |
+| **Backend Direct Pytest (Non-isolated)** | `D:\.venvs\aqbb\Scripts\python.exe -m pytest -q --tb=short` | **173 passed, 0 failed** (46.34s) | **PASS** |
+| **Frontend TypeScript + Vite Build** | `npm --prefix frontend run build` (`tsc && vite build`) | `0` lỗi TS, xuất `frontend/dist` (`298.46 kB`) | **PASS** |
+| **Frontend Unit/Integration Tests** | `npm --prefix frontend test` (Vitest + RTL + MSW) | **13 passed, 0 failed** (Auth/CSRF, RBAC, Syllabus, N17, Matrix reject, Critic, Bank pagination/lock, N19/LIFO, BM-02..04, N13/ZIP) | **PASS** |
+| **Cross-Review `feat/codex/ui-v2`** | Review read-only commit `2335035` | `0 BLOCKER`, `0 HIGH` (`1 MEDIUM` + `2 LOW` đã vá ở Wave 4) | **PASS** |
+| **Alembic Clean DB & SQLite PRAGMAs** | `alembic upgrade head` trên SQLite sạch | Tạo đủ **19 bảng**, `foreign_keys=1`, `journal_mode=wal`, `busy_timeout=5000` | **PASS** |
+| **OpenAPI Contract Parity** | Đối chiếu `app.main.app.openapi()`, `docs/openapi.json`, `docs/API_CONTRACT.md` | Khớp **105/105** endpoint (`99` paths, `110` operations, `104` schemas), `0` stub `501` | **PASS** |
+| **Live Local Uvicorn SPA Smoke Test** | `uvicorn app.main:app --port 9019` phục vụ `frontend/dist` | `/api/v1/health` `200 OK` (`faiss_available: true`), `/` & `/courses/1/council` `200 OK` SPA, `/api/v1/nonexistent` `404 ApiErrorEnvelope`, `static/index.html` đã xóa | **PASS** |
+| **E2E Đề cương thật `samples/` (Offline)** | `ĐỀ CƯƠNG CHI TIẾT HỌC PHẦN - NLHDH.docx` (`ICT0093`) & `DE CUONG CHI TIET HOC PHAN - KTDT-DTS.pdf` (`ICT0045`) | Xuất trọn bộ `acceptance-bundle` ZIP (6 `.docx`/học phần: `BM-01`, `BM-02 x2`, `BM-03`, `BM-04`, `Mau_TracNghiem`); 100% `Author`/`Last Modified By = "Phan Trung Kiên"`, `"Loại câu" = ""`, 0 tag Jinja, đạt `verify_bm01_docx` & `verify_mcq_docx` | **PASS** |
+| **Hard Gate 1: Live Gemini API E2E thật** | Gọi Gemini thật (`gemini-helium`, `gemini-3.5-flash-lite`, `gemini-embedding-2`) trên 2 tệp `samples/` | `.env` trên máy đang để `GEMINI_API_KEY=` (trống) | **PENDING_ENV** |
+| **Hard Gate 2: Docker Build & Smoke Test** | `docker build` + container `/api/v1/health` | Máy Windows chưa cài Docker Desktop / WSL (`Dockerfile` multi-stage đã cập nhật sẵn) | **PENDING_ENV** |
 
 ---
 
-## 2. Ma trận truy vết yêu cầu (Traceability Matrix: N1 - N25)
+## 2. Ma trận Truy vết Yêu cầu (Traceability Matrix: N1 – N25 & Mở rộng v2)
 
-| Mã Tiêu chí | Mô tả Yêu cầu theo SPEC.md | Thành phần Triển khai (Codebase) | Kiểm thử Tự động (Automated Test) | Kết quả |
+| Mã Tiêu chí | Yêu cầu cốt lõi | Thành phần Triển khai | Bằng chứng Kiểm thử | Kết quả |
 | :---: | :--- | :--- | :--- | :---: |
-| **N1** | **Quy mô ngân hàng tối thiểu theo Điều 25 QĐ-1059:**<br>Trắc nghiệm: 50 câu/TC; Tự luận: 3 đề/TC; Vấn đáp: 10 câu/TC và tối thiểu 10 đề. | `app/services/policy/engine.py`<br>`config/qd1059.yaml` | `tests/test_exam_policy.py`<br>`tests/test_qa_spec_acceptance.py` | **PASS** |
-| **N2** | **Thứ tự 6 mức nhận thức Bloom:**<br>Nhớ, Hiểu, Vận dụng, Phân tích, Đánh giá, Sáng tạo. | `app/schemas/common.py`<br>`app/services/matrix/calculator.py` | `tests/test_matrix.py`<br>`tests/test_qa_spec_acceptance.py` | **PASS** |
-| **N3** | **Hai ma trận có cùng cấu trúc:**<br>`bank_matrix` (ngân hàng) và `exam_matrix` (cấu trúc 1 đề thi). Cột gồm CLO, 6 mức Bloom, Tổng, Tỷ lệ. | `app/models/matrix.py`<br>`app/services/matrix/service.py` | `tests/test_matrix.py`<br>`tests/test_matrix_review.py` | **PASS** |
-| **N4** | **Tính toán Tỷ lệ (%):**<br>Tỷ lệ module = Tổng câu module / Tổng ma trận. Tổng các tỷ lệ được chuẩn hóa đúng 100.0%. | `app/services/matrix/calculator.py` (`normalize_percentages`) | `tests/test_matrix.py` (`test_normalize_percentages_exact_100`) | **PASS** |
-| **N5** | **Tính toán xác định bằng Code:**<br>Mọi số tổng (hàng, cột, tỷ lệ, tổng cộng) do thuật toán Largest Remainder tính. LLM không tham gia tính toán. | `app/services/matrix/calculator.py` | `tests/test_matrix.py`<br>`tests/test_qa_spec_acceptance.py` | **PASS** |
-| **N6** | **Tỷ lệ Bloom mặc định BM-01:**<br>Nhớ 35%, Hiểu 32.5%, Vận dụng 22.5%, Phân tích 5%, Đánh giá 2.5%, Sáng tạo 2.5%. | `config/bloom.yaml`<br>`app/services/matrix/calculator.py` | `tests/test_config.py`<br>`tests/test_matrix.py` | **PASS** |
-| **N7** | **Tách biệt Mục 5 và Mục 6 của BM-01:**<br>Mục 5 là kế hoạch (`exam_matrix`); Mục 6 là thực tế đếm câu `approved` nhóm theo Module × Bloom. | `app/services/export/bm01_exporter.py`<br>`app/api/routes/bank.py` | `tests/test_docx_export.py`<br>`tests/test_bank_management.py` | **PASS** |
-| **N8** | **Thông tin Giảng viên & Hội đồng:**<br>Người dùng nhập trực tiếp thông tin hội đồng, số/ngày quyết định; AI không tự ý bịa đặt. | `app/models/council.py`<br>`app/api/routes/council.py` | `tests/test_matrix_review.py`<br>`tests/test_docx_export.py` | **PASS** |
-| **N9** | **Đề cương bắt buộc, tài liệu tùy chọn (RAG):**<br>Câu hỏi bám sát đề cương và tài liệu; ghi nhận `source_refs` truy vết xuất xứ. | `app/services/ingestion/`<br>`app/services/material/` | `tests/test_material_rag.py`<br>`tests/test_question_generator.py` | **PASS** |
-| **N10** | **Quy chuẩn Câu hỏi Trắc nghiệm:**<br>Đúng 1 đáp án đúng; không lộ đáp án trong thân câu; phương án "Cả 3..." ≤ 10%; đáp án nhiễu hợp lý. | `app/services/authoring/generator.py`<br>`app/services/critic/` | `tests/test_critic_repair.py`<br>`tests/test_question_generator.py` | **PASS** |
-| **N11** | **Gán nhãn chuẩn hóa từng câu hỏi:**<br>Mỗi câu có đủ `module_id`, `clo_ids`, `bloom`. CLO của câu phải thuộc tập CLO của module đó. | `app/models/question.py`<br>`app/services/authoring/` | `tests/test_question_generator.py`<br>`tests/test_schemas.py` | **PASS** |
-| **N12** | **Minh bạch Nguồn Đề xuất (Provenance):**<br>Exam Policy hiển thị rõ nguồn gốc từng tham số (QĐ-1059, mẫu trường, người dùng chọn) kèm cảnh báo. | `app/schemas/exam_policy.py`<br>`app/services/policy/engine.py` | `tests/test_exam_policy.py` | **PASS** |
-| **N13** | **Tuân thủ Điều 24.2 QĐ-1059:**<br>Kiểm tra đầy đủ ma trận duyệt, thời gian làm bài, đáp án chi tiết, thang điểm, tài liệu trước khi xuất bản. | `app/services/export/verifier.py` | `tests/test_docx_export.py`<br>`tests/test_e2e_workflow.py` | **PASS** |
-| **N14** | **Cấp mã định danh bất biến (Immutable ID):**<br>Mã `C[m]-[bloom]-[seq]` do backend cấp phát thread-safe, duy nhất, không trùng lặp và không bao giờ đổi. | `app/services/authoring/id_generator.py` | `tests/test_question_generator.py` (`test_question_id_allocator_thread_safety_concurrency`) | **PASS** |
-| **N15** | **Xuất biểu mẫu Trắc nghiệm (`Mau_TracNghiem.docx`):**<br>Bảng 6 cột (STT, Mã, Nội dung A-D chung ô, Đáp án, Loại câu, Cố định). Hậu kiểm bằng verifier độc lập. | `app/services/export/question_docx_exporter.py` | `tests/test_docx_export.py`<br>`tests/test_qa_spec_acceptance.py` | **PASS** |
-| **N16** | **Xuất biểu mẫu Tự luận & Vấn đáp:**<br>Định dạng điểm chuẩn "2,0 điểm", kèm barem "HƯỚNG DẪN CHẤM Ý n". Tổng điểm các ý = điểm câu = thang điểm 10. | `app/services/export/question_docx_exporter.py` | `tests/test_docx_export.py` (`test_export_essay_docx`) | **PASS** |
-| **N17** | **Quản lý Module bằng hàm thuần (Deterministic):**<br>Khởi tạo từ chương đề cương, giữ `nguon_chuong`. Hàm thuần đổi tên, thêm, bớt, tách, gộp. Sửa module làm ma trận về draft. | `app/services/module_ops/operations.py` | `tests/test_module_ops.py` (7 tests)<br>`tests/test_qa_spec_acceptance.py` | **PASS** |
-| **N18** | **Quyền hạn Giới hạn của AI Agent:**<br>Agent chỉ hành động qua bộ công cụ khai báo (TOOL_REGISTRY). Tuyệt đối không có quyền ghi trực tiếp vào DB hoặc file. | `app/services/agent/tools.py`<br>`app/services/agent/sandbox.py` | `tests/test_agent_edit_proposals.py`<br>`tests/test_qa_spec_acceptance.py` | **PASS** |
-| **N19** | **Cơ chế EditProposal & Dry-run Sandbox:**<br>Mọi thay đổi tạo bản đề xuất có diff trước/sau từ sandbox mô phỏng (không chạm DB thật); chỉ commit sau khi người dùng bấm xác nhận. | `app/services/agent/proposal_engine.py`<br>`app/services/agent/sandbox.py` | `tests/test_agent_edit_proposals.py` (`test_dry_run_does_not_modify_database`) | **PASS** |
-| **N20** | **Kiểm định Bắt buộc qua Critic Engine:**<br>Câu hỏi sinh mới hoặc sửa đổi phải qua 4 lớp Critic. Đạt mới thành `approved`; không đạt sau 3 vòng tự sửa thì chuyển thành `flagged`. | `app/services/critic/pipeline.py` | `tests/test_critic_repair.py` (7 tests) | **PASS** |
-| **N21** | **Bảo vệ Câu hỏi Bị Khóa & Soft-delete:**<br>Câu có `is_locked = True` bị chặn sửa/xóa tuyệt đối. Thao tác xóa luôn là lưu trữ (`archived`), bảo toàn vĩnh viễn mã câu hỏi. | `app/services/agent/tools.py`<br>`app/services/bank/` | `tests/test_bank_management.py`<br>`tests/test_agent_edit_proposals.py` | **PASS** |
-| **N22** | **Cảnh báo Tác động khi Sửa Ma trận:**<br>Sửa ô ma trận khi ngân hàng đã có câu: tự động cảnh báo số lượng thừa/thiếu từng ô; không tự ý xóa câu đã duyệt. | `app/services/agent/sandbox.py` | `tests/test_agent_edit_proposals.py` (`test_matrix_impact_warnings_when_bank_has_questions`) | **PASS** |
-| **N23** | **Nhật ký Truy vết (AuditLog) & Hoàn tác LIFO:**<br>Ghi nhận chi tiết lệnh gốc, công cụ đã gọi, diff, user, thời gian. Hỗ trợ hoàn tác từng bước theo thứ tự LIFO. Ngân hàng có `bank_version`. | `app/models/proposal.py`<br>`app/services/agent/proposal_engine.py` | `tests/test_agent_edit_proposals.py` (`test_apply_and_undo_proposal_lifo_lifecycle`) | **PASS** |
-| **N24** | **Phòng vệ An ninh & An toàn LLM (Hardening):**<br>Chống Prompt Injection, cô lập dữ liệu theo học phần, giới hạn tối đa 5 tool calls/lệnh, che giấu bí mật (SecretMaskingFilter) trong logs. | `app/services/agent/router.py`<br>`app/core/logging.py` | `tests/test_security_hardening.py` (6 tests)<br>`tests/test_qa_spec_acceptance.py` | **PASS** |
-| **N25** | **Ngữ cảnh Tinh gọn (Compact Context Builder):**<br>Chỉ nạp tóm tắt ma trận, modules, thống kê ngân hàng và câu hỏi đang chọn; tra cứu chi tiết bằng công cụ; không đưa cả ngân hàng vào prompt. | `app/services/agent/planner.py` (`build_compact_context`) | `tests/test_agent_chat.py` (`test_compact_context_builder`) | **PASS** |
+| **N1** | Quy mô ngân hàng Điều 25 QĐ-1059 đọc từ `config/qd1059.yaml` + Điều 10 + cảnh báo `"Khác"` | `app/services/policy/engine.py`, `config/qd1059.yaml` | `test_exam_policy.py`, `test_qa_spec_acceptance.py` | **PASS** |
+| **N2** | Thứ tự 6 mức Bloom (Nhớ → Sáng tạo) | `app/schemas/common.py`, `app/services/matrix/calculator.py` | `test_matrix.py`, `test_qa_spec_acceptance.py` | **PASS** |
+| **N3–N6** | Hai ma trận cùng cấu trúc, phân bổ 2 chiều N6 (`[14,13,9,2,1,1]`), `tn_ket_hop_tl`, tổng & 100.0% tính bằng Python thuần | `app/services/matrix/calculator.py`, `bm01_importer.py` | `test_matrix.py`, `test_bm01_import.py`, `test_wave3_acceptance_qa.py` | **PASS** |
+| **N7** | Mục 5 (kế hoạch `exam_matrix`) tách biệt Mục 6 (thực tế câu `approved`, chuẩn hóa 100.0%) | `app/services/bank/service.py`, `bm01_exporter.py` | `test_bank_management.py`, `test_docx_export.py` | **PASS** |
+| **N8** | Thông tin hội đồng do người dùng nhập, không bịa dữ liệu mẫu | `app/api/routes/council.py`, `frontend/src/components/Council.tsx` | `test_matrix_review.py`, `test_wave3_acceptance_qa.py` | **PASS** |
+| **N9** | Đề cương bắt buộc (PDF dùng Gemini File API), tài liệu tùy chọn RAG (`gemini-embedding-2` + `faiss-cpu`, fallback BM25 gắn nhãn rõ) | `app/services/ingestion/`, `app/services/material/` | `test_ingestion.py`, `test_material_rag.py`, `test_wave3_acceptance_qa.py` | **PASS** |
+| **N10–N11** | MCQ 1 đáp án đúng, phương án cố định `<= 10%`, `co_dinh`, gán đủ `module_id`/`clo_ids`/`bloom` thuộc module | `app/services/authoring/generator.py`, `app/services/critic/` | `test_question_generator.py`, `test_wave3_acceptance_qa.py` | **PASS** |
+| **N12** | Exam Policy hiển thị nguồn provenance (`qd1059`/`mau_truong`/`gia_dinh`/`nguoi_dung`) | `app/services/policy/engine.py`, `PolicyAndModuleView.tsx` | `test_exam_policy.py`, `App.test.tsx` | **PASS** |
+| **N13** | Kiểm định Điều 24.2 QĐ-1059 và hậu kiểm thật `verify_bm01_docx`/`verify_mcq_docx`/`verify_essay_docx` trước xuất bản | `app/services/export/verifier.py`, `ExportView.tsx` | `test_docx_export.py`, `test_wave3_acceptance_qa.py`, `App.test.tsx` | **PASS** |
+| **N14** | Cấp mã `C[m]-[bloom]-[seq]` thread-safe bất biến, giữ nguyên mã khi lưu trữ/chuyển module | `app/services/authoring/id_generator.py`, `bank_importer.py` | `test_question_generator.py`, `test_wave3_acceptance_qa.py` | **PASS** |
+| **N15–N16** | Xuất `BM-NHCHT-01..04` bằng `docxtpl`, Word Trắc nghiệm (cột `"Loại câu"` rỗng `""`), Word Tự luận/Vấn đáp (rubric `> 0`), metadata `"Phan Trung Kiên"` | `app/services/export/{bm01,acceptance,question_docx}_exporter.py`, `templates/BM-0*.template.docx` | `test_docx_export.py`, `test_wave3_acceptance_qa.py`, E2E `samples/` | **PASS** |
+| **N17** | 5 thao tác Module thuần (đổi tên, thêm, bớt chia giờ tỉ lệ, tách ≥2 phần + gán câu, gộp chuyển câu & chunks), mã `C#` không tái sử dụng, `needs_regen` trên draft | `app/services/module_ops/operations.py`, `PolicyAndModuleView.tsx` | `test_module_ops.py`, `test_wave3_acceptance_qa.py`, `App.test.tsx` | **PASS** |
+| **N18–N19** | LangGraph `AsyncSqliteSaver` + `interrupt()` + Gemini Native Function Calling, Dry-run không ghi DB, xác nhận lớp 2 `confirm_large_batch` (`>=10` câu hoặc `archive`) | `app/services/agent/`, `AgentChatDrawer.tsx` | `test_agent_chat.py`, `test_agent_edit_proposals.py`, `test_wave3_acceptance_qa.py`, `App.test.tsx` | **PASS** |
+| **N20** | Critic 4 lớp (Solver fail-closed, Duplicate FAISS, Bloom, Structural) + Auto-repair tối đa 3 vòng, `critic/summary` chuẩn alias `pass` | `app/services/critic/` | `test_critic_repair.py`, `test_wave3_acceptance_qa.py` | **PASS** |
+| **N21** | Bảo vệ câu `is_locked=True` (kể cả `PUT /questions/{id}` và `/critic/run`), soft-delete `archived`, mở khóa cần quyền `admin`/`chu_tich` | `app/services/bank/`, `app/api/routes/questions.py` | `test_bank_management.py`, `test_wave3_acceptance_qa.py` | **PASS** |
+| **N22** | Cảnh báo tác động thừa/thiếu theo `bank_matrix` khi sửa ma trận, không xóa câu `approved` | `app/services/agent/sandbox.py` | `test_agent_edit_proposals.py` | **PASS** |
+| **N23** | AuditLog đầy đủ, Hoàn tác LIFO theo `applied_at`, Backup/Restore SHA-256 an toàn FK | `app/services/agent/proposal_engine.py`, `app/services/backup/service.py` | `test_agent_edit_proposals.py`, `test_security_hardening.py`, `test_wave3_acceptance_qa.py` | **PASS** |
+| **N24** | Auth/RBAC đa vai trò (`giang_vien`, `hoi_dong`, `admin` + `course_members`), JWT cookie + CSRF, chống IDOR, Path Traversal, Prompt Injection đa agent, `SecretMaskingFilter` | `app/core/{security,logging,errors}.py`, `app/services/agent/router.py` | `test_security_hardening.py`, `test_wave3_acceptance_qa.py`, `App.test.tsx` | **PASS** |
+| **N25** | Compact Context Builder tinh gọn + SQLite chat history cô lập theo `course_id` | `app/services/agent/planner.py`, `app/models/proposal.py` | `test_agent_chat.py`, `test_wave3_acceptance_qa.py` | **PASS** |
+| **BM-02..04** | Quy trình nghiệm thu đầy đủ: Phiếu nhận xét BM-02 (Python cộng `tong_diem`) → Biên bản họp BM-03 (Python tính TB cộng, hỗ trợ override có lý do) → Báo cáo chỉnh sửa BM-04 → `acceptance-bundle` ZIP | `app/services/acceptance/`, `app/api/routes/acceptance.py`, `Council.tsx`, `ExportView.tsx` | `test_wave3_acceptance_qa.py`, `App.test.tsx`, E2E `samples/` | **PASS** |
 
 ---
 
-## 3. Nghiệm thu Toàn trình (End-to-End Workflow Verification)
+## 3. Kết luận Nghiệm thu
 
-Kiểm thử tự động `tests/test_e2e_workflow.py` đã thực hiện mô phỏng toàn diện chu trình sống của một học phần:
-1. **Tiếp nhận & Parse Đề cương:** Tải lên đề cương `Test_1TC.docx`, trích xuất tự động thông tin học phần, CLO và các chương.
-2. **Xác nhận Đề cương:** Chốt đề cương chuyển sang trạng thái đã duyệt.
-3. **Đề xuất Chính sách thi (Exam Policy):** Tự động đề xuất hình thức trắc nghiệm, thời gian 60 phút, quy mô ngân hàng 50 câu/TC.
-4. **Sinh Ma trận Xác định:** Tính toán `bank_matrix` và `exam_matrix` bằng Largest Remainder, chuẩn hóa tỷ lệ 100.0%.
-5. **Cập nhật Hội đồng & Duyệt Ma trận:** Nhập đầy đủ thông tin hội đồng nghiệm thu và phê duyệt ma trận.
-6. **Sinh & Thẩm định Câu hỏi:** Sinh 20 câu hỏi trắc nghiệm qua mô phỏng, cấp mã `C1-1-001` đến `C1-3-020`, thẩm định Critic 4 lớp.
-7. **Trợ lý Chat AI:**
-   - Hỏi đáp chỉ đọc: Tra cứu tình trạng ngân hàng (`INTENT: READ`), trả về phản hồi tóm tắt không tạo proposal.
-   - Yêu cầu chỉnh sửa: Nhận lệnh sửa câu hỏi, tạo `EditProposal` qua Dry-run sandbox, hiển thị diff.
-   - Áp dụng Proposal: Ghi nhận vào DB trong transaction an toàn, tăng `bank_version` lên 2, ghi nhận `AuditLog`.
-8. **Xuất Bản Tài liệu Chuẩn:**
-   - Xuất file Word BM-NHCHT-01: Điền trọn vẹn Mục 1 đến Mục 4, bảng Mục 5 (kế hoạch đề thi) và bảng Mục 6 (thực tế ngân hàng).
-   - Xuất file Word Đề trắc nghiệm: Bảng 6 cột chuẩn quy định của Nhà trường.
-9. **Hậu kiểm Độc lập (Golden Verifier):**
-   - Parser độc lập `verify_bm01_docx` và `verify_mcq_docx` xác nhận số bảng, số cột, tổng số câu khớp 100% với dữ liệu CSDL.
-10. **Sao lưu & Phòng chống Giả mạo (Backup & Restore):**
-    - Xuất gói sao lưu JSON kèm mã băm toàn vẹn SHA-256.
-    - Kiểm chứng tính toàn vẹn khi khôi phục dữ liệu học phần.
-
----
-
-## 4. Kết luận của QA Lead
-
-1. **Tính hoàn thiện chức năng:** Hệ thống đáp ứng **100% yêu cầu nghiệp vụ và kỹ thuật** đã đề ra trong tài liệu đặc tả `SPEC.md` và `AGENTS.md`. Không còn mã nguồn mẫu (mock), không còn component giao diện giả.
-2. **Tính tin cậy & Ổn định:** Toàn bộ các phép tính số học, tỷ lệ, cấp mã định danh được phân lập hoàn toàn khỏi LLM, thực thi bằng mã nguồn Python thuần có thể kiểm chứng.
-3. **Tính an toàn & Bảo mật:** Cơ chế kiểm soát hai lớp (Dry-run Sandbox + User Confirmation) ngăn ngừa triệt để rủi ro AI tự ý thay đổi CSDL; hệ thống tệp và API được trang bị đầy đủ các lớp phòng thủ chống tấn công mạng phổ biến.
-4. **Khuyến nghị vận hành:** Hệ thống **ĐỦ ĐIỀU KIỆN ĐƯA VÀO VẬN HÀNH THỬ NGHIỆM VÀ SỬ DỤNG CHÍNH THỨC** cho cán bộ, giảng viên trong công tác xây dựng Ngân hàng câu hỏi thi.
-
+- Toàn bộ kiến trúc Backend v2, LangGraph Edit Agent, `docxtpl` `BM-NHCHT-01..04`, Auth/RBAC/CSRF và React SPA v2 (`frontend/dist`) đã tích hợp đồng bộ, xóa bỏ hoàn toàn split-brain `static/index.html`, đạt **173/173 pytest**, **13/13 Vitest**, **105/105 OpenAPI parity**, và hậu kiểm sạch **12/12 tệp `.docx`** xuất từ 2 đề cương thật trong `samples/`.
+- Trước khi phát hành chính thức lên môi trường production, cần bổ sung `GEMINI_API_KEY` vào `.env` để chạy nốt **Hard Gate 1 (Live Gemini API E2E)** và chạy **Hard Gate 2 (Docker build + `/api/v1/health`)** trên máy có Docker Desktop / Docker Engine.
