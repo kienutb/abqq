@@ -90,8 +90,8 @@ def _get_model_by_tablename(tablename: str) -> Optional[Any]:
 
 def _table_exists_in_db(db: Session, tablename: str) -> bool:
     try:
-        bind = db.get_bind()
-        return inspect(bind).has_table(tablename)
+        conn = db.connection()
+        return inspect(conn).has_table(tablename)
     except Exception:
         return False
 

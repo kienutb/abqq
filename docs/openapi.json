@@ -6,13 +6,61 @@
     "version": "2.0.0"
   },
   "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Health & System"
+        ],
+        "summary": "Health Check",
+        "description": "Kiểm tra trạng thái sẵn sàng cơ bản của ứng dụng.",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Health Check Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "Health & System"
+        ],
+        "summary": "Detailed Health Check",
+        "description": "Kiểm tra chi tiết kết nối database và các dịch vụ nền tảng.",
+        "operationId": "detailed_health_check_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Detailed Health Check Api V1 Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
           "Authentication"
         ],
         "summary": "Login Endpoint",
-        "description": "Đăng nhập tài khoản (Cookie HttpOnly + Bearer JWT + CSRF token).",
+        "description": "Đăng nhập tài khoản (Cookie HttpOnly aqbb_session + aqbb_csrf + Bearer JWT).",
         "operationId": "login_endpoint_api_v1_auth_login_post",
         "requestBody": {
           "content": {
@@ -54,7 +102,7 @@
           "Authentication"
         ],
         "summary": "Logout Endpoint",
-        "description": "Đăng xuất phiên hiện tại.",
+        "description": "Đăng xuất phiên hiện tại và xóa cookie xác thực.",
         "operationId": "logout_endpoint_api_v1_auth_logout_post",
         "responses": {
           "200": {
@@ -310,7 +358,7 @@
           "Users & Course Members"
         ],
         "summary": "Update Course Members Endpoint",
-        "description": "Cập nhật phân công vai trò thành viên học phần.",
+        "description": "Cập nhật phân công vai trò thành viên học phần (GV chủ trì hoặc ADMIN).",
         "operationId": "update_course_members_endpoint_api_v1_courses__course_id__members_put",
         "parameters": [
           {
@@ -361,61 +409,13 @@
         }
       }
     },
-    "/health": {
-      "get": {
-        "tags": [
-          "Health & System"
-        ],
-        "summary": "Health Check",
-        "description": "Kiểm tra trạng thái sẵn sàng cơ bản của ứng dụng.",
-        "operationId": "health_check_health_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Health Check Health Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/health": {
-      "get": {
-        "tags": [
-          "Health & System"
-        ],
-        "summary": "Detailed Health Check",
-        "description": "Kiểm tra chi tiết kết nối database và các dịch vụ nền tảng.",
-        "operationId": "detailed_health_check_api_v1_health_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Detailed Health Check Api V1 Health Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/dashboard/stats": {
       "get": {
         "tags": [
           "Dashboard"
         ],
         "summary": "Get Dashboard Stats",
-        "description": "Cung cấp số liệu thống kê tổng hợp và danh sách toàn bộ học phần trong hệ thống.",
+        "description": "Cung cấp số liệu thống kê tổng hợp và danh sách học phần theo phân quyền truy cập.",
         "operationId": "get_dashboard_stats_api_v1_dashboard_stats_get",
         "responses": {
           "200": {
@@ -484,7 +484,7 @@
           "Dashboard"
         ],
         "summary": "Delete Course Endpoint",
-        "description": "Xóa bỏ một học phần và toàn bộ dữ liệu ngân hàng liên quan khỏi hệ thống.",
+        "description": "Xóa bỏ một học phần và toàn bộ dữ liệu liên quan (chỉ ADMIN và phải xác nhận mã HP).",
         "operationId": "delete_course_endpoint_api_v1_dashboard_courses__course_id__delete",
         "parameters": [
           {
@@ -495,6 +495,17 @@
               "type": "integer",
               "title": "Course Id"
             }
+          },
+          {
+            "name": "confirm_code",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Nhập chính xác mã học phần (ma_hoc_phan) để xác nhận xóa",
+              "title": "Confirm Code"
+            },
+            "description": "Nhập chính xác mã học phần (ma_hoc_phan) để xác nhận xóa"
           }
         ],
         "responses": {
@@ -587,7 +598,7 @@
           "Syllabus Ingestion"
         ],
         "summary": "Load Sample Syllabus Endpoint",
-        "description": "Phân tích đề cương từ tệp mẫu có sẵn trong thư mục samples/ (hỗ trợ tùy chọn gửi kèm bm01_file và bank_file qua multipart/form-data).",
+        "description": "Phân tích đề cương từ tệp mẫu whitelist trong thư mục samples/ (gắn cờ is_sample=true).",
         "operationId": "load_sample_syllabus_endpoint_api_v1_syllabus_sample_post",
         "parameters": [
           {
@@ -596,10 +607,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "Tên tệp mẫu trong thư mục samples/",
+              "description": "Tên tệp mẫu an toàn trong thư mục samples/",
               "title": "Sample Name"
             },
-            "description": "Tên tệp mẫu trong thư mục samples/"
+            "description": "Tên tệp mẫu an toàn trong thư mục samples/"
           },
           {
             "name": "force_fallback",
@@ -612,6 +623,18 @@
               "title": "Force Fallback"
             },
             "description": "Dùng rule-based fallback parser"
+          },
+          {
+            "name": "allow_overwrite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Cho phép ghi đè nếu trùng ma_hoc_phan",
+              "default": false,
+              "title": "Allow Overwrite"
+            },
+            "description": "Cho phép ghi đè nếu trùng ma_hoc_phan"
           }
         ],
         "responses": {
@@ -687,7 +710,7 @@
           "Syllabus Ingestion"
         ],
         "summary": "Update Syllabus Endpoint",
-        "description": "Cho phép giảng viên chỉnh sửa hoặc bổ sung các trường thông tin trích xuất trước khi xác nhận.",
+        "description": "Cho phép giảng viên chỉnh sửa đề cương, đồng bộ hinh_thuc_thi/thoi_gian_thi_phut và đưa ma trận về draft.",
         "operationId": "update_syllabus_endpoint_api_v1_syllabus__course_id__put",
         "parameters": [
           {
@@ -960,7 +983,7 @@
           "Exam Policy"
         ],
         "summary": "Confirm Policy Endpoint",
-        "description": "Giảng viên bấm xác nhận chính sách đề thi để kích hoạt tính toán Ma trận.",
+        "description": "Giảng viên bấm xác nhận chính sách đề thi; luôn persist bản ghi ExamConfigModel xuống DB.",
         "operationId": "confirm_policy_endpoint_api_v1_courses__course_id__exam_policy_confirm_post",
         "parameters": [
           {
@@ -1109,7 +1132,7 @@
           "Module Management"
         ],
         "summary": "Add Module Endpoint",
-        "description": "Thêm module mới: tự động cấp mã module và mã kiến thức kế tiếp (SPEC N17).",
+        "description": "Thêm module mới: cấp mã module và mã kiến thức đơn điệu tăng, không tái sử dụng mã cũ (SPEC N17).",
         "operationId": "add_module_endpoint_api_v1_courses__course_id__modules_add_post",
         "parameters": [
           {
@@ -1166,7 +1189,7 @@
           "Module Management"
         ],
         "summary": "Remove Module Endpoint",
-        "description": "Bớt module: mặc định chặn nếu có câu hỏi approved hoặc bị khóa; hỗ trợ chuyển sang module khác hoặc lưu trữ mềm khi giảng viên xác nhận.",
+        "description": "Bớt module: chia lại số tiết mặc định theo tỷ lệ (proportional), bảo vệ câu approved/locked (SPEC N17).",
         "operationId": "remove_module_endpoint_api_v1_courses__course_id__modules_remove_post",
         "parameters": [
           {
@@ -1223,7 +1246,7 @@
           "Module Management"
         ],
         "summary": "Split Module Endpoint",
-        "description": "Tách một module thành hai module: phần 1 giữ mã cũ, phần 2 nhận mã mới (SPEC N17).",
+        "description": "Tách một module thành >= 2 module; phần đầu giữ mã cũ, gán lại câu hỏi và đánh dấu draft needs_regen (N17).",
         "operationId": "split_module_endpoint_api_v1_courses__course_id__modules_split_post",
         "parameters": [
           {
@@ -1280,7 +1303,7 @@
           "Module Management"
         ],
         "summary": "Merge Modules Endpoint",
-        "description": "Gộp hai hoặc nhiều module thành một: số tiết cộng lại, giữ mã của module đầu (SPEC N17).",
+        "description": "Gộp >= 2 module: chuyển QuestionModel & MaterialChunkModel sang module đích, vô hiệu hóa FAISS và đánh dấu draft needs_regen.",
         "operationId": "merge_modules_endpoint_api_v1_courses__course_id__modules_merge_post",
         "parameters": [
           {
@@ -1382,7 +1405,7 @@
           "Matrix Engine"
         ],
         "summary": "Get Matrices Endpoint",
-        "description": "Truy xuất cả hai ma trận bank_matrix và exam_matrix của học phần.",
+        "description": "Truy xuất cả hai ma trận bank_matrix, exam_matrix và bloom_distribution của học phần.",
         "operationId": "get_matrices_endpoint_api_v1_courses__course_id__matrix_get",
         "parameters": [
           {
@@ -1427,7 +1450,7 @@
           "Matrix Engine"
         ],
         "summary": "Generate Matrices Endpoint",
-        "description": "Tự động tính toán phân bổ 2 ma trận bằng thuật toán Largest Remainder xác định.",
+        "description": "Tự động tính toán phân bổ 2 ma trận bằng thuật toán 2D Largest Remainder xác định.",
         "operationId": "generate_matrices_endpoint_api_v1_courses__course_id__matrix_generate_post",
         "parameters": [
           {
@@ -1440,6 +1463,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/GenerateMatrixRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Req"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Successful Response",
@@ -1472,7 +1512,7 @@
           "Matrix Engine"
         ],
         "summary": "Update Bloom Distribution Endpoint",
-        "description": "Cập nhật tỷ lệ phân bổ Bloom 6 mức và tính lại ma trận (v2 contract stub, Wave 1).",
+        "description": "Cập nhật tỷ lệ phân bổ Bloom 6 mức (tổng = 1.0 ± 0.001) và tính lại 2 ma trận.",
         "operationId": "update_bloom_distribution_endpoint_api_v1_courses__course_id__matrix_bloom_distribution_put",
         "parameters": [
           {
@@ -1527,7 +1567,7 @@
           "Matrix Engine"
         ],
         "summary": "Update Cell Endpoint",
-        "description": "Chỉnh sửa thủ công 1 ô ma trận; backend tự động tính lại tổng hàng/cột và tỷ lệ % chuẩn 100%.\nNếu auto_sync=True, tự động đồng bộ sang ma trận còn lại để đảm bảo tỉ lệ câu hỏi tương ứng.",
+        "description": "Chỉnh sửa thủ công 1 ô ma trận; backend tự động tính lại tổng hàng/cột và tỷ lệ % chuẩn 100%.",
         "operationId": "update_cell_endpoint_api_v1_courses__course_id__matrix_cell_put",
         "parameters": [
           {
@@ -1682,7 +1722,7 @@
           "Matrix Engine"
         ],
         "summary": "Reject Matrices Endpoint",
-        "description": "Trả ma trận về trạng thái 'draft' (chưa duyệt) kèm lý do yêu cầu chỉnh sửa.",
+        "description": "Trả ma trận về trạng thái 'draft' (chưa duyệt) kèm lý do yêu cầu chỉnh sửa (HĐ/ADMIN).",
         "operationId": "reject_matrices_endpoint_api_v1_courses__course_id__matrix_reject_post",
         "parameters": [
           {
@@ -1699,12 +1739,35 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "Cần chỉnh sửa lại",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Reason"
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RejectMatrixRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Req"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1737,7 +1800,7 @@
           "Matrix Engine"
         ],
         "summary": "Save Matrices Endpoint",
-        "description": "Lưu toàn bộ dữ liệu 2 ma trận sau khi người dùng sửa, tự động tính lại tổng hàng/cột và phê duyệt nếu req.approve=True.",
+        "description": "Lưu toàn bộ dữ liệu 2 ma trận (hỗ trợ cả {exam_matrix, bank_matrix} và {exam_rows, bank_rows}).",
         "operationId": "save_matrices_endpoint_api_v1_courses__course_id__matrix_save_put",
         "parameters": [
           {
@@ -1792,7 +1855,7 @@
           "Matrix Engine"
         ],
         "summary": "Approve Matrices Endpoint",
-        "description": "Phê duyệt ma trận sau khi kiểm tra không vi phạm ràng buộc exam_matrix <= bank_matrix.\nNếu có truyền kèm req (exam_rows, bank_rows), sẽ lưu các thay đổi trước khi duyệt.",
+        "description": "Phê duyệt ma trận sau khi kiểm tra không vi phạm ràng buộc exam_matrix <= bank_matrix (HĐ/ADMIN).",
         "operationId": "approve_matrices_endpoint_api_v1_courses__course_id__matrix_approve_post",
         "parameters": [
           {
@@ -1854,7 +1917,7 @@
           "Matrix Engine"
         ],
         "summary": "Upload Bm01 Matrix Endpoint",
-        "description": "Tải lên file BM-NHCHT-01 (.docx) để cập nhật ma trận cấu trúc đề thi và ma trận phân bổ ngân hàng câu hỏi.",
+        "description": "Tải lên file BM-NHCHT-01 (.docx) để cập nhật ma trận cấu trúc đề thi và ma trận ngân hàng.",
         "operationId": "upload_bm01_matrix_endpoint_api_v1_courses__course_id__matrix_upload_bm01_post",
         "parameters": [
           {
@@ -1909,7 +1972,7 @@
           "Council & Approval"
         ],
         "summary": "Get Council Endpoint",
-        "description": "Truy xuất thông tin giảng viên biên soạn và hội đồng nghiệm thu.",
+        "description": "Truy xuất thông tin giảng viên biên soạn và hội đồng nghiệm thu.\nTrả về rỗng []/null khi chưa nhập — tuyệt đối không bịa dữ liệu giả (SPEC N8).",
         "operationId": "get_council_endpoint_api_v1_courses__course_id__council_get",
         "parameters": [
           {
@@ -2003,7 +2066,7 @@
           "Materials & RAG"
         ],
         "summary": "Upload Material Endpoint",
-        "description": "Tải lên tài liệu giáo trình/bài giảng tham khảo (.pdf, .docx, .pptx).",
+        "description": "Tải lên tài liệu giáo trình/bài giảng tham khảo (.pdf, .docx, .pptx, tối đa 30MB).",
         "operationId": "upload_material_endpoint_api_v1_courses__course_id__materials_upload_post",
         "parameters": [
           {
@@ -2157,7 +2220,7 @@
           "Materials & RAG"
         ],
         "summary": "Retrieve Endpoint",
-        "description": "Tra cứu ngữ cảnh phục vụ sinh câu hỏi (kiểm tra RAG hoặc Fallback về đề cương).",
+        "description": "Tra cứu ngữ cảnh phục vụ sinh câu hỏi (FAISS Vector RAG / BM25 fallback / Fallback đề cương).",
         "operationId": "retrieve_endpoint_api_v1_courses__course_id__materials_retrieve_post",
         "parameters": [
           {
@@ -2266,7 +2329,7 @@
           "Materials & RAG"
         ],
         "summary": "Update Material Chunk Mapping Endpoint",
-        "description": "Gán lại module/CLO cho chunk và gỡ cờ needs_review (v2 contract stub, Wave 1).",
+        "description": "Gán lại module/CLO cho chunk và gỡ cờ needs_review, đồng thời làm mới FAISS index.",
         "operationId": "update_material_chunk_mapping_endpoint_api_v1_courses__course_id__materials__material_id__chunks__chunk_id__put",
         "parameters": [
           {
@@ -2337,7 +2400,7 @@
           "Question Authoring"
         ],
         "summary": "List Questions Endpoint",
-        "description": "Danh sách các câu hỏi trong ngân hàng của học phần.",
+        "description": "Danh sách các câu hỏi trong ngân hàng của học phần (luôn kèm critic).",
         "operationId": "list_questions_endpoint_api_v1_courses__course_id__questions_get",
         "parameters": [
           {
@@ -2501,7 +2564,7 @@
           "Question Authoring"
         ],
         "summary": "Get Duplicate Questions Endpoint",
-        "description": "Liệt kê các cặp câu hỏi nghi ngờ trùng lặp trong ngân hàng (v2 contract stub, Wave 1).",
+        "description": "Liệt kê các cặp câu hỏi nghi ngờ trùng lặp trong ngân hàng (loại trừ câu archived).",
         "operationId": "get_duplicate_questions_endpoint_api_v1_courses__course_id__questions_duplicates_get",
         "parameters": [
           {
@@ -2608,7 +2671,7 @@
           "Question Authoring"
         ],
         "summary": "Update Question Endpoint",
-        "description": "Sửa trực tiếp câu hỏi (thân câu hỏi, phương án, đáp án, giải thích, bloom, điểm, hướng dẫn chấm).",
+        "description": "Sửa trực tiếp câu hỏi (dùng chung service bank.update_question: kiểm tra khóa 409, cấm gán approved trực tiếp, check N10/N11/N15/N16).",
         "operationId": "update_question_endpoint_api_v1_courses__course_id__questions__question_id__put",
         "parameters": [
           {
@@ -2670,7 +2733,7 @@
           "Question Authoring"
         ],
         "summary": "Generate Cell Endpoint",
-        "description": "Sinh câu hỏi cho một ô ma trận cụ thể (Module × Bloom).",
+        "description": "Sinh câu hỏi cho một ô ma trận cụ thể (Module × Bloom) ở trạng thái draft.",
         "operationId": "generate_cell_endpoint_api_v1_courses__course_id__questions_generate_cell_post",
         "parameters": [
           {
@@ -2727,7 +2790,7 @@
           "Question Authoring"
         ],
         "summary": "Generate Entire Bank Endpoint",
-        "description": "Sinh toàn bộ ngân hàng câu hỏi tuân thủ chính xác 100% cấu trúc ma trận ngân hàng.",
+        "description": "Sinh toàn bộ ngân hàng câu hỏi theo ma trận: không xóa vật lý, lưu draft và chạy qua CriticPipeline.",
         "operationId": "generate_entire_bank_endpoint_api_v1_courses__course_id__questions_generate_bank_post",
         "parameters": [
           {
@@ -2787,7 +2850,7 @@
           "Question Authoring"
         ],
         "summary": "Upload Question Bank Endpoint",
-        "description": "Tải lên ngân hàng câu hỏi có sẵn từ file (Word, Excel, CSV, JSON, TXT) và tự động hiệu chỉnh lại ma trận.",
+        "description": "Tải lên ngân hàng câu hỏi có sẵn từ file (tối đa 30MB) và tự động hiệu chỉnh lại ma trận.",
         "operationId": "upload_question_bank_endpoint_api_v1_courses__course_id__questions_upload_post",
         "parameters": [
           {
@@ -2932,7 +2995,7 @@
           "Quality Critic & Repair"
         ],
         "summary": "Run Critic Batch Endpoint",
-        "description": "Chạy toàn bộ Critic Pipeline (4 lớp + Auto-Repair) cho các câu hỏi draft/repaired.",
+        "description": "Chạy Critic Pipeline (4 lớp + Auto-Repair), tự động bỏ qua câu đã khóa (is_locked=True) và câu archived.",
         "operationId": "run_critic_batch_endpoint_api_v1_courses__course_id__critic_run_post",
         "parameters": [
           {
@@ -3289,7 +3352,7 @@
           "Bank Management"
         ],
         "summary": "Update Bank Question Endpoint",
-        "description": "Cập nhật nội dung câu hỏi (chặn nếu câu hỏi đã khóa).",
+        "description": "Cập nhật nội dung câu hỏi (chặn 409 nếu câu hỏi đã khóa, kiểm tra N10/N11/N15/N16).",
         "operationId": "update_bank_question_endpoint_api_v1_courses__course_id__bank_questions__question_code__put",
         "parameters": [
           {
@@ -3403,7 +3466,7 @@
           "Bank Management"
         ],
         "summary": "Unlock Question Endpoint",
-        "description": "Mở khóa câu hỏi cho phép chỉnh sửa.",
+        "description": "Mở khóa câu hỏi (bắt buộc nhập lý do mở khóa để ghi nhật ký).",
         "operationId": "unlock_question_endpoint_api_v1_courses__course_id__bank_questions__question_code__unlock_post",
         "parameters": [
           {
@@ -3425,6 +3488,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnlockQuestionRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3673,7 +3746,7 @@
           "Bank Management"
         ],
         "summary": "Reassign Question Module Endpoint",
-        "description": "Chuyển câu hỏi sang module mới, giữ nguyên mã định danh bất biến (v2 contract stub, Wave 1).",
+        "description": "Chuyển câu hỏi sang module mới và cập nhật CLO, giữ nguyên mã định danh bất biến (N14).",
         "operationId": "reassign_question_module_endpoint_api_v1_courses__course_id__bank_questions__question_code__reassign_module_post",
         "parameters": [
           {
@@ -3735,7 +3808,7 @@
           "Bank Management"
         ],
         "summary": "Get Actual Matrix Endpoint",
-        "description": "Thống kê ma trận thực tế của ngân hàng (Mục 6 của BM-01: đếm câu approved) (SPEC N7).",
+        "description": "Thống kê ma trận thực tế của ngân hàng (Mục 6 của BM-01: đếm câu approved, chuẩn hóa 100.0%) (SPEC N7).",
         "operationId": "get_actual_matrix_endpoint_api_v1_courses__course_id__bank_actual_matrix_get",
         "parameters": [
           {
@@ -5034,7 +5107,7 @@
           "Backup & Restore"
         ],
         "summary": "Export Course Backup Endpoint",
-        "description": "Xuất toàn bộ dữ liệu ngân hàng, ma trận, câu hỏi và audit logs thành gói backup JSON có kiểm tra SHA-256.",
+        "description": "Xuất toàn bộ dữ liệu ngân hàng, ma trận, câu hỏi, tài liệu và audit logs thành gói backup JSON có SHA-256.",
         "operationId": "export_course_backup_endpoint_api_v1_courses__course_id__backup_export_post",
         "parameters": [
           {
@@ -5077,7 +5150,7 @@
           "Backup & Restore"
         ],
         "summary": "Export Course Backup Endpoint",
-        "description": "Xuất toàn bộ dữ liệu ngân hàng, ma trận, câu hỏi và audit logs thành gói backup JSON có kiểm tra SHA-256.",
+        "description": "Xuất toàn bộ dữ liệu ngân hàng, ma trận, câu hỏi, tài liệu và audit logs thành gói backup JSON có SHA-256.",
         "operationId": "export_course_backup_endpoint_api_v1_courses__course_id__backup_export_get",
         "parameters": [
           {
@@ -6130,7 +6203,7 @@
           "replace_existing": {
             "type": "boolean",
             "title": "Replace Existing",
-            "description": "Ghi đè ngân hàng câu hỏi hiện tại",
+            "description": "Lưu trữ câu hỏi chưa khóa hiện tại trước khi nạp mới",
             "default": true
           }
         },
@@ -6188,6 +6261,12 @@
             "title": "Replace Existing Bank",
             "description": "Ghi đè ngân hàng câu hỏi hiện có của học phần khi tải kèm ngân hàng câu hỏi",
             "default": true
+          },
+          "allow_overwrite": {
+            "type": "boolean",
+            "title": "Allow Overwrite",
+            "description": "Cho phép ghi đè học phần nếu trùng ma_hoc_phan (mặc định False trả 409)",
+            "default": false
           }
         },
         "type": "object",
@@ -6398,7 +6477,7 @@
         "properties": {
           "giang_vien_bien_soan": {
             "items": {
-              "$ref": "#/components/schemas/LecturerInfo"
+              "$ref": "#/components/schemas/CouncilPerson"
             },
             "type": "array",
             "title": "Giang Vien Bien Soan",
@@ -6407,30 +6486,28 @@
           "chu_tich": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/CouncilPerson"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Chu Tich",
-            "description": "Họ tên Chủ tịch hội đồng"
+            "description": "Chủ tịch hội đồng"
           },
           "thu_ky": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/CouncilPerson"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Thu Ky",
-            "description": "Họ tên Thư ký hội đồng"
+            "description": "Thư ký hội đồng"
           },
           "uy_vien_phan_bien": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/CouncilPerson"
             },
             "type": "array",
             "title": "Uy Vien Phan Bien",
@@ -6438,7 +6515,7 @@
           },
           "uy_vien": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/CouncilPerson"
             },
             "type": "array",
             "title": "Uy Vien",
@@ -6454,7 +6531,7 @@
               }
             ],
             "title": "So Quyet Dinh",
-            "description": "Số quyết định thành lập hội đồng (e.g., 123/QĐ-ĐHT)"
+            "description": "Số quyết định thành lập hội đồng (e.g., 123/QĐ-ĐHTB)"
           },
           "ngay_quyet_dinh": {
             "anyOf": [
@@ -6466,7 +6543,7 @@
               }
             ],
             "title": "Ngay Quyet Dinh",
-            "description": "Ngày ký quyết định (e.g., 20/10/2026)"
+            "description": "Ngày ký quyết định (YYYY-MM-DD hoặc DD/MM/YYYY)"
           },
           "ngay_nghiem_thu": {
             "anyOf": [
@@ -6490,8 +6567,7 @@
               }
             ],
             "title": "Dia Diem",
-            "description": "Địa điểm tổ chức nghiệm thu",
-            "default": "Trường Đại học"
+            "description": "Địa điểm tổ chức nghiệm thu"
           }
         },
         "type": "object",
@@ -6859,6 +6935,46 @@
         "type": "object",
         "title": "CouncilMinutesUpdateRequest",
         "description": "Payload cập nhật biên bản BM-NHCHT-03."
+      },
+      "CouncilPerson": {
+        "properties": {
+          "ho_ten": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Ho Ten",
+            "description": "Họ và tên"
+          },
+          "hoc_ham_hoc_vi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoc Ham Hoc Vi",
+            "description": "Học hàm, học vị (e.g., TS., ThS., PGS.TS.)"
+          },
+          "don_vi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Don Vi",
+            "description": "Bộ môn / Khoa công tác"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ho_ten"
+        ],
+        "title": "CouncilPerson",
+        "description": "Thông tin cá nhân trong hội đồng hoặc tổ biên soạn (docs/API_CONTRACT.md)."
       },
       "CouncilReviewBM02": {
         "properties": {
@@ -7597,6 +7713,14 @@
             "title": "Is Confirmed",
             "description": "Giảng viên đã xác nhận chính sách thi hay chưa",
             "default": false
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Các cảnh báo quy chế (Điều 10 Khác, Điều 9.2 nhiều hình thức)"
           }
         },
         "type": "object",
@@ -7624,6 +7748,18 @@
             "title": "Source Mode",
             "description": "'auto' (kết hợp) hoặc 'materials_only' (chỉ từ tài liệu tải lên)",
             "default": "auto"
+          },
+          "archive_existing_drafts": {
+            "type": "boolean",
+            "title": "Archive Existing Drafts",
+            "description": "Lưu trữ các câu draft/repaired/flagged chưa khóa trước khi sinh mới",
+            "default": false
+          },
+          "run_critic": {
+            "type": "boolean",
+            "title": "Run Critic",
+            "description": "Tự động chạy thẩm định Critic Pipeline sau khi sinh",
+            "default": true
           }
         },
         "type": "object",
@@ -7644,9 +7780,28 @@
             "type": "integer",
             "title": "Total Generated"
           },
+          "generated_count": {
+            "type": "integer",
+            "title": "Generated Count",
+            "default": 0
+          },
           "cells_processed": {
             "type": "integer",
             "title": "Cells Processed"
+          },
+          "status_summary": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Status Summary"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
           },
           "errors": {
             "items": {
@@ -7728,6 +7883,28 @@
         "title": "GenerateCellRequest",
         "description": "Yêu cầu sinh câu hỏi cho một ô ma trận cụ thể."
       },
+      "GenerateMatrixRequest": {
+        "properties": {
+          "bloom_distribution": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bloom Distribution",
+            "description": "Tỷ lệ phân bổ 6 mức Bloom tùy chọn (tổng = 1.0)"
+          }
+        },
+        "type": "object",
+        "title": "GenerateMatrixRequest",
+        "description": "Payload tùy chọn khi sinh lại ma trận với phân bổ Bloom tùy chỉnh."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -7740,33 +7917,6 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
-      },
-      "LecturerInfo": {
-        "properties": {
-          "ho_ten": {
-            "type": "string",
-            "title": "Ho Ten",
-            "description": "Họ và tên giảng viên"
-          },
-          "hoc_ham_hoc_vi": {
-            "type": "string",
-            "title": "Hoc Ham Hoc Vi",
-            "description": "Học hàm, học vị (e.g., TS., ThS., PGS.TS.)",
-            "default": ""
-          },
-          "don_vi": {
-            "type": "string",
-            "title": "Don Vi",
-            "description": "Bộ môn / Khoa công tác",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "ho_ten"
-        ],
-        "title": "LecturerInfo",
-        "description": "Thông tin giảng viên biên soạn ngân hàng câu hỏi."
       },
       "LoginRequest": {
         "properties": {
@@ -7858,6 +8008,20 @@
               }
             ],
             "title": "Giai Thich"
+          },
+          "co_dinh": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Co Dinh"
           },
           "diem": {
             "anyOf": [
@@ -8024,6 +8188,12 @@
             "description": "Tổng số đoạn đã trích xuất",
             "default": 0
           },
+          "embedding_status": {
+            "type": "string",
+            "title": "Embedding Status",
+            "description": "Trạng thái embedding/FAISS: faiss | bm25_fallback",
+            "default": "bm25_fallback"
+          },
           "created_at": {
             "anyOf": [
               {
@@ -8185,15 +8355,32 @@
             "title": "Module Ids"
           },
           "merged_name": {
-            "type": "string",
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Merged Name"
+          },
+          "merged_noi_dung": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merged Noi Dung"
           }
         },
         "type": "object",
         "required": [
-          "module_ids",
-          "merged_name"
+          "module_ids"
         ],
         "title": "ModuleMergeOp",
         "description": "Thao tác gộp 2 hoặc nhiều module thành một."
@@ -8218,6 +8405,27 @@
             ],
             "title": "Reallocate Hours To",
             "description": "Danh sách module nhận số tiết chia lại"
+          },
+          "reallocate_hours_mode": {
+            "type": "string",
+            "title": "Reallocate Hours Mode",
+            "description": "Chế độ chia lại số tiết: 'proportional' (mặc định theo tỷ lệ số tiết) hoặc 'manual'",
+            "default": "proportional"
+          },
+          "manual_hours": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manual Hours",
+            "description": "Số tiết cộng thêm thủ công theo từng module_id khi reallocate_hours_mode='manual'"
           },
           "transfer_clos_to": {
             "anyOf": [
@@ -8349,65 +8557,165 @@
         "properties": {
           "source_module_id": {
             "type": "string",
-            "title": "Source Module Id"
+            "title": "Source Module Id",
+            "description": "Mã module nguồn cần tách"
+          },
+          "parts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ModuleSplitPart"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parts",
+            "description": "Danh sách >= 2 phần module sau khi tách"
+          },
+          "question_reassignments": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Reassignments",
+            "description": "Ánh xạ câu hỏi (ma -> 'part_0'/'part_1'/... hoặc mã module đích)"
           },
           "part1_name": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Part1 Name"
           },
           "part1_hours": {
-            "type": "integer",
-            "minimum": 1.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Part1 Hours"
           },
           "part1_clos": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "minItems": 1,
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Part1 Clos"
           },
           "part1_content": {
             "type": "string",
-            "title": "Part1 Content"
+            "title": "Part1 Content",
+            "default": ""
           },
           "part2_name": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Part2 Name"
           },
           "part2_hours": {
-            "type": "integer",
-            "minimum": 1.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Part2 Hours"
           },
           "part2_clos": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part2 Clos"
+          },
+          "part2_content": {
+            "type": "string",
+            "title": "Part2 Content",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_module_id"
+        ],
+        "title": "ModuleSplitOp",
+        "description": "Thao tác tách một module thành 2 hoặc nhiều module (tương thích cả parts[] và part1/part2 cũ)."
+      },
+      "ModuleSplitPart": {
+        "properties": {
+          "ten": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Ten"
+          },
+          "so_tiet": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "So Tiet"
+          },
+          "clo_ids": {
             "items": {
               "type": "string"
             },
             "type": "array",
             "minItems": 1,
-            "title": "Part2 Clos"
+            "title": "Clo Ids"
           },
-          "part2_content": {
+          "noi_dung": {
             "type": "string",
-            "title": "Part2 Content"
+            "title": "Noi Dung",
+            "default": ""
           }
         },
         "type": "object",
         "required": [
-          "source_module_id",
-          "part1_name",
-          "part1_hours",
-          "part1_clos",
-          "part1_content",
-          "part2_name",
-          "part2_hours",
-          "part2_clos",
-          "part2_content"
+          "ten",
+          "so_tiet",
+          "clo_ids"
         ],
-        "title": "ModuleSplitOp",
-        "description": "Thao tác tách một module thành 2 module."
+        "title": "ModuleSplitPart",
+        "description": "Một phần đích khi tách module (>= 2 phần theo SPEC N17 & API_CONTRACT.md §3.4)."
       },
       "Option": {
         "properties": {
@@ -8826,6 +9134,33 @@
             "title": "Giai Thich",
             "description": "Lời giải thích chi tiết"
           },
+          "co_dinh": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Co Dinh",
+            "description": "Danh sách phương án cố định vị trí"
+          },
+          "loai_cau": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loai Cau",
+            "description": "Loại câu ghi trong mẫu Word nếu có"
+          },
           "bloom": {
             "anyOf": [
               {
@@ -8928,10 +9263,24 @@
         "title": "ReassignModuleRequest",
         "description": "Payload chuyển câu hỏi sang module khác (giữ mã bất biến N14)."
       },
+      "RejectMatrixRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Lý do từ chối ma trận",
+            "default": "Cần chỉnh sửa lại"
+          }
+        },
+        "type": "object",
+        "title": "RejectMatrixRequest",
+        "description": "Payload từ chối ma trận kèm lý do."
+      },
       "RejectQuestionRequest": {
         "properties": {
           "reason": {
             "type": "string",
+            "minLength": 1,
             "title": "Reason",
             "description": "Lý do từ chối câu hỏi để giảng viên sửa lại"
           }
@@ -9193,6 +9542,32 @@
       },
       "SaveMatricesRequest": {
         "properties": {
+          "exam_matrix": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Matrix",
+            "description": "Đối tượng exam_matrix đầy đủ theo API_CONTRACT"
+          },
+          "bank_matrix": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Matrix",
+            "description": "Đối tượng bank_matrix đầy đủ theo API_CONTRACT"
+          },
           "exam_rows": {
             "items": {
               "additionalProperties": true,
@@ -9200,7 +9575,7 @@
             },
             "type": "array",
             "title": "Exam Rows",
-            "description": "Danh sách các hàng ma trận đề thi"
+            "description": "Danh sách hàng exam_matrix (legacy)"
           },
           "bank_rows": {
             "items": {
@@ -9209,7 +9584,7 @@
             },
             "type": "array",
             "title": "Bank Rows",
-            "description": "Danh sách các hàng ma trận ngân hàng"
+            "description": "Danh sách hàng bank_matrix (legacy)"
           },
           "approve": {
             "type": "boolean",
@@ -9220,7 +9595,7 @@
         },
         "type": "object",
         "title": "SaveMatricesRequest",
-        "description": "Payload lưu toàn bộ các hàng ma trận đề thi và ngân hàng."
+        "description": "Payload lưu toàn bộ 2 ma trận (hỗ trợ cả chuẩn v2 {exam_matrix, bank_matrix} và legacy {exam_rows, bank_rows, approve})."
       },
       "SubCriterionResult": {
         "properties": {
@@ -9323,6 +9698,18 @@
             "type": "array",
             "title": "Warnings",
             "description": "Cảnh báo khi parse (trường bị thiếu hoặc cần xác nhận)"
+          },
+          "is_confirmed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Confirmed",
+            "description": "Trạng thái xác nhận đề cương"
           }
         },
         "type": "object",
@@ -9379,6 +9766,22 @@
         ],
         "title": "ToolAction",
         "description": "Một hành động công cụ được Agent gọi trong đề xuất."
+      },
+      "UnlockQuestionRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Lý do mở khóa câu hỏi để ghi nhật ký kiểm toán"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "UnlockQuestionRequest",
+        "description": "Lý do mở khóa câu hỏi (SPEC N21 & API_CONTRACT)."
       },
       "UpdateCellRequest": {
         "properties": {
@@ -9493,6 +9896,41 @@
             ],
             "title": "Giai Thich"
           },
+          "co_dinh": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Co Dinh"
+          },
+          "loai_cau": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loai Cau"
+          },
+          "bloom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BloomLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "diem": {
             "anyOf": [
               {
@@ -9531,6 +9969,16 @@
               }
             ],
             "title": "Clo Ids"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -9808,47 +10256,6 @@
         ],
         "title": "ValidationError"
       },
-      "CouncilPerson": {
-        "description": "Thông tin cá nhân trong hội đồng hoặc tổ biên soạn (docs/API_CONTRACT.md).",
-        "properties": {
-          "ho_ten": {
-            "description": "Họ và tên",
-            "title": "Ho Ten",
-            "type": "string"
-          },
-          "hoc_ham_hoc_vi": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Học hàm, học vị (e.g., TS., ThS., PGS.TS.)",
-            "title": "Hoc Ham Hoc Vi"
-          },
-          "don_vi": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Bộ môn / Khoa công tác",
-            "title": "Don Vi"
-          }
-        },
-        "required": [
-          "ho_ten"
-        ],
-        "title": "CouncilPerson",
-        "type": "object"
-      },
       "ErrorDetail": {
         "description": "Cấu trúc lỗi chi tiết trả về qua API.",
         "properties": {
@@ -10088,19 +10495,6 @@
           "passed"
         ],
         "title": "N13CheckItem",
-        "type": "object"
-      },
-      "RejectMatrixRequest": {
-        "description": "Payload từ chối ma trận kèm lý do.",
-        "properties": {
-          "reason": {
-            "default": "Cần chỉnh sửa lại",
-            "description": "Lý do từ chối ma trận",
-            "title": "Reason",
-            "type": "string"
-          }
-        },
-        "title": "RejectMatrixRequest",
         "type": "object"
       },
       "ApiErrorEnvelope": {

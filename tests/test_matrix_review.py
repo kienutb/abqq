@@ -43,23 +43,32 @@ def test_council_info_crud_and_preservation(client: TestClient, db_session: Sess
     db_session.commit()
     db_session.refresh(course)
 
-    # 1. GET ban đầu (trả về mẫu mặc định nhưng hợp lệ)
+    # 1. GET ban đầu: SPEC N8 cấm AI tự bịa thông tin hội đồng -> trả rỗng khi chưa nhập
     res = client.get(f"/api/v1/courses/{course.id}/council")
     assert res.status_code == 200
     data = res.json()
-    assert "giang_vien_bien_soan" in data
-    assert len(data["giang_vien_bien_soan"]) >= 1
+    assert data["giang_vien_bien_soan"] == []
+    assert data["chu_tich"] is None
+    assert data["thu_ky"] is None
+    assert data["uy_vien_phan_bien"] == []
+    assert data["uy_vien"] == []
 
-    # 2. PUT thông tin hội đồng chính thức
+    # 2. PUT thông tin hội đồng chính thức (CouncilPerson objects)
     payload = {
         "giang_vien_bien_soan": [
             {"ho_ten": "TS. Nguyễn Văn A", "hoc_ham_hoc_vi": "Tiến sĩ", "don_vi": "Khoa CNTT"},
             {"ho_ten": "ThS. Trần Thị B", "hoc_ham_hoc_vi": "Thạc sĩ", "don_vi": "Bộ môn CNPM"},
         ],
-        "chu_tich": "GS. TS. Lê Văn Chủ Tịch",
-        "thu_ky": "TS. Phạm Thư Ký",
-        "uy_vien_phan_bien": ["PGS. TS. Phản Biện 1", "TS. Phản Biện 2"],
-        "uy_vien": ["TS. Ủy Viên 1", "TS. Ủy Viên 2"],
+        "chu_tich": {"ho_ten": "GS. TS. Lê Văn Chủ Tịch", "hoc_ham_hoc_vi": "GS. TS.", "don_vi": "Khoa CNTT"},
+        "thu_ky": {"ho_ten": "TS. Phạm Thư Ký", "hoc_ham_hoc_vi": "TS.", "don_vi": "Phòng ĐT"},
+        "uy_vien_phan_bien": [
+            {"ho_ten": "PGS. TS. Phản Biện 1", "hoc_ham_hoc_vi": "PGS. TS.", "don_vi": "Bộ môn KHMT"},
+            {"ho_ten": "TS. Phản Biện 2", "hoc_ham_hoc_vi": "TS.", "don_vi": "Khoa Toán - Tin"},
+        ],
+        "uy_vien": [
+            {"ho_ten": "TS. Ủy Viên 1", "hoc_ham_hoc_vi": "TS.", "don_vi": "Khoa CNTT"},
+            {"ho_ten": "TS. Ủy Viên 2", "hoc_ham_hoc_vi": "TS.", "don_vi": "Phòng KT"},
+        ],
         "so_quyet_dinh": "1234/QĐ-ĐHT-ĐT",
         "ngay_quyet_dinh": "15/10/2026",
         "ngay_nghiem_thu": "01/11/2026",
@@ -68,7 +77,7 @@ def test_council_info_crud_and_preservation(client: TestClient, db_session: Sess
     put_res = client.put(f"/api/v1/courses/{course.id}/council", json=payload)
     assert put_res.status_code == 200
     saved = put_res.json()
-    assert saved["chu_tich"] == "GS. TS. Lê Văn Chủ Tịch"
+    assert saved["chu_tich"]["ho_ten"] == "GS. TS. Lê Văn Chủ Tịch"
     assert saved["so_quyet_dinh"] == "1234/QĐ-ĐHT-ĐT"
     assert len(saved["giang_vien_bien_soan"]) == 2
 
@@ -76,9 +85,9 @@ def test_council_info_crud_and_preservation(client: TestClient, db_session: Sess
     get_res = client.get(f"/api/v1/courses/{course.id}/council")
     assert get_res.status_code == 200
     fetched = get_res.json()
-    assert fetched["chu_tich"] == "GS. TS. Lê Văn Chủ Tịch"
-    assert fetched["thu_ky"] == "TS. Phạm Thư Ký"
-    assert fetched["uy_vien_phan_bien"] == ["PGS. TS. Phản Biện 1", "TS. Phản Biện 2"]
+    assert fetched["chu_tich"]["ho_ten"] == "GS. TS. Lê Văn Chủ Tịch"
+    assert fetched["thu_ky"]["ho_ten"] == "TS. Phạm Thư Ký"
+    assert [p["ho_ten"] for p in fetched["uy_vien_phan_bien"]] == ["PGS. TS. Phản Biện 1", "TS. Phản Biện 2"]
     assert fetched["giang_vien_bien_soan"][0]["ho_ten"] == "TS. Nguyễn Văn A"
 
 

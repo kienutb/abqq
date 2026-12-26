@@ -51,15 +51,29 @@ def test_add_module_allocates_next_code():
 
 
 def test_remove_module_and_reallocation():
-    """Bớt module và phân bổ lại số tiết cho các module còn lại."""
+    """Bớt module và phân bổ lại số tiết theo tỉ lệ số tiết hiện có (SPEC N17)."""
     mods = _sample_modules()
-    # Bớt M1 (10 tiết), chia cho M2 và M3
+    # Bớt M1 (10 tiết), chia tỉ lệ theo 15:20 cho M2 (+4) và M3 (+6)
     updated = remove_module(mods, ModuleRemoveOp(module_id="M1"), approved_questions_count=0)
     assert len(updated) == 2
     assert updated[0].id == "M2"
-    assert updated[0].so_tiet == 20  # 15 + 5
+    assert updated[0].so_tiet == 19  # 15 + 4
     assert updated[1].id == "M3"
-    assert updated[1].so_tiet == 25  # 20 + 5
+    assert updated[1].so_tiet == 26  # 20 + 6
+    assert sum(m.so_tiet for m in updated) == 45
+
+    # Hỗ trợ chế độ manual khi người dùng tự chỉ định phân bổ
+    manual_updated = remove_module(
+        mods,
+        ModuleRemoveOp(
+            module_id="M1",
+            reallocate_hours_mode="manual",
+            manual_hours={"M2": 3, "M3": 7},
+        ),
+        approved_questions_count=0,
+    )
+    assert manual_updated[0].so_tiet == 18
+    assert manual_updated[1].so_tiet == 27
 
     # Không cho phép bớt nếu đã có câu hỏi approved
     with pytest.raises(AQBBException):

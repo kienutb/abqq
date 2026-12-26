@@ -52,19 +52,47 @@ def _make_dummy_question(
 
 
 @pytest.mark.anyio
-async def test_independent_solver():
-    """Kiểm tra Lớp 1: Independent Solver đánh giá tính hợp lý của đáp án."""
-    solver = IndependentSolver()
+async def test_independent_solver(monkeypatch):
+    """Kiểm tra Lớp 1: Independent Solver fail-closed khi thiếu API key và đối chiếu đáp án khi có LLM."""
+    import json
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    solver_offline = IndependentSolver()
     q_good = _make_dummy_question(dap_an="A")
 
-    # Khi đáp án hợp lệ
-    res = await solver.solve_and_verify(q_good)
+    # 1. Fail-closed khi thiếu GEMINI_API_KEY (không tự pass giả)
+    res_fail_closed = await solver_offline.solve_and_verify(q_good)
+    assert res_fail_closed.pass_ is False
+    assert "fail-closed" in res_fail_closed.ly_do.lower()
+
+    # 2. Khi có LLM client giải khớp đáp án gốc -> pass=True
+    mock_ok_client = SimpleNamespace(
+        models=SimpleNamespace(
+            generate_content=lambda **kw: SimpleNamespace(
+                text=json.dumps({"dap_an_giai_duoc": "A", "ly_giai": "Định nghĩa chính xác"})
+            )
+        )
+    )
+    solver_ok = IndependentSolver(client=mock_ok_client)
+    res = await solver_ok.solve_and_verify(q_good)
     assert res.pass_ is True
 
-    # Khi không có đáp án gốc
+    # 3. Khi LLM client giải khác đáp án gốc -> pass=False
+    mock_mismatch_client = SimpleNamespace(
+        models=SimpleNamespace(
+            generate_content=lambda **kw: SimpleNamespace(
+                text=json.dumps({"dap_an_giai_duoc": "B", "ly_giai": "Khác đáp án gốc"})
+            )
+        )
+    )
+    res_mismatch = await IndependentSolver(client=mock_mismatch_client).solve_and_verify(q_good)
+    assert res_mismatch.pass_ is False
+
+    # 4. Khi không có đáp án gốc -> pass=False
     q_no_ans = q_good.model_copy()
     q_no_ans.dap_an_dung = None
-    res_no_ans = await solver.solve_and_verify(q_no_ans)
+    res_no_ans = await solver_ok.solve_and_verify(q_no_ans)
     assert res_no_ans.pass_ is False
 
 
@@ -159,9 +187,30 @@ def test_structural_validator():
 @pytest.mark.anyio
 async def test_auto_repair_pipeline_success():
     """Kiểm tra quy trình Auto-Repair:
-    Câu hỏi tự luận ban đầu bị lệch điểm rubric -> AutoRepairer tự sửa -> chạy lại Critic đạt -> APPROVED!
+    Câu hỏi tự luận ban đầu bị lệch điểm rubric -> AutoRepairer tự sửa 0-token -> chạy lại Critic đạt -> APPROVED!
     """
-    pipeline = CriticPipeline(max_loops=2)
+    import json
+    from types import SimpleNamespace
+
+    mock_solver_client = SimpleNamespace(
+        models=SimpleNamespace(
+            generate_content=lambda **kw: SimpleNamespace(
+                text=json.dumps({"dat_yeu_cau": True, "ly_giai": "Đề bài rõ ràng, rubric hợp lý"})
+            )
+        )
+    )
+    mock_bloom_client = SimpleNamespace(
+        models=SimpleNamespace(
+            generate_content=lambda **kw: SimpleNamespace(
+                text=json.dumps({"bloom_du_doan": "van_dung", "ly_do": "Khớp mức vận dụng"})
+            )
+        )
+    )
+    pipeline = CriticPipeline(
+        solver=IndependentSolver(client=mock_solver_client),
+        bloom_evaluator=BloomEvaluator(client=mock_bloom_client),
+        max_loops=2,
+    )
 
     # Câu tự luận bị lệch điểm
     q_faulty = Question(
@@ -224,8 +273,18 @@ async def test_auto_repair_max_loops_flagged():
     assert report.so_vong_sua == 3
 
 
-def test_critic_api_batch_and_manual_edit(client: TestClient, db_session: Session):
-    """Kiểm tra API chạy Critic hàng loạt, xem tổng hợp và giảng viên sửa tay câu hỏi bị flagged."""
+def test_critic_api_batch_and_manual_edit(client: TestClient, db_session: Session, monkeypatch):
+    """Kiểm tra API chạy Critic hàng loạt, xem tổng hợp (alias 'pass') và giảng viên sửa tay câu hỏi bị flagged."""
+    async def fake_solve(self, question: Question) -> SubCriterionResult:
+        return SubCriterionResult(pass_=True, ly_do="Mock solver OK")
+
+    async def fake_bloom(self, question: Question):
+        from app.schemas.critic import BloomEvaluation
+        return BloomEvaluation(pass_=True, bloom_du_doan=question.bloom.lower(), ly_do="Mock bloom OK")
+
+    monkeypatch.setattr(IndependentSolver, "solve_and_verify", fake_solve)
+    monkeypatch.setattr(BloomEvaluator, "evaluate", fake_bloom)
+
     # 1. Setup course và 2 câu hỏi (1 câu tốt, 1 câu lỗi)
     course = CourseModel(ma_hoc_phan="CRITIC_TEST", ten_hoc_phan="Kiểm thử Critic", so_tin_chi=2)
     db_session.add(course)

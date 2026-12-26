@@ -2,13 +2,13 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from app.main import app
+from sqlalchemy.orm import Session
 
-client = TestClient(app)
+from app.models.question import QuestionModel
 
 
-@pytest.fixture(scope="module")
-def setup_course_with_data():
+@pytest.fixture(scope="function")
+def setup_course_with_data(client: TestClient, db_session: Session):
     """Tạo học phần mẫu đầy đủ đề cương, ma trận và câu hỏi."""
     # 1. Tạo học phần từ mẫu Test_1TC.docx
     res = client.post("/api/v1/syllabus/sample?sample_name=Test_1TC.docx")
@@ -27,16 +27,50 @@ def setup_course_with_data():
     # 4. Sinh ma trận
     client.post(f"/api/v1/courses/{cid}/matrix/generate")
 
-    # 5. Sinh 1 số câu hỏi mẫu
-    client.post(
-        f"/api/v1/courses/{cid}/questions/generate-cell",
-        json={"module_id": "M1", "bloom_level": "nho", "count": 2},
+    # 5. Seed 2 câu hỏi mẫu trong ngân hàng (không gọi LLM thật khi offline)
+    q1 = QuestionModel(
+        ma="C1-1-001",
+        course_id=cid,
+        module_id="M1",
+        clo_ids=["CLO1"],
+        bloom="nho",
+        loai="trac_nghiem",
+        noi_dung="Khái niệm cơ bản của học phần là gì?",
+        phuong_an=[
+            {"key": "A", "text": "Phương án đúng"},
+            {"key": "B", "text": "Phương án nhiễu 1"},
+            {"key": "C", "text": "Phương án nhiễu 2"},
+            {"key": "D", "text": "Phương án nhiễu 3"},
+        ],
+        dap_an_dung="A",
+        status="approved",
+        is_locked=False,
     )
+    q2 = QuestionModel(
+        ma="C1-1-002",
+        course_id=cid,
+        module_id="M1",
+        clo_ids=["CLO1"],
+        bloom="nho",
+        loai="trac_nghiem",
+        noi_dung="Đặc điểm nền tảng thứ hai cần ghi nhớ là gì?",
+        phuong_an=[
+            {"key": "A", "text": "Phương án đúng 2"},
+            {"key": "B", "text": "Phương án nhiễu 1"},
+            {"key": "C", "text": "Phương án nhiễu 2"},
+            {"key": "D", "text": "Phương án nhiễu 3"},
+        ],
+        dap_an_dung="A",
+        status="draft",
+        is_locked=False,
+    )
+    db_session.add_all([q1, q2])
+    db_session.commit()
 
     return cid
 
 
-def test_list_agents(setup_course_with_data):
+def test_list_agents(setup_course_with_data, client: TestClient):
     cid = setup_course_with_data
     res = client.get(f"/api/v1/courses/{cid}/agent/agents")
     assert res.status_code == 200
@@ -48,7 +82,7 @@ def test_list_agents(setup_course_with_data):
     assert "bank" in types
 
 
-def test_matrix_agent_read_and_check(setup_course_with_data):
+def test_matrix_agent_read_and_check(setup_course_with_data, client: TestClient):
     cid = setup_course_with_data
     # 1. Kiểm tra ràng buộc qua Matrix Agent
     res = client.post(
@@ -69,7 +103,7 @@ def test_matrix_agent_read_and_check(setup_course_with_data):
     assert "Ma trận Đề thi" in res2.json()["reply"]
 
 
-def test_matrix_agent_edit_proposal(setup_course_with_data):
+def test_matrix_agent_edit_proposal(setup_course_with_data, client: TestClient):
     cid = setup_course_with_data
     # Yêu cầu tăng số câu ô ma trận
     res = client.post(
@@ -86,7 +120,7 @@ def test_matrix_agent_edit_proposal(setup_course_with_data):
     assert len(prop["diff"]["ma_tran"]) > 0
 
 
-def test_matrix_agent_sync_command(setup_course_with_data):
+def test_matrix_agent_sync_command(setup_course_with_data, client: TestClient):
     cid = setup_course_with_data
     # Yêu cầu đồng bộ ma trận qua Matrix Agent
     res = client.post(
@@ -100,8 +134,7 @@ def test_matrix_agent_sync_command(setup_course_with_data):
     assert any(tc["tool"] == "sync_matrices" for tc in data["tool_calls"])
 
 
-
-def test_bank_agent_read_tools(setup_course_with_data):
+def test_bank_agent_read_tools(setup_course_with_data, client: TestClient):
     cid = setup_course_with_data
     # 1. Thống kê qua Bank Agent
     res = client.post(
@@ -122,7 +155,7 @@ def test_bank_agent_read_tools(setup_course_with_data):
     assert "trùng lặp" in res2.json()["reply"].lower()
 
 
-def test_bank_agent_edit_proposal_and_lock_protection(setup_course_with_data):
+def test_bank_agent_edit_proposal_and_lock_protection(setup_course_with_data, client: TestClient):
     cid = setup_course_with_data
     # Lấy 1 câu hỏi chưa bị khóa
     q_res = client.get(f"/api/v1/courses/{cid}/questions")
@@ -132,7 +165,6 @@ def test_bank_agent_edit_proposal_and_lock_protection(setup_course_with_data):
     # Đảm bảo có ít nhất 1 câu chưa khóa
     unlocked_q = next((q for q in questions if not q.get("is_locked")), None)
     if not unlocked_q:
-        # Mở khóa câu đầu tiên nếu tất cả đều bị khóa
         q_ma = questions[0]["id"]
         client.post(
             f"/api/v1/courses/{cid}/agent/bank/chat",

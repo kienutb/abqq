@@ -1,14 +1,10 @@
 """End-to-End integration test for real file upload and full course generation pipeline."""
 
-import pytest
 from pathlib import Path
 from fastapi.testclient import TestClient
-from app.main import app
-
-client = TestClient(app)
 
 
-def test_real_file_upload_and_pipeline():
+def test_real_file_upload_and_pipeline(client: TestClient):
     # 1. Health check
     res = client.get("/api/v1/health")
     assert res.status_code == 200
@@ -105,9 +101,8 @@ def test_real_file_upload_and_pipeline():
     assert b_data["course"]["ma_hoc_phan"] in ["ICT0045", "HP001"]
 
 
-def test_nlhdh_syllabus_parsing_has_exact_6_modules():
+def test_nlhdh_syllabus_parsing_has_exact_6_modules(client: TestClient):
     """Kiểm tra chuyên sâu đề cương Nguyên lý hệ điều hành (NLHĐH) phải bóc tách đúng 6 chương."""
-    client = TestClient(app)
     sample_file = Path("samples/ĐỀ CƯƠNG CHI TIẾT HỌC PHẦN - NLHDH.docx")
     assert sample_file.exists()
 

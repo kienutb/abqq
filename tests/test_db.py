@@ -95,9 +95,18 @@ def test_course_crud_and_relationships(db_session: Session):
 
 def test_edit_proposal_and_audit_log(db_session: Session):
     """Kiểm tra lưu trữ EditProposal và AuditLog."""
+    course = CourseModel(
+        ma_hoc_phan="DB_PROP_101",
+        ten_hoc_phan="Học phần kiểm thử Proposal",
+        so_tin_chi=2,
+    )
+    db_session.add(course)
+    db_session.commit()
+    db_session.refresh(course)
+
     proposal = EditProposalModel(
         id="prop-uuid-001",
-        course_id=1,
+        course_id=course.id,
         lenh_goc="Tách Module 1 thành 2 phần",
         pham_vi="ma_tran",
         thao_tac=[{"tool": "split_module", "args": {}}],
@@ -110,7 +119,7 @@ def test_edit_proposal_and_audit_log(db_session: Session):
     db_session.add(proposal)
 
     audit = AuditLogModel(
-        course_id=1,
+        course_id=course.id,
         entity_type="module",
         entity_id="M1",
         action="split",
