@@ -1,6 +1,6 @@
 """Pydantic schemas for Question Authoring and LLM generation."""
 
-from typing import List, Optional
+from typing import Dict, List, Optional
 from pydantic import BaseModel, Field, field_validator
 from app.schemas.common import BaseSchema, BloomLevel
 from app.schemas.question import Option, RubricItem, QuestionType
@@ -92,6 +92,8 @@ class GenerateCellRequest(BaseSchema):
 class GenerateBankRequest(BaseSchema):
     """Yêu cầu sinh toàn bộ ngân hàng câu hỏi."""
     source_mode: str = Field(default="auto", description="'auto' (kết hợp) hoặc 'materials_only' (chỉ từ tài liệu tải lên)")
+    archive_existing_drafts: bool = Field(default=False, description="Lưu trữ các câu draft/repaired/flagged chưa khóa trước khi sinh mới")
+    run_critic: bool = Field(default=True, description="Tự động chạy thẩm định Critic Pipeline sau khi sinh")
 
 
 class GenerateBankResponse(BaseSchema):
@@ -99,6 +101,9 @@ class GenerateBankResponse(BaseSchema):
     course_id: int
     total_requested: int
     total_generated: int
+    generated_count: int = 0
     cells_processed: int
+    status_summary: Dict[str, int] = Field(default_factory=dict)
+    warnings: List[str] = Field(default_factory=list)
     errors: List[str] = Field(default_factory=list)
 

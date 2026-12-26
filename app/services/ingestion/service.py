@@ -10,8 +10,13 @@ from app.models.course import CourseModel, SyllabusModel
 from app.models.matrix import ModuleModel
 from app.models.proposal import AuditLogModel
 from app.schemas.syllabus import Syllabus, CLO, ModuleSource
-from app.services.ingestion.file_manager import save_uploaded_syllabus, UploadedFileInfo
-from app.services.ingestion.extractors import extract_document_text
+from app.services.ingestion.file_manager import (
+    get_max_upload_size_bytes,
+    save_uploaded_syllabus,
+    UploadedFileInfo,
+    validate_magic_bytes,
+)
+from app.services.ingestion.extractors import extract_document_text, extract_document_text_async
 from app.services.ingestion.parser import SyllabusParser, PARSER_PROMPT_VERSION
 
 logger = get_logger(__name__)
@@ -27,19 +32,23 @@ async def process_syllabus_upload(
     file_info = await save_uploaded_syllabus(upload_file)
     logger.info("Đã lưu tệp tải lên: %s (Hash: %s)", file_info.safe_filename, file_info.file_hash[:8])
 
-    # 2. Trích xuất văn bản từ tệp DOCX / PDF
-    text, extract_warnings, is_scanned = extract_document_text(file_info.file_path, file_info.extension)
-    if not text:
+    # 2. Trích xuất văn bản từ tệp DOCX / PDF (dùng async + Gemini File API cho PDF khi khả dụng)
+    text, extract_warnings, is_scanned = await extract_document_text_async(
+        file_info.file_path,
+        file_info.extension,
+        use_gemini_file_api=not force_fallback,
+    )
+    if not text or not text.strip():
         raise AQBBException(
             code="EMPTY_DOCUMENT_TEXT",
-            message="Không thể trích xuất văn bản từ tệp đề cương được tải lên.",
+            message="Không thể trích xuất văn bản từ tệp đề cương được tải lên (tệp rỗng, hỏng hoặc PDF scan chưa có API OCR).",
             status_code=400,
             details=extract_warnings,
         )
 
     # 3. Phân tích cấu trúc thành đối tượng Syllabus
     parser = SyllabusParser()
-    syllabus = parser.parse(text, is_scanned=is_scanned, force_fallback=force_fallback)
+    syllabus = await parser.parse_async(text, is_scanned=is_scanned, force_fallback=force_fallback)
     syllabus.warnings.extend(extract_warnings)
 
     # 4. Lưu trữ vào cơ sở dữ liệu
@@ -71,6 +80,10 @@ async def process_syllabus_upload(
             warnings=syllabus.warnings,
             is_confirmed=0,
         )
+        if hasattr(syllabus_record, "hinh_thuc_thi"):
+            syllabus_record.hinh_thuc_thi = syllabus.hinh_thuc_thi
+        if hasattr(syllabus_record, "thoi_gian_thi_phut"):
+            syllabus_record.thoi_gian_thi_phut = syllabus.thoi_gian_thi_phut
         db.add(syllabus_record)
     else:
         syllabus_record.file_path = str(file_info.file_path)
@@ -80,6 +93,10 @@ async def process_syllabus_upload(
         syllabus_record.clos = [clo.model_dump() for clo in syllabus.clos]
         syllabus_record.warnings = syllabus.warnings
         syllabus_record.is_confirmed = 0
+        if hasattr(syllabus_record, "hinh_thuc_thi"):
+            syllabus_record.hinh_thuc_thi = syllabus.hinh_thuc_thi
+        if hasattr(syllabus_record, "thoi_gian_thi_phut"):
+            syllabus_record.thoi_gian_thi_phut = syllabus.thoi_gian_thi_phut
 
     # Khởi tạo hoặc làm mới các module học phần (SPEC N17)
     db.query(ModuleModel).filter_by(course_id=course.id).delete()
@@ -145,6 +162,8 @@ def get_syllabus_by_course_id(course_id: int, db: Session) -> Syllabus:
         ma_hoc_phan=course.ma_hoc_phan,
         so_tin_chi=course.so_tin_chi,
         doi_tuong=course.doi_tuong,
+        hinh_thuc_thi=getattr(syllabus_record, "hinh_thuc_thi", None),
+        thoi_gian_thi_phut=getattr(syllabus_record, "thoi_gian_thi_phut", None),
         clos=clos,
         modules=modules,
         warnings=syllabus_record.warnings or [],
@@ -356,6 +375,7 @@ async def process_initial_course_attachments(
     bank_result: Optional[Dict[str, Any]] = None
 
     # 2. Nhập Ma trận cấu trúc BM-NHCHT-01 trước (để đồng bộ danh sách Module trước khi gán câu hỏi)
+    max_upload = get_max_upload_size_bytes()
     if has_bm01 and bm01_file is not None:
         bm01_bytes = await bm01_file.read()
         if not bm01_bytes:
@@ -363,11 +383,12 @@ async def process_initial_course_attachments(
                 code="EMPTY_BM01_FILE",
                 message=f"Tệp BM-NHCHT-01 tải kèm ('{bm01_file.filename}') bị rỗng.",
             )
-        if len(bm01_bytes) > 20 * 1024 * 1024:
+        if len(bm01_bytes) > max_upload:
             raise AQBBException(
                 code="FILE_TOO_LARGE",
-                message="Kích thước tệp BM-NHCHT-01 vượt quá giới hạn 20MB.",
+                message=f"Kích thước tệp BM-NHCHT-01 vượt quá giới hạn {max_upload // (1024 * 1024)}MB.",
             )
+        validate_magic_bytes(bm01_bytes[:64], Path(bm01_file.filename).suffix.lower())
         bm01_result = import_bm01_matrices(
             course_id=course_id,
             file_bytes=bm01_bytes,
@@ -384,6 +405,14 @@ async def process_initial_course_attachments(
                 code="EMPTY_BANK_FILE",
                 message=f"Tệp ngân hàng câu hỏi tải kèm ('{bank_file.filename}') bị rỗng.",
             )
+        if len(bank_bytes) > max_upload:
+            raise AQBBException(
+                code="FILE_TOO_LARGE",
+                message=f"Kích thước tệp ngân hàng câu hỏi vượt quá giới hạn {max_upload // (1024 * 1024)}MB.",
+            )
+        bank_ext = Path(bank_file.filename).suffix.lower()
+        if bank_ext in {".docx", ".xlsx"}:
+            validate_magic_bytes(bank_bytes[:64], bank_ext)
         bank_result = import_bank_questions(
             course_id=course_id,
             filename=bank_file.filename,

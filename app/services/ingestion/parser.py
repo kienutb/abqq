@@ -1,5 +1,6 @@
 """Syllabus parser leveraging Gemini structured output with deterministic fallback."""
 
+import asyncio
 import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
@@ -7,6 +8,7 @@ from app.core.config import get_app_config, get_settings
 from app.core.llm_client import (
     build_generation_config,
     generate_content_with_fallback,
+    generate_content_with_fallback_async,
     get_model_chain_for_role,
     resolve_api_key,
 )
@@ -142,13 +144,9 @@ def _rule_based_fallback_parser(text: str, is_scanned: bool = False) -> Syllabus
             clos.append(CLO(id=clo_id, noi_dung=content))
             seen_clo_ids.add(clo_id)
 
-    # Dự phòng nếu không tìm thấy CLO theo mẫu chuẩn
+    # Không tự bịa CLO nếu không trích xuất được từ đề cương (SPEC / AGENTS.md §5)
     if not clos:
-        clos = [
-            CLO(id="CLO1", noi_dung=f"Hiểu các kiến thức cơ bản về {ten_hoc_phan}"),
-            CLO(id="CLO2", noi_dung=f"Áp dụng kiến thức {ten_hoc_phan} để giải quyết bài toán thực tế"),
-        ]
-        warnings.append("Không trích xuất được danh sách CLO tự động từ bảng; đã tạo 2 CLO dự phòng cần kiểm tra lại.")
+        warnings.append("Không trích xuất được danh sách CLO tự động từ đề cương. Giảng viên vui lòng bổ sung CLO trước khi xác nhận.")
 
     # 6. Trích xuất Chương -> Modules (Chỉ trích xuất chương thật trong bảng kế hoạch giảng dạy)
     modules: List[ModuleSource] = []
@@ -252,29 +250,22 @@ def _rule_based_fallback_parser(text: str, is_scanned: bool = False) -> Syllabus
         )
         seen_ch_nums.add(ch_num)
 
-    # Nếu không trích xuất được chương nào từ text, tạo module phân bổ chuẩn từ số tín chỉ
+    # Không tự bịa 3 module giả nếu không trích xuất được chương nào (SPEC / AGENTS.md §5)
     if not modules:
-        total_hours = so_tin_chi * 15
-        hours_per_mod = max(total_hours // 3, 5)
-        for i in range(1, 4):
-            modules.append(
-                ModuleSource(
-                    id=f"M{i}",
-                    ten=f"Module {i}: Nội dung phần {i}",
-                    so_tiet=hours_per_mod,
-                    clo_ids=[clos[0].id if clos else "CLO1"],
-                    noi_dung=f"Nội dung kiến thức học phần phần {i}",
-                    ma_kien_thuc=f"C{i}",
-                    nguon_chuong=[f"Phần {i}"],
-                )
-            )
-        warnings.append("Không trích xuất được các chương chi tiết từ văn bản; đã khởi tạo 3 module mặc định.")
+        warnings.append("Không trích xuất được các chương/module chi tiết từ văn bản. Giảng viên vui lòng bổ sung module trước khi xác nhận.")
+
+    doi_tuong: Optional[str] = None
+    match_dt = re.search(r"Đối tượng(?:\s+đào tạo)?\s*[:\s\t\|]+\s*([^\n\r\|]+)", text, re.IGNORECASE)
+    if match_dt:
+        cand_dt = match_dt.group(1).strip()
+        if cand_dt:
+            doi_tuong = cand_dt
 
     return Syllabus(
         ten_hoc_phan=ten_hoc_phan,
         ma_hoc_phan=ma_hoc_phan,
         so_tin_chi=so_tin_chi,
-        doi_tuong="Đại học chính quy",
+        doi_tuong=doi_tuong,
         hinh_thuc_thi=hinh_thuc_thi,
         thoi_gian_thi_phut=thoi_gian_thi_phut,
         clos=clos,
@@ -325,6 +316,51 @@ class SyllabusParser:
                 raise ValueError("Gemini không trả về nội dung text.")
 
             # Validate qua Pydantic schema
+            parsed_data = json.loads(response.text)
+            syllabus = Syllabus.model_validate(parsed_data)
+
+            if is_scanned:
+                syllabus.warnings.append("Văn bản gốc là bản scan; người dùng cần kiểm tra kỹ số liệu CLO và module.")
+
+            logger.info("Trích xuất thành công (%s): %s (%s CLOs, %s Modules)", used_model, syllabus.ten_hoc_phan, len(syllabus.clos), len(syllabus.modules))
+            return syllabus
+
+        except Exception as e:
+            logger.warning("Không thể gọi Gemini Parser (%s). Tự động chuyển sang fallback rule-based.", str(e))
+            syllabus = _rule_based_fallback_parser(text, is_scanned=is_scanned)
+            syllabus.warnings.append(f"Chuyển sang bộ trích xuất dự phòng do lỗi kết nối AI: {str(e)}")
+            return syllabus
+
+    async def parse_async(self, text: str, is_scanned: bool = False, force_fallback: bool = False) -> Syllabus:
+        """Phiên bản bất đồng bộ của parse() không chặn event loop FastAPI."""
+        api_key = resolve_api_key()
+        if force_fallback or not api_key:
+            logger.info("Chạy SyllabusParser ở chế độ Fallback / Offline (Rule-based extraction).")
+            return _rule_based_fallback_parser(text, is_scanned=is_scanned)
+
+        try:
+            logger.info("Gọi Gemini API async (%s) để trích xuất đề cương có cấu trúc...", self.model_name)
+            from google.genai import types
+
+            truncated_text = text[:50000]
+            gen_cfg = build_generation_config(
+                "syllabus_parser",
+                response_mime_type="application/json",
+                response_schema=Syllabus,
+            )
+            response, used_model = await generate_content_with_fallback_async(
+                role="syllabus_parser",
+                contents=[
+                    SYLLABUS_PARSER_SYSTEM_PROMPT,
+                    f"--- NỘI DUNG ĐỀ CƯƠNG CHI TIẾT CẦN TRÍCH XUẤT ---\n{truncated_text}",
+                ],
+                config=types.GenerateContentConfig(**gen_cfg),
+                api_key=api_key,
+            )
+
+            if not response.text:
+                raise ValueError("Gemini không trả về nội dung text.")
+
             parsed_data = json.loads(response.text)
             syllabus = Syllabus.model_validate(parsed_data)
 

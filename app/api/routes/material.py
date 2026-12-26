@@ -1,8 +1,6 @@
 """API routes for optional Reference Materials (PDF, DOCX, PPTX) and RAG."""
 
 import hashlib
-import os
-import shutil
 from pathlib import Path
 from typing import Any, Dict, List
 from fastapi import APIRouter, Depends, File, UploadFile, status
@@ -24,10 +22,16 @@ from app.schemas.material import (
     MaterialFileType,
     UpdateChunkMappingRequest,
 )
-from app.services.ingestion.file_manager import sanitize_filename
+from app.services.bank.rbac_compat import get_actor_username, require_course_access
+from app.services.ingestion.file_manager import (
+    get_max_upload_size_bytes,
+    sanitize_filename,
+    validate_magic_bytes,
+)
+from app.services.material.embeddings import embed_texts_async, is_faiss_available
 from app.services.material.extractor import extract_material_chunks
 from app.services.material.matcher import match_chunk_to_module
-from app.services.material.retriever import retrieve
+from app.services.material.retriever import invalidate_course_material_index, retrieve
 
 logger = get_logger(__name__)
 settings = get_settings()
@@ -35,7 +39,20 @@ settings = get_settings()
 router = APIRouter(prefix="/api/v1/courses/{course_id}/materials", tags=["Materials & RAG"])
 
 ALLOWED_MATERIAL_EXTS = {".pdf", ".docx", ".pptx"}
-MAX_MATERIAL_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB
+
+
+def _material_embedding_status(material_id: int, db: Session) -> str:
+    if not is_faiss_available():
+        return "bm25_fallback"
+    has_emb = (
+        db.query(MaterialChunkModel.id)
+        .filter(
+            MaterialChunkModel.material_id == material_id,
+            MaterialChunkModel.embedding.isnot(None),
+        )
+        .first()
+    )
+    return "faiss" if has_emb else "bm25_fallback"
 
 
 @router.post("/upload", status_code=status.HTTP_201_CREATED, response_model=MaterialInfo)
@@ -43,8 +60,9 @@ async def upload_material_endpoint(
     course_id: int,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
+    actor: Any = Depends(require_course_access(system_roles=("giang_vien", "admin"))),
 ) -> MaterialInfo:
-    """Tải lên tài liệu giáo trình/bài giảng tham khảo (.pdf, .docx, .pptx)."""
+    """Tải lên tài liệu giáo trình/bài giảng tham khảo (.pdf, .docx, .pptx, tối đa 30MB)."""
     course = db.query(CourseModel).filter_by(id=course_id).first()
     if not course:
         raise EntityNotFoundException("Học phần", str(course_id))
@@ -59,17 +77,33 @@ async def upload_material_endpoint(
             message=f"Định dạng tệp '{file_ext}' không được hỗ trợ. Chỉ chấp nhận .pdf, .docx, .pptx.",
         )
 
-    # Đọc nội dung và kiểm tra kích thước
-    content = await file.read()
-    if len(content) > MAX_MATERIAL_SIZE_BYTES:
-        raise AQBBException(
-            code="FILE_TOO_LARGE",
-            message=f"Kích thước tệp vượt quá giới hạn cho phép (tối đa 50MB).",
-        )
-    if len(content) == 0:
+    max_size = get_max_upload_size_bytes()
+    hasher = hashlib.sha256()
+    total_bytes = 0
+    chunks_buf: List[bytes] = []
+    header_buf = bytearray()
+
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        total_bytes += len(chunk)
+        if total_bytes > max_size:
+            raise AQBBException(
+                code="FILE_TOO_LARGE",
+                message=f"Kích thước tệp vượt quá giới hạn cho phép (tối đa {max_size // (1024 * 1024)}MB).",
+            )
+        if len(header_buf) < 64:
+            header_buf.extend(chunk[: 64 - len(header_buf)])
+        hasher.update(chunk)
+        chunks_buf.append(chunk)
+
+    if total_bytes == 0:
         raise AQBBException(code="EMPTY_FILE", message="Tệp tải lên rỗng.")
 
-    file_hash = hashlib.sha256(content).hexdigest()
+    validate_magic_bytes(bytes(header_buf), file_ext)
+    content = b"".join(chunks_buf)
+    file_hash = hasher.hexdigest()
 
     # Kiểm tra file đã tải lên trước đó chưa
     existing = db.query(MaterialModel).filter_by(course_id=course_id, file_hash=file_hash).first()
@@ -82,6 +116,7 @@ async def upload_material_endpoint(
             file_size_bytes=existing.file_size_bytes,
             file_hash=existing.file_hash,
             total_chunks=existing.total_chunks,
+            embedding_status=_material_embedding_status(existing.id, db),
             created_at=existing.created_at,
         )
 
@@ -102,25 +137,30 @@ async def upload_material_endpoint(
             saved_path.unlink()
         raise AQBBException(code="EXTRACTION_FAILED", message=f"Lỗi khi trích xuất tài liệu: {str(e)}")
 
-    # Lấy danh sách module hiện tại của học phần để gán module/CLO
+    # Tính embedding bằng Gemini Embedding API (gemini-embedding-2 -> gemini-embedding-001)
+    embeddings = await embed_texts_async(
+        [rc.text for rc in raw_chunks],
+        task_type="RETRIEVAL_DOCUMENT",
+    )
+    emb_status = "faiss" if (embeddings is not None and is_faiss_available() and len(raw_chunks) > 0) else "bm25_fallback"
+
     modules = db.query(ModuleModel).filter_by(course_id=course_id).all()
 
-    # Lưu bản ghi Material
     material_rec = MaterialModel(
         course_id=course_id,
         file_name=safe_filename,
         file_path=str(saved_path),
         file_type=clean_file_type,
-        file_size_bytes=len(content),
+        file_size_bytes=total_bytes,
         file_hash=file_hash,
         total_chunks=len(raw_chunks),
     )
     db.add(material_rec)
     db.flush()
 
-    # Lưu từng chunk
-    for r_chunk in raw_chunks:
+    for idx, r_chunk in enumerate(raw_chunks):
         mod_id, clos, needs_rev = match_chunk_to_module(r_chunk, modules)
+        emb_vec = embeddings[idx] if (embeddings is not None and idx < len(embeddings)) else None
         chunk_rec = MaterialChunkModel(
             course_id=course_id,
             material_id=material_rec.id,
@@ -132,21 +172,23 @@ async def upload_material_endpoint(
             clo_ids=clos,
             needs_review=needs_rev,
             chunk_hash=r_chunk.chunk_hash,
+            embedding=emb_vec,
         )
         db.add(chunk_rec)
 
-    # Ghi audit log
     audit = AuditLogModel(
         course_id=course_id,
         entity_type="material",
         entity_id=str(material_rec.id),
         action="upload_material",
-        after_state={"file_name": safe_filename, "chunks_count": len(raw_chunks)},
-        user_id="giang_vien",
+        after_state={"file_name": safe_filename, "chunks_count": len(raw_chunks), "embedding_status": emb_status},
+        user_id=get_actor_username(actor, "giang_vien"),
     )
     db.add(audit)
     db.commit()
     db.refresh(material_rec)
+
+    invalidate_course_material_index(course_id)
 
     return MaterialInfo(
         id=material_rec.id,
@@ -156,12 +198,17 @@ async def upload_material_endpoint(
         file_size_bytes=material_rec.file_size_bytes,
         file_hash=material_rec.file_hash,
         total_chunks=material_rec.total_chunks,
+        embedding_status=emb_status,
         created_at=material_rec.created_at,
     )
 
 
 @router.get("", status_code=status.HTTP_200_OK, response_model=List[MaterialInfo])
-def list_materials_endpoint(course_id: int, db: Session = Depends(get_db)) -> List[MaterialInfo]:
+def list_materials_endpoint(
+    course_id: int,
+    db: Session = Depends(get_db),
+    actor: Any = Depends(require_course_access(system_roles=("giang_vien", "hoi_dong", "admin"))),
+) -> List[MaterialInfo]:
     """Danh sách các tài liệu tham khảo đã tải lên của học phần."""
     records = db.query(MaterialModel).filter_by(course_id=course_id).order_by(MaterialModel.id.desc()).all()
     return [
@@ -173,6 +220,7 @@ def list_materials_endpoint(course_id: int, db: Session = Depends(get_db)) -> Li
             file_size_bytes=r.file_size_bytes,
             file_hash=r.file_hash,
             total_chunks=r.total_chunks,
+            embedding_status=_material_embedding_status(r.id, db),
             created_at=r.created_at,
         )
         for r in records
@@ -180,13 +228,17 @@ def list_materials_endpoint(course_id: int, db: Session = Depends(get_db)) -> Li
 
 
 @router.delete("/{material_id}", status_code=status.HTTP_200_OK)
-def delete_material_endpoint(course_id: int, material_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
+def delete_material_endpoint(
+    course_id: int,
+    material_id: int,
+    db: Session = Depends(get_db),
+    actor: Any = Depends(require_course_access(system_roles=("giang_vien", "admin"))),
+) -> Dict[str, Any]:
     """Xóa một tài liệu tham khảo và toàn bộ các chunks liên quan."""
     rec = db.query(MaterialModel).filter_by(id=material_id, course_id=course_id).first()
     if not rec:
         raise EntityNotFoundException("Tài liệu", str(material_id))
 
-    # Xóa file vật lý trên đĩa
     file_path = Path(rec.file_path)
     if file_path.exists():
         try:
@@ -194,18 +246,19 @@ def delete_material_endpoint(course_id: int, material_id: int, db: Session = Dep
         except Exception as e:
             logger.warning("Không thể xóa file vật lý %s: %s", rec.file_path, str(e))
 
-    # Ghi audit log
     audit = AuditLogModel(
         course_id=course_id,
         entity_type="material",
         entity_id=str(material_id),
         action="delete_material",
         after_state={"file_name": rec.file_name},
-        user_id="giang_vien",
+        user_id=get_actor_username(actor, "giang_vien"),
     )
     db.add(audit)
     db.delete(rec)
     db.commit()
+
+    invalidate_course_material_index(course_id)
 
     return {"message": f"Đã xóa tài liệu '{rec.file_name}' thành công.", "material_id": material_id}
 
@@ -215,8 +268,9 @@ def retrieve_endpoint(
     course_id: int,
     query_body: RetrievalQuery,
     db: Session = Depends(get_db),
+    actor: Any = Depends(require_course_access(system_roles=("giang_vien", "hoi_dong", "admin"))),
 ) -> RetrievalResult:
-    """Tra cứu ngữ cảnh phục vụ sinh câu hỏi (kiểm tra RAG hoặc Fallback về đề cương)."""
+    """Tra cứu ngữ cảnh phục vụ sinh câu hỏi (FAISS Vector RAG / BM25 fallback / Fallback đề cương)."""
     return retrieve(
         course_id=course_id,
         module_id=query_body.module_id,
@@ -232,6 +286,7 @@ def get_material_chunks_endpoint(
     course_id: int,
     material_id: int,
     db: Session = Depends(get_db),
+    actor: Any = Depends(require_course_access(system_roles=("giang_vien", "hoi_dong", "admin"))),
 ) -> List[MaterialChunk]:
     """Xem danh sách các chunks của tài liệu để rà soát phân đoạn và gán module."""
     chunks = db.query(MaterialChunkModel).filter_by(course_id=course_id, material_id=material_id).all()
@@ -258,11 +313,57 @@ def update_material_chunk_mapping_endpoint(
     material_id: int,
     chunk_id: int,
     req: UpdateChunkMappingRequest,
+    db: Session = Depends(get_db),
+    actor: Any = Depends(require_course_access(system_roles=("giang_vien", "admin"))),
 ) -> MaterialChunk:
-    """Gán lại module/CLO cho chunk và gỡ cờ needs_review (v2 contract stub, Wave 1)."""
-    raise AQBBException(
-        code="NOT_IMPLEMENTED",
-        message="Tính năng gán lại module cho chunk đang được hoàn thiện ở Wave 1.",
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    """Gán lại module/CLO cho chunk và gỡ cờ needs_review, đồng thời làm mới FAISS index."""
+    chunk = (
+        db.query(MaterialChunkModel)
+        .filter_by(id=chunk_id, material_id=material_id, course_id=course_id)
+        .first()
     )
+    if not chunk:
+        raise EntityNotFoundException("Đoạn tài liệu", str(chunk_id))
 
+    if req.module_id:
+        mod = db.query(ModuleModel).filter_by(course_id=course_id, module_code=req.module_id).first()
+        if not mod:
+            raise EntityNotFoundException("Module", req.module_id)
+
+    before_state = {
+        "module_id": chunk.module_id,
+        "clo_ids": chunk.clo_ids or [],
+        "needs_review": bool(chunk.needs_review),
+    }
+
+    chunk.module_id = req.module_id
+    chunk.clo_ids = list(req.clo_ids or [])
+    chunk.needs_review = False
+
+    audit = AuditLogModel(
+        course_id=course_id,
+        entity_type="material_chunk",
+        entity_id=str(chunk.id),
+        action="update_chunk_mapping",
+        before_state=before_state,
+        after_state={"module_id": chunk.module_id, "clo_ids": chunk.clo_ids, "needs_review": False},
+        user_id=get_actor_username(actor, "giang_vien"),
+    )
+    db.add(audit)
+    db.commit()
+    db.refresh(chunk)
+
+    invalidate_course_material_index(course_id)
+
+    return MaterialChunk(
+        id=chunk.id,
+        material_id=chunk.material_id,
+        chunk_id=chunk.chunk_id,
+        file_name=chunk.file_name,
+        page_or_slide=chunk.page_or_slide,
+        text=chunk.text,
+        module_id=chunk.module_id,
+        clo_ids=chunk.clo_ids or [],
+        needs_review=bool(chunk.needs_review),
+        chunk_hash=chunk.chunk_hash,
+    )
