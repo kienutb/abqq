@@ -1,7 +1,7 @@
 """Exam Policy schemas matching SPEC.md."""
 
 from enum import Enum
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 from pydantic import Field
 from app.schemas.common import BaseSchema, ProvenanceSource
 
@@ -58,4 +58,5 @@ class ExamConfig(BaseSchema):
     nguon: Dict[str, ProvenanceSource] = Field(default_factory=dict, description="Truy vết nguồn gốc từng giá trị đề xuất (qd1059, mau_truong, gia_dinh, nguoi_dung)")
     ly_do_ngoai_le: Optional[str] = Field(default=None, description="Lý do ngoại lệ nếu quy mô ngân hàng dưới mức tối thiểu theo QĐ-1059 (Điều 25.5)")
     is_confirmed: bool = Field(default=False, description="Giảng viên đã xác nhận chính sách thi hay chưa")
+    warnings: List[str] = Field(default_factory=list, description="Các cảnh báo quy chế (Điều 10 Khác, Điều 9.2 nhiều hình thức)")
 

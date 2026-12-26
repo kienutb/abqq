@@ -16,6 +16,7 @@ class CourseModel(Base, TimestampMixin):
     so_tin_chi = Column(Integer, nullable=False)
     doi_tuong = Column(String(100), nullable=True)
     bank_version = Column(Integer, default=1, nullable=False)  # Phiên bản ngân hàng (SPEC N23)
+    bloom_distribution = Column(JSON, nullable=True)  # Phân bổ Bloom tùy chỉnh theo học phần (N6)
 
     # Relationships
     syllabus = relationship("SyllabusModel", back_populates="course", uselist=False, cascade="all, delete-orphan")
@@ -23,6 +24,10 @@ class CourseModel(Base, TimestampMixin):
     matrices = relationship("MatrixModel", back_populates="course", cascade="all, delete-orphan")
     questions = relationship("QuestionModel", back_populates="course", cascade="all, delete-orphan")
     exam_config = relationship("ExamConfigModel", back_populates="course", uselist=False, cascade="all, delete-orphan")
+    members = relationship("CourseMemberModel", back_populates="course", cascade="all, delete-orphan")
+    acceptance_reviews = relationship("CouncilReviewBM02Model", back_populates="course", cascade="all, delete-orphan")
+    acceptance_minutes = relationship("CouncilMinutesBM03Model", back_populates="course", uselist=False, cascade="all, delete-orphan")
+    revision_report = relationship("RevisionReportBM04Model", back_populates="course", uselist=False, cascade="all, delete-orphan")
 
 
 class SyllabusModel(Base, TimestampMixin):
@@ -36,7 +41,9 @@ class SyllabusModel(Base, TimestampMixin):
     file_hash = Column(String(64), nullable=True)
     parser_version = Column(String(50), default="1.0.0")
     
-    # Dữ liệu JSON cấu trúc
+    # Dữ liệu JSON cấu trúc & thông tin hình thức thi từ đề cương
+    hinh_thuc_thi = Column(String(100), nullable=True)
+    thoi_gian_thi_phut = Column(Integer, nullable=True)
     raw_text = Column(Text, nullable=True)
     clos = Column(JSON, default=list, nullable=False)
     warnings = Column(JSON, default=list, nullable=False)

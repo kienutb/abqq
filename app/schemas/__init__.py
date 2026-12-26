@@ -15,10 +15,20 @@ from app.schemas.module import (
     ModuleRenameOp,
     ModuleAddOp,
     ModuleRemoveOp,
+    ModuleSplitPart,
     ModuleSplitOp,
     ModuleMergeOp,
 )
-from app.schemas.matrix import Matrix, MatrixRow, MatrixType, MatrixStatus
+from app.schemas.matrix import (
+    Matrix,
+    MatrixRow,
+    MatrixType,
+    MatrixStatus,
+    BloomDistributionRequest,
+    RejectMatrixRequest,
+    GenerateMatrixRequest,
+    SaveMatricesRequest,
+)
 from app.schemas.critic import (
     CriticReport,
     SubCriterionResult,
@@ -40,6 +50,8 @@ from app.schemas.proposal import (
     QuestionDiff,
     ProposalDiff,
     ProposalCriticSummary,
+    ApplyProposalRequest,
+    CreateProposalRequest,
 )
 from app.schemas.user import (
     UserRole,

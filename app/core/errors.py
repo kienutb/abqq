@@ -1,9 +1,11 @@
-"""Application exceptions and error response formatting."""
+"""Application exceptions and unified ApiErrorEnvelope formatting."""
 
 from typing import Any, Dict, Optional
 from fastapi import Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.core.logging import correlation_id_ctx, get_logger
 
 logger = get_logger(__name__)
@@ -23,6 +25,38 @@ class ErrorResponse(BaseModel):
 
 
 ApiErrorEnvelope = ErrorResponse
+
+
+def status_to_error_code(status_code: int) -> str:
+    """Ánh xạ HTTP status code sang mã lỗi chuẩn trong API_CONTRACT.md."""
+    mapping = {
+        400: "BAD_REQUEST",
+        401: "UNAUTHORIZED",
+        403: "FORBIDDEN",
+        404: "NOT_FOUND",
+        405: "METHOD_NOT_ALLOWED",
+        409: "CONFLICT",
+        413: "FILE_TOO_LARGE",
+        422: "VALIDATION_ERROR",
+        429: "RATE_LIMITED",
+        501: "NOT_IMPLEMENTED",
+        503: "LLM_UNAVAILABLE",
+    }
+    return mapping.get(status_code, "INTERNAL_SERVER_ERROR" if status_code >= 500 else "HTTP_ERROR")
+
+
+def build_error_envelope(
+    code: str,
+    message: str,
+    details: Any = None,
+    correlation_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Tạo payload JSON chuẩn ApiErrorEnvelope."""
+    cid = correlation_id if correlation_id is not None else correlation_id_ctx.get()
+    return ErrorResponse(
+        error=ErrorDetail(code=code, message=message, details=details),
+        correlation_id=cid,
+    ).model_dump()
 
 
 class AQBBException(Exception):
@@ -70,25 +104,66 @@ async def aqbb_exception_handler(request: Request, exc: AQBBException) -> JSONRe
     logger.warning("Ngoại lệ nghiệp vụ AQBB: %s - %s (Chi tiết: %s)", exc.code, exc.message, exc.details)
     return JSONResponse(
         status_code=exc.status_code,
-        content=ErrorResponse(
-            error=ErrorDetail(code=exc.code, message=exc.message, details=exc.details),
+        content=build_error_envelope(
+            code=exc.code,
+            message=exc.message,
+            details=exc.details,
             correlation_id=cid,
-        ).model_dump(),
+        ),
+    )
+
+
+async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Chuẩn hóa lỗi validation FastAPI/Pydantic (422) sang ApiErrorEnvelope."""
+    cid = correlation_id_ctx.get()
+    errors = exc.errors()
+    logger.warning("Lỗi kiểm tra dữ liệu đầu vào (422): %s", errors)
+    return JSONResponse(
+        status_code=422,
+        content=build_error_envelope(
+            code="VALIDATION_ERROR",
+            message="Dữ liệu đầu vào không hợp lệ.",
+            details=errors,
+            correlation_id=cid,
+        ),
+    )
+
+
+async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    """Chuẩn hóa HTTPException sang ApiErrorEnvelope."""
+    cid = correlation_id_ctx.get()
+    detail = exc.detail
+    if isinstance(detail, dict) and "error" in detail:
+        return JSONResponse(status_code=exc.status_code, content=detail)
+
+    code = status_to_error_code(exc.status_code)
+    message = detail if isinstance(detail, str) else "Yêu cầu không hợp lệ."
+    details = None if isinstance(detail, str) else detail
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=build_error_envelope(
+            code=code,
+            message=message,
+            details=details,
+            correlation_id=cid,
+        ),
     )
 
 
 async def generic_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """Xử lý ngoại lệ không mong muốn (500 Internal Server Error)."""
+    if isinstance(exc, RequestValidationError):
+        return await validation_exception_handler(request, exc)
+    if isinstance(exc, StarletteHTTPException):
+        return await http_exception_handler(request, exc)
+
     cid = correlation_id_ctx.get()
     logger.error("Lỗi hệ thống không mong muốn: %s", str(exc), exc_info=True)
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content=ErrorResponse(
-            error=ErrorDetail(
-                code="INTERNAL_SERVER_ERROR",
-                message="Đã xảy ra lỗi nội bộ hệ thống. Vui lòng liên hệ quản trị viên kèm correlation_id để kiểm tra.",
-            ),
+        content=build_error_envelope(
+            code="INTERNAL_SERVER_ERROR",
+            message="Đã xảy ra lỗi nội bộ hệ thống. Vui lòng liên hệ quản trị viên kèm correlation_id để kiểm tra.",
             correlation_id=cid,
-        ).model_dump(),
+        ),
     )
-

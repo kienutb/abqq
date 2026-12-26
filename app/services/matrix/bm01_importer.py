@@ -647,6 +647,8 @@ def _build_matrix_from_parsed(
         rows.append(
             MatrixRow(
                 module_id=m_code,
+                ten_module=mod.ten,
+                ma_kien_thuc=mod.ma_kien_thuc,
                 clo_ids=clos,
                 bloom=bloom,
                 tong=sum(bloom.values()),
@@ -722,6 +724,58 @@ def _sync_exam_config_from_matrices(
     scale["tong_cau"] = bank_total
     config.quy_mo_ngan_hang = scale
     db.add(config)
+
+
+def _match_parsed_rows_to_module_codes(
+    parsed_rows: List[Dict[str, Any]],
+    modules_by_code: Dict[str, ModuleModel],
+    ordered_codes: List[str],
+) -> Dict[str, int]:
+    """Khớp dòng ma trận đọc từ Word với module_code theo module_id, ma_kien_thuc hoặc tên chuẩn hóa,
+    chỉ fallback vị trí cho các dòng còn dư chưa khớp.
+    """
+    row_idx_map: Dict[str, int] = {}
+    used_row_indices = set()
+
+    norm_name_to_code = {
+        _normalize_vn(mod.ten): m_code
+        for m_code, mod in modules_by_code.items()
+        if mod.ten
+    }
+    mk_to_code = {
+        mod.ma_kien_thuc.upper(): m_code
+        for m_code, mod in modules_by_code.items()
+        if mod.ma_kien_thuc
+    }
+
+    # Pass 1: Khớp tường minh theo module_id, ma_kien_thuc (C1...) hoặc tên module chuẩn hóa
+    for r_idx, row in enumerate(parsed_rows):
+        label = str(row.get("label") or "").strip()
+        code_hint = _extract_module_code_hint(label)
+        matched_code: Optional[str] = None
+
+        if code_hint and code_hint.upper() in {c.upper() for c in ordered_codes}:
+            matched_code = next(c for c in ordered_codes if c.upper() == code_hint.upper())
+        if matched_code is None:
+            mk_match = re.match(r"^(C\d+)\b", label, flags=re.IGNORECASE)
+            if mk_match and mk_match.group(1).upper() in mk_to_code:
+                matched_code = mk_to_code[mk_match.group(1).upper()]
+        if matched_code is None:
+            norm_lbl = _normalize_vn(label)
+            if norm_lbl in norm_name_to_code:
+                matched_code = norm_name_to_code[norm_lbl]
+
+        if matched_code and matched_code not in row_idx_map:
+            row_idx_map[matched_code] = r_idx
+            used_row_indices.add(r_idx)
+
+    # Pass 2: Fallback vị trí chỉ cho các module/dòng chưa khớp
+    remaining_codes = [c for c in ordered_codes if c not in row_idx_map]
+    remaining_indices = [i for i in range(len(parsed_rows)) if i not in used_row_indices]
+    for m_code, r_idx in zip(remaining_codes, remaining_indices):
+        row_idx_map[m_code] = r_idx
+
+    return row_idx_map
 
 
 def import_bm01_matrices(
@@ -800,19 +854,25 @@ def import_bm01_matrices(
     sync_applied = False
 
     if exam_table is not None:
+        exam_row_idx_map = _match_parsed_rows_to_module_codes(
+            exam_table["rows"],
+            modules_by_code,
+            ordered_codes,
+        )
         exam_matrix = _build_matrix_from_parsed(
             MatrixType.EXAM_MATRIX,
             exam_table,
             modules_by_code,
             ordered_codes,
-            row_index_by_code,
+            exam_row_idx_map,
         )
 
     if bank_table is not None and bank_table["total_questions"] > 0:
-        bank_row_idx_map = {
-            ordered_codes[idx]: idx
-            for idx in range(min(len(ordered_codes), len(bank_table["rows"])))
-        }
+        bank_row_idx_map = _match_parsed_rows_to_module_codes(
+            bank_table["rows"],
+            modules_by_code,
+            ordered_codes,
+        )
         bank_matrix = _build_matrix_from_parsed(
             MatrixType.BANK_MATRIX,
             bank_table,

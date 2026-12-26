@@ -1,40 +1,62 @@
 """Deterministic module operations and validation (SPEC N17)."""
 
 import copy
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, Iterable, List, Optional, Set, Tuple
 from app.core.errors import AQBBException
 from app.schemas.module import (
-    ModuleItem,
-    ModuleRenameOp,
     ModuleAddOp,
-    ModuleRemoveOp,
-    ModuleSplitOp,
+    ModuleItem,
     ModuleMergeOp,
+    ModuleRemoveOp,
+    ModuleRenameOp,
+    ModuleSplitOp,
 )
+from app.services.matrix.calculator import _largest_remainder_distribution
 
 
-def _get_next_knowledge_code(existing_modules: List[ModuleItem]) -> str:
-    """Tìm mã kiến thức kế tiếp chưa dùng (C1, C2, C3...)."""
-    used_numbers = set()
+def _extract_numeric_suffix(code: str, prefix: str) -> Optional[int]:
+    if not code:
+        return None
+    cleaned = code.strip().upper()
+    if cleaned.startswith(prefix) and cleaned[len(prefix) :].isdigit():
+        return int(cleaned[len(prefix) :])
+    return None
+
+
+def _get_next_knowledge_code(
+    existing_modules: List[ModuleItem],
+    historical_codes: Optional[Iterable[str]] = None,
+) -> str:
+    """Cấp mã kiến thức đơn điệu tăng (C1, C2, C3...), tuyệt đối không tái sử dụng mã đã xóa (SPEC N17)."""
+    max_num = 0
     for m in existing_modules:
-        if m.ma_kien_thuc.startswith("C") and m.ma_kien_thuc[1:].isdigit():
-            used_numbers.add(int(m.ma_kien_thuc[1:]))
-    next_num = 1
-    while next_num in used_numbers:
-        next_num += 1
-    return f"C{next_num}"
+        num = _extract_numeric_suffix(m.ma_kien_thuc, "C")
+        if num is not None and num > max_num:
+            max_num = num
+    if historical_codes:
+        for code in historical_codes:
+            num = _extract_numeric_suffix(code, "C")
+            if num is not None and num > max_num:
+                max_num = num
+    return f"C{max_num + 1}"
 
 
-def _get_next_module_id(existing_modules: List[ModuleItem]) -> str:
-    """Tìm mã module kế tiếp chưa dùng (M1, M2, M3...)."""
-    used_numbers = set()
+def _get_next_module_id(
+    existing_modules: List[ModuleItem],
+    historical_ids: Optional[Iterable[str]] = None,
+) -> str:
+    """Cấp mã module đơn điệu tăng (M1, M2, M3...), tuyệt đối không tái sử dụng mã đã xóa (SPEC N17)."""
+    max_num = 0
     for m in existing_modules:
-        if m.id.startswith("M") and m.id[1:].isdigit():
-            used_numbers.add(int(m.id[1:]))
-    next_num = 1
-    while next_num in used_numbers:
-        next_num += 1
-    return f"M{next_num}"
+        num = _extract_numeric_suffix(m.id, "M")
+        if num is not None and num > max_num:
+            max_num = num
+    if historical_ids:
+        for mid in historical_ids:
+            num = _extract_numeric_suffix(mid, "M")
+            if num is not None and num > max_num:
+                max_num = num
+    return f"M{max_num + 1}"
 
 
 def validate_modules(modules: List[ModuleItem], all_clos: List[str]) -> Tuple[bool, List[str]]:
@@ -53,7 +75,7 @@ def validate_modules(modules: List[ModuleItem], all_clos: List[str]) -> Tuple[bo
     seen_names: Set[str] = set()
     covered_clos: Set[str] = set()
 
-    for idx, mod in enumerate(modules, 1):
+    for mod in modules:
         if mod.id in seen_ids:
             errors.append(f"Mã module bị trùng lặp: {mod.id}")
         seen_ids.add(mod.id)
@@ -72,7 +94,6 @@ def validate_modules(modules: List[ModuleItem], all_clos: List[str]) -> Tuple[bo
             for c in mod.clo_ids:
                 covered_clos.add(c)
 
-    # Kiểm tra độ bao phủ CLO (CLO Coverage)
     missing_clos = set(all_clos) - covered_clos
     if missing_clos:
         errors.append(f"Các CLO sau chưa được module nào bao phủ: {', '.join(sorted(missing_clos))}")
@@ -94,11 +115,16 @@ def rename_module(modules: List[ModuleItem], op: ModuleRenameOp) -> List[ModuleI
     return updated
 
 
-def add_module(modules: List[ModuleItem], op: ModuleAddOp) -> List[ModuleItem]:
-    """Thêm module mới: tự động cấp mã module và mã kiến thức kế tiếp chưa dùng (SPEC N17)."""
+def add_module(
+    modules: List[ModuleItem],
+    op: ModuleAddOp,
+    historical_c_codes: Optional[Iterable[str]] = None,
+    historical_m_ids: Optional[Iterable[str]] = None,
+) -> List[ModuleItem]:
+    """Thêm module mới: tự động cấp mã module và mã kiến thức kế tiếp đơn điệu tăng (SPEC N17)."""
     updated = [copy.deepcopy(m) for m in modules]
-    new_id = _get_next_module_id(updated)
-    new_knowledge_code = _get_next_knowledge_code(updated)
+    new_id = _get_next_module_id(updated, historical_ids=historical_m_ids)
+    new_knowledge_code = _get_next_knowledge_code(updated, historical_codes=historical_c_codes)
 
     new_item = ModuleItem(
         id=new_id,
@@ -116,14 +142,19 @@ def add_module(modules: List[ModuleItem], op: ModuleAddOp) -> List[ModuleItem]:
 def remove_module(
     modules: List[ModuleItem],
     op: ModuleRemoveOp,
-    approved_questions_count: int = 0
+    approved_questions_count: int = 0,
 ) -> List[ModuleItem]:
-    """Bớt module: chỉ khi module chưa có câu approved. Số tiết được chia lại theo danh sách chỉ định."""
+    """Bớt module: chỉ khi module chưa có câu approved.
+    Số tiết của module bị bớt mặc định được chia lại theo tỉ lệ số tiết hiện có (Largest Remainder),
+    hoặc giảng viên chỉnh thủ công khi reallocate_hours_mode='manual' (SPEC N17).
+    """
     if approved_questions_count > 0:
         raise AQBBException(
             code="CANNOT_REMOVE_MODULE_WITH_APPROVED_QUESTIONS",
-            message=f"Không thể bớt module {op.module_id} vì đã có {approved_questions_count} câu hỏi đã duyệt. "
-                    "Vui lòng chuyển các câu hỏi sang module khác hoặc lưu trữ trước.",
+            message=(
+                f"Không thể bớt module {op.module_id} vì đã có {approved_questions_count} câu hỏi đã duyệt. "
+                "Vui lòng chuyển các câu hỏi sang module khác hoặc lưu trữ trước."
+            ),
             status_code=400,
         )
 
@@ -143,59 +174,102 @@ def remove_module(
     if not remaining:
         raise AQBBException(code="CANNOT_EMPTY_MODULES", message="Không thể xóa module cuối cùng của học phần.")
 
-    # Chuyển CLO phụ trách sang module đích nếu được chỉ định (đảm bảo độ phủ CLO theo SPEC N17)
     if op.transfer_clos_to and target_mod.clo_ids:
         target_dest = next((m for m in remaining if m.id == op.transfer_clos_to), None)
         if target_dest is not None:
             merged_clos = list(dict.fromkeys((target_dest.clo_ids or []) + list(target_mod.clo_ids)))
             target_dest.clo_ids = merged_clos
 
-    # Chia lại số tiết cho các module còn lại
+    mode = (op.reallocate_hours_mode or "proportional").strip().lower()
+    if mode not in {"proportional", "manual"}:
+        raise AQBBException(
+            code="INVALID_REALLOCATE_MODE",
+            message=f"Chế độ chia lại số tiết không hợp lệ: '{op.reallocate_hours_mode}'.",
+            status_code=400,
+        )
+
     realloc_targets = op.reallocate_hours_to or [m.id for m in remaining]
     valid_targets = [m for m in remaining if m.id in realloc_targets] or remaining
-    hours_per_target = removed_hours // len(valid_targets)
-    remainder = removed_hours % len(valid_targets)
 
-    for m in valid_targets:
-        extra = hours_per_target + (1 if remainder > 0 else 0)
-        m.so_tiet += extra
-        if remainder > 0:
-            remainder -= 1
+    if mode == "manual" and op.manual_hours is not None:
+        remaining_map = {m.id: m for m in remaining}
+        for mid, delta in op.manual_hours.items():
+            if mid not in remaining_map:
+                raise AQBBException(
+                    code="MODULE_NOT_FOUND",
+                    message=f"Module nhận số tiết '{mid}' không tồn tại trong các module còn lại.",
+                    status_code=400,
+                )
+            if int(delta) < 0:
+                raise AQBBException(
+                    code="INVALID_HOURS_REALLOCATION",
+                    message=f"Số tiết cộng thêm cho module {mid} không được âm.",
+                    status_code=400,
+                )
+            remaining_map[mid].so_tiet += int(delta)
+    else:
+        weights = [float(m.so_tiet) for m in valid_targets]
+        tie_breaks = [(float(m.so_tiet), -i) for i, m in enumerate(valid_targets)]
+        allocations = _largest_remainder_distribution(
+            total_items=removed_hours,
+            weights=weights,
+            tie_break_keys=tie_breaks,
+        )
+        for m, extra in zip(valid_targets, allocations):
+            m.so_tiet += extra
 
     return remaining
 
 
-def split_module(modules: List[ModuleItem], op: ModuleSplitOp) -> List[ModuleItem]:
-    """Tách một module thành hai module. Module đầu giữ mã cũ, module sau nhận mã mới (SPEC N17)."""
+def split_module(
+    modules: List[ModuleItem],
+    op: ModuleSplitOp,
+    historical_c_codes: Optional[Iterable[str]] = None,
+    historical_m_ids: Optional[Iterable[str]] = None,
+) -> List[ModuleItem]:
+    """Tách một module thành 2 hoặc nhiều module.
+    Phần đầu giữ mã cũ, các phần sau nhận mã module và mã kiến thức đơn điệu tăng mới (SPEC N17).
+    """
+    parts = op.parts or []
+    if len(parts) < 2:
+        raise AQBBException(
+            code="INVALID_SPLIT_PARTS",
+            message="Tách module phải tạo ra ít nhất 2 phần.",
+            status_code=400,
+        )
+
     updated: List[ModuleItem] = []
     found = False
+    c_history = list(historical_c_codes or [])
+    m_history = list(historical_m_ids or [])
 
     for m in modules:
         if m.id == op.source_module_id:
             found = True
-            # Module đầu giữ nguyên ID và mã kiến thức
-            part1 = ModuleItem(
-                id=m.id,
-                ten=op.part1_name.strip(),
-                so_tiet=op.part1_hours,
-                clo_ids=op.part1_clos,
-                noi_dung=op.part1_content,
-                ma_kien_thuc=m.ma_kien_thuc,
-                nguon_chuong=m.nguon_chuong + [f"Tách phần 1 từ {m.id}"],
-            )
-            # Module sau nhận mã ID và mã kiến thức mới
-            next_id = _get_next_module_id(modules + [part1])
-            next_code = _get_next_knowledge_code(modules + [part1])
-            part2 = ModuleItem(
-                id=next_id,
-                ten=op.part2_name.strip(),
-                so_tiet=op.part2_hours,
-                clo_ids=op.part2_clos,
-                noi_dung=op.part2_content,
-                ma_kien_thuc=next_code,
-                nguon_chuong=m.nguon_chuong + [f"Tách phần 2 từ {m.id}"],
-            )
-            updated.extend([part1, part2])
+            created_parts: List[ModuleItem] = []
+            for p_idx, part in enumerate(parts):
+                if p_idx == 0:
+                    new_id = m.id
+                    new_code = m.ma_kien_thuc
+                else:
+                    pool = modules + created_parts
+                    new_id = _get_next_module_id(pool, historical_ids=m_history)
+                    new_code = _get_next_knowledge_code(pool, historical_codes=c_history)
+                    m_history.append(new_id)
+                    c_history.append(new_code)
+
+                created_parts.append(
+                    ModuleItem(
+                        id=new_id,
+                        ten=part.ten.strip(),
+                        so_tiet=part.so_tiet,
+                        clo_ids=list(part.clo_ids),
+                        noi_dung=part.noi_dung,
+                        ma_kien_thuc=new_code,
+                        nguon_chuong=list(m.nguon_chuong) + [f"Tách phần {p_idx + 1} từ {m.id}"],
+                    )
+                )
+            updated.extend(created_parts)
         else:
             updated.append(copy.deepcopy(m))
 
@@ -206,23 +280,27 @@ def split_module(modules: List[ModuleItem], op: ModuleSplitOp) -> List[ModuleIte
 
 
 def merge_modules(modules: List[ModuleItem], op: ModuleMergeOp) -> List[ModuleItem]:
-    """Gộp hai hoặc nhiều module thành một: số tiết cộng lại, CLO hợp lại, mã của module đứng đầu được giữ (SPEC N17)."""
+    """Gộp hai hoặc nhiều module thành một: số tiết cộng lại, CLO hợp lại, mã của module đầu được giữ (SPEC N17)."""
     to_merge = [m for m in modules if m.id in op.module_ids]
-    if len(to_merge) != len(op.module_ids):
+    if len(to_merge) != len(set(op.module_ids)) or len(to_merge) < 2:
         raise AQBBException(code="MODULE_NOT_FOUND", message="Một hoặc nhiều mã module cần gộp không tồn tại.")
 
-    # Thứ tự theo danh sách module_ids yêu cầu
     ordered_merge = sorted(to_merge, key=lambda m: op.module_ids.index(m.id))
     lead_module = ordered_merge[0]
 
     total_hours = sum(m.so_tiet for m in ordered_merge)
     merged_clos = list(dict.fromkeys([clo for m in ordered_merge for clo in m.clo_ids]))
-    merged_contents = " ; ".join([m.noi_dung for m in ordered_merge if m.noi_dung])
+    merged_contents = (
+        op.merged_noi_dung.strip()
+        if op.merged_noi_dung is not None
+        else " ; ".join([m.noi_dung for m in ordered_merge if m.noi_dung])
+    )
     merged_sources = list(dict.fromkeys([src for m in ordered_merge for src in m.nguon_chuong]))
+    merged_name = (op.merged_name or "").strip() or " + ".join(m.ten for m in ordered_merge)
 
     merged_item = ModuleItem(
         id=lead_module.id,
-        ten=op.merged_name.strip(),
+        ten=merged_name,
         so_tiet=total_hours,
         clo_ids=merged_clos,
         noi_dung=merged_contents,
@@ -241,4 +319,3 @@ def merge_modules(modules: List[ModuleItem], op: ModuleMergeOp) -> List[ModuleIt
             updated.append(copy.deepcopy(m))
 
     return updated
-
