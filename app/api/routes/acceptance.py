@@ -12,6 +12,7 @@ from app.schemas.acceptance import (
     CouncilMinutesUpdateRequest,
     CouncilReviewBM02,
     CouncilReviewCreateRequest,
+    LinkProposalToRevisionRequest,
     RevisionReportBM04,
     RevisionReportUpdateRequest,
 )
@@ -23,6 +24,7 @@ from app.services.acceptance.service import (
     get_minutes,
     get_revision_report,
     init_revision_report_from_reviews,
+    link_proposal_to_revision_item,
     list_reviews,
     submit_review,
     update_minutes,
@@ -153,6 +155,24 @@ def update_bm04_revision_report_endpoint(
 ) -> RevisionReportBM04:
     """Cập nhật nội dung giải trình BM-NHCHT-04."""
     return update_revision_report(course_id, req, current_user, db)
+
+
+@router.post("/revision-report/link-proposal", response_model=RevisionReportBM04, status_code=status.HTTP_200_OK)
+def link_proposal_to_bm04_endpoint(
+    course_id: int,
+    req: LinkProposalToRevisionRequest,
+    current_user: UserModel = Depends(require_course_role("giang_vien", "admin")),
+    db: Session = Depends(get_db),
+) -> RevisionReportBM04:
+    """Gắn kết một EditProposal vào dòng góp ý BM-NHCHT-04 và tự động điền nội dung giải trình."""
+    return link_proposal_to_revision_item(
+        course_id=course_id,
+        item_tt=req.item_tt,
+        proposal_id=req.proposal_id,
+        current_user=current_user,
+        db=db,
+        auto_fill_explanation=req.auto_fill_explanation,
+    )
 
 
 @router.post("/revision-report/approve", response_model=RevisionReportBM04, status_code=status.HTTP_200_OK)

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MessagesSquare } from "lucide-react";
 import {
   Info,
@@ -22,10 +22,14 @@ function Card({
   p,
   last,
   revise,
+  revisionItemTt,
+  onApplied,
 }: {
   p: Proposal;
   last?: Proposal["id"];
   revise: (s: string) => void;
+  revisionItemTt?: number;
+  onApplied?: () => void;
 }) {
   const { base, write } = useApp(),
     [confirm, set] = useState(false),
@@ -35,13 +39,18 @@ function Card({
       set(true);
       return;
     }
+    const applyBody: Row = { confirm_large_batch: large };
+    if (revisionItemTt != null) applyBody.revision_item_tt = revisionItemTt;
     m.mutate(
       {
         path: base + "/proposals/" + p.id + "/" + action,
-        data: action === "apply" ? { confirm_large_batch: large } : undefined,
+        data: action === "apply" ? applyBody : undefined,
       },
       {
-        onSuccess: () => set(false),
+        onSuccess: () => {
+          set(false);
+          if (action === "apply" && onApplied) onApplied();
+        },
         onError: (e) => {
           if (e.code === "LARGE_BATCH_CONFIRM_REQUIRED") set(true);
         },
@@ -125,18 +134,27 @@ function Card({
   );
 }
 function Chat() {
-  const { base, selected, page, user, write } = useApp(),
+  const {
+      base,
+      selected,
+      page,
+      user,
+      write,
+      assistantRequest,
+      clearAssistantRequest,
+    } = useApp(),
     key = "aqbb:" + user.id + base,
     [cid, save] = useState(() => sessionStorage.getItem(key) || ""),
     [mode, choose] = useState(
-      page === "matrix"
-        ? "matrix"
-        : ["bank", "questions", "critic"].includes(page)
-          ? "bank"
-          : "auto",
+      assistantRequest?.mode ||
+        (page === "matrix"
+          ? "matrix"
+          : ["bank", "questions", "critic"].includes(page)
+            ? "bank"
+            : "auto"),
     ),
     [history, tab] = useState(false),
-    [text, set] = useState(""),
+    [text, set] = useState(assistantRequest?.text || ""),
     m = useSend(),
     agents = useRead(base + "/agent/agents"),
     proposals = useRead(base + "/proposals"),
@@ -145,6 +163,17 @@ function Chat() {
         ? base + "/agent/history?conversation_id=" + encodeURIComponent(cid)
         : "",
     );
+
+  useEffect(() => {
+    if (!assistantRequest) return;
+    if (assistantRequest.text) set(assistantRequest.text);
+    if (assistantRequest.mode) choose(assistantRequest.mode);
+    tab(false);
+  }, [assistantRequest?.nonce]);
+
+  const activeRevisionTt: number | undefined =
+    assistantRequest?.revisionItemTt ?? undefined;
+
   const revise = (s: string) => {
     set(s);
     tab(false);
@@ -155,12 +184,33 @@ function Chat() {
       p={p}
       last={latest(proposals.data || [])}
       revise={revise}
+      revisionItemTt={activeRevisionTt}
+      onApplied={() => {
+        if (activeRevisionTt != null && clearAssistantRequest) {
+          clearAssistantRequest();
+        }
+      }}
     />
   );
   return (
     <>
       <button onClick={() => tab(false)}>Hội thoại</button>
       <button onClick={() => tab(true)}>Lịch sử đề xuất</button>
+      {activeRevisionTt != null && (
+        <div className="my-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-900 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Đang xử lý góp ý <strong>BM-04 mục #{activeRevisionTt}</strong> — khi
+            áp dụng đề xuất, hệ thống sẽ tự điền giải trình vào BM-04.
+          </span>
+          <button
+            type="button"
+            onClick={() => clearAssistantRequest?.()}
+            className="text-xs"
+          >
+            Bỏ gắn mục BM-04
+          </button>
+        </div>
+      )}
       {history ? (
         <Load q={proposals}>
           {(list) => (list.length ? list.map(card) : "Chưa có đề xuất")}
@@ -262,7 +312,10 @@ function Chat() {
   );
 }
 export default function Drawer() {
-  const [open, set] = useState(false);
+  const { drawerOpen, setDrawerOpen } = useApp();
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = setDrawerOpen ? !!drawerOpen : localOpen;
+  const set = setDrawerOpen || setLocalOpen;
   return (
     <>
       <button className="primary" onClick={() => set(true)}>

@@ -1,6 +1,7 @@
 """Acceptance workflow service for BM-NHCHT-02, BM-NHCHT-03, and BM-NHCHT-04 (SPEC N5, N8, Q-008, ADR-008)."""
 
-from typing import List, Optional
+import re
+from typing import Dict, List, Optional, Set
 from sqlalchemy.orm import Session
 
 from app.core.errors import AQBBException, EntityNotFoundException
@@ -13,6 +14,7 @@ from app.models.acceptance import (
 from app.models.council import CouncilModel
 from app.models.course import CourseModel
 from app.models.proposal import AuditLogModel, EditProposalModel
+from app.models.question import QuestionModel
 from app.models.user import UserModel
 from app.schemas.acceptance import (
     CouncilMinutesBM03,
@@ -618,11 +620,67 @@ def _split_feedback_lines(text: str) -> List[str]:
     return lines
 
 
+_QUESTION_CODE_RE = re.compile(r"\bC\d+-[1-6]-\d{3,}\b", flags=re.IGNORECASE)
+
+
+def _extract_question_codes(text: str, valid_codes: Optional[Set[str]] = None) -> List[str]:
+    """Trích xuất danh sách mã câu hỏi (C[m]-[bloom]-[seq]) xuất hiện trong nội dung góp ý."""
+    found: List[str] = []
+    for match in _QUESTION_CODE_RE.findall(text or ""):
+        code = match.upper()
+        if valid_codes and code not in valid_codes:
+            # Nếu học phần đã có danh sách mã, ưu tiên giữ mã hợp lệ chuẩn hoặc khớp chính xác
+            pass
+        if code not in found:
+            found.append(code)
+    if valid_codes:
+        matched_in_course = [c for c in found if c in valid_codes]
+        if matched_in_course:
+            return matched_in_course
+    return found
+
+
+def _extract_proposal_question_codes(prop: EditProposalModel) -> List[str]:
+    """Lấy danh sách mã câu hỏi bị tác động từ diff của EditProposal."""
+    diff = prop.diff if isinstance(prop.diff, dict) else {}
+    codes: List[str] = []
+    for qd in diff.get("cau_hoi") or []:
+        if isinstance(qd, dict):
+            ma = str(qd.get("ma") or "").strip().upper()
+            if ma and ma not in codes:
+                codes.append(ma)
+    return codes
+
+
+def _build_proposal_explanation_line(prop: EditProposalModel) -> str:
+    """Sinh câu giải trình súc tích tiếng Việt từ thông tin thực tế của EditProposal đã áp dụng."""
+    diff = prop.diff if isinstance(prop.diff, dict) else {}
+    q_codes = _extract_proposal_question_codes(prop)
+    m_changes = diff.get("ma_tran") or []
+    parts: List[str] = []
+    if q_codes:
+        parts.append(f"câu hỏi {', '.join(q_codes[:8])}" + ("..." if len(q_codes) > 8 else ""))
+    if m_changes:
+        parts.append(f"{len(m_changes)} ô ma trận")
+    scope_desc = f" ({'; '.join(parts)})" if parts else ""
+    return f"Đã tiếp thu và áp dụng chỉnh sửa theo đề xuất AI {prop.id}: {prop.lenh_goc}{scope_desc}."
+
+
+def _merge_unique(first: List[str], second: List[str]) -> List[str]:
+    out: List[str] = []
+    for val in list(first or []) + list(second or []):
+        s = str(val).strip()
+        if s and s not in out:
+            out.append(s)
+    return out
+
+
 def init_revision_report_from_reviews(
     course_id: int,
     current_user: UserModel,
     db: Session,
 ) -> RevisionReportBM04:
+    """Tổng hợp góp ý từ BM-02 Mục 4, BM-03 Mục 8 và EditProposal theo chế độ gộp bảo toàn giải trình cũ."""
     _ensure_course(course_id, db)
     report = db.query(RevisionReportBM04Model).filter_by(course_id=course_id).first()
     if report and report.trang_thai_duyet == "approved" and current_user.role != "admin":
@@ -632,9 +690,70 @@ def init_revision_report_from_reviews(
             status_code=409,
         )
 
+    valid_codes: Set[str] = {
+        str(r[0]).upper()
+        for r in db.query(QuestionModel.ma).filter_by(course_id=course_id).all()
+        if r and r[0]
+    }
+
+    # Lập chỉ mục các dòng đã có để bảo toàn giải trình, ghi chú và liên kết proposal khi đồng bộ lại
+    existing_items_raw = list(report.items or []) if report else []
+    existing_by_key: Dict[str, Dict[str, object]] = {}
+    for old in existing_items_raw:
+        if not isinstance(old, dict):
+            continue
+        k = str(old.get("y_kien_hoi_dong") or "").strip().lower()
+        if k and k not in existing_by_key:
+            existing_by_key[k] = dict(old)
+
+    def _build_merged_item(
+        y_kien: str,
+        default_giai_trinh: str,
+        default_ghi_chu: str,
+        detected_codes: List[str],
+        default_linked_proposals: Optional[List[str]] = None,
+        default_status: str = "open",
+    ) -> Dict[str, object]:
+        k = y_kien.strip().lower()
+        prev = existing_by_key.get(k)
+        if prev:
+            prev_gt = str(prev.get("y_kien_giai_trinh") or "")
+            prev_gc = str(prev.get("ghi_chu") or "")
+            prev_codes = list(prev.get("related_question_mas") or [])
+            prev_props = list(prev.get("linked_proposal_ids") or [])
+            prev_status = str(prev.get("status") or "")
+            giai_trinh = prev_gt if prev_gt.strip() else default_giai_trinh
+            ghi_chu = prev_gc if prev_gc.strip() else default_ghi_chu
+            merged_codes = _merge_unique(prev_codes, detected_codes)
+            merged_props = _merge_unique(prev_props, default_linked_proposals or [])
+            if prev_status in {"open", "in_progress", "resolved"}:
+                st = prev_status
+            else:
+                st = "resolved" if giai_trinh.strip() else default_status
+            if st == "open" and giai_trinh.strip():
+                st = "resolved"
+            return {
+                "tt": 0,
+                "y_kien_hoi_dong": y_kien,
+                "y_kien_giai_trinh": giai_trinh,
+                "ghi_chu": ghi_chu,
+                "related_question_mas": merged_codes,
+                "linked_proposal_ids": merged_props,
+                "status": st,
+            }
+        st = "resolved" if default_giai_trinh.strip() and default_status == "open" else default_status
+        return {
+            "tt": 0,
+            "y_kien_hoi_dong": y_kien,
+            "y_kien_giai_trinh": default_giai_trinh,
+            "ghi_chu": default_ghi_chu,
+            "related_question_mas": detected_codes,
+            "linked_proposal_ids": list(default_linked_proposals or []),
+            "status": st,
+        }
+
     items: List[Dict[str, object]] = []
-    seen_keys = set()
-    idx = 1
+    seen_keys: Set[str] = set()
 
     # 1. Tổng hợp góp ý từ BM-02 Mục 4 (chỉ các phiếu đã nộp)
     submitted_reviews = (
@@ -646,34 +765,45 @@ def init_revision_report_from_reviews(
     for rev in submitted_reviews:
         for line in _split_feedback_lines(rev.noi_dung_chinh_sua):
             y_kien = f"[{rev.reviewer_role_label} - {rev.reviewer_name}] {line}"
-            key = y_kien.lower()
+            key = y_kien.strip().lower()
             if key not in seen_keys:
                 seen_keys.add(key)
-                items.append({
-                    "tt": idx,
-                    "y_kien_hoi_dong": y_kien,
-                    "y_kien_giai_trinh": "",
-                    "ghi_chu": f"BM-02 #{rev.id}",
-                })
-                idx += 1
+                codes = _extract_question_codes(line, valid_codes)
+                items.append(
+                    _build_merged_item(
+                        y_kien=y_kien,
+                        default_giai_trinh="",
+                        default_ghi_chu=f"BM-02 #{rev.id}",
+                        detected_codes=codes,
+                        default_status="open",
+                    )
+                )
 
     # 2. Tổng hợp góp ý từ BM-03 Mục 8
     minutes = db.query(CouncilMinutesBM03Model).filter_by(course_id=course_id).first()
     if minutes and (minutes.noi_dung_chinh_sua or "").strip():
         for line in _split_feedback_lines(minutes.noi_dung_chinh_sua):
             y_kien = f"[Biên bản Hội đồng] {line}"
-            key = y_kien.lower()
+            key = y_kien.strip().lower()
             if key not in seen_keys:
                 seen_keys.add(key)
-                items.append({
-                    "tt": idx,
-                    "y_kien_hoi_dong": y_kien,
-                    "y_kien_giai_trinh": "",
-                    "ghi_chu": "BM-03 Mục 8",
-                })
-                idx += 1
+                codes = _extract_question_codes(line, valid_codes)
+                items.append(
+                    _build_merged_item(
+                        y_kien=y_kien,
+                        default_giai_trinh="",
+                        default_ghi_chu="BM-03 Mục 8",
+                        detected_codes=codes,
+                        default_status="open",
+                    )
+                )
 
-    # 3. Tóm tắt các EditProposal đã áp dụng hoặc đang chờ áp dụng
+    # 3. Tóm tắt các EditProposal đã áp dụng hoặc đang chờ áp dụng (chỉ bổ sung nếu chưa gắn vào 1 dòng góp ý)
+    already_linked_props: Set[str] = set()
+    for it in items:
+        for pid in it.get("linked_proposal_ids") or []:
+            already_linked_props.add(str(pid))
+
     proposals = (
         db.query(EditProposalModel)
         .filter(
@@ -684,19 +814,63 @@ def init_revision_report_from_reviews(
         .all()
     )
     for prop in proposals:
+        if prop.id in already_linked_props:
+            continue
+        y_kien = f"[Đề xuất AI - {prop.pham_vi}] {prop.lenh_goc}"
+        key = y_kien.strip().lower()
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
         status_label = "Đã áp dụng" if prop.trang_thai == "applied" else "Đang chờ xác nhận"
         summary_giai_trinh = (
             f"{status_label}: {prop.lenh_goc} ({prop.affected_question_count} câu hỏi bị ảnh hưởng)"
             if prop.trang_thai == "applied"
             else f"Đề xuất chỉnh sửa đang chờ xác nhận áp dụng ({prop.affected_question_count} câu hỏi)"
         )
-        items.append({
-            "tt": idx,
-            "y_kien_hoi_dong": f"[Đề xuất AI - {prop.pham_vi}] {prop.lenh_goc}",
-            "y_kien_giai_trinh": summary_giai_trinh,
-            "ghi_chu": f"Proposal {prop.id} ({prop.trang_thai})",
-        })
-        idx += 1
+        prop_codes = _extract_proposal_question_codes(prop)
+        items.append(
+            _build_merged_item(
+                y_kien=y_kien,
+                default_giai_trinh=summary_giai_trinh,
+                default_ghi_chu=f"Proposal {prop.id} ({prop.trang_thai})",
+                detected_codes=prop_codes,
+                default_linked_proposals=[prop.id],
+                default_status="resolved" if prop.trang_thai == "applied" else "in_progress",
+            )
+        )
+
+    # 4. Bảo toàn các dòng giảng viên tự thêm thủ công trước đó
+    for old in existing_items_raw:
+        if not isinstance(old, dict):
+            continue
+        y_kien = str(old.get("y_kien_hoi_dong") or "").strip()
+        if not y_kien:
+            continue
+        key = y_kien.lower()
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        giai_trinh = str(old.get("y_kien_giai_trinh") or "")
+        st = str(old.get("status") or ("resolved" if giai_trinh.strip() else "open"))
+        if st not in {"open", "in_progress", "resolved"}:
+            st = "resolved" if giai_trinh.strip() else "open"
+        items.append(
+            {
+                "tt": 0,
+                "y_kien_hoi_dong": y_kien,
+                "y_kien_giai_trinh": giai_trinh,
+                "ghi_chu": str(old.get("ghi_chu") or ""),
+                "related_question_mas": _merge_unique(
+                    list(old.get("related_question_mas") or []),
+                    _extract_question_codes(y_kien, valid_codes),
+                ),
+                "linked_proposal_ids": list(old.get("linked_proposal_ids") or []),
+                "status": st,
+            }
+        )
+
+    for idx, it in enumerate(items, 1):
+        it["tt"] = idx
 
     if not report:
         report = RevisionReportBM04Model(
@@ -717,7 +891,7 @@ def init_revision_report_from_reviews(
             entity_type="acceptance_bm04",
             entity_id=str(report.id),
             action="init_bm04_from_reviews",
-            after_state={"items_count": len(items)},
+            after_state={"items_count": len(items), "preserved_existing": len(existing_items_raw)},
             user_id=current_user.username,
         )
     )
@@ -746,10 +920,20 @@ def update_revision_report(
             status_code=409,
         )
 
+    valid_codes: Set[str] = {
+        str(r[0]).upper()
+        for r in db.query(QuestionModel.ma).filter_by(course_id=course_id).all()
+        if r and r[0]
+    }
+
     normalized_items = []
     for idx, item in enumerate(req.items, 1):
         d = item.model_dump()
         d["tt"] = idx
+        detected = _extract_question_codes(d.get("y_kien_hoi_dong", ""), valid_codes)
+        d["related_question_mas"] = _merge_unique(d.get("related_question_mas") or [], detected)
+        if d.get("status") == "open" and (d.get("y_kien_giai_trinh") or "").strip():
+            d["status"] = "resolved"
         normalized_items.append(d)
 
     report.items = normalized_items
@@ -769,6 +953,126 @@ def update_revision_report(
     db.commit()
     db.refresh(report)
     return _revision_to_schema(report)
+
+
+def link_proposal_to_revision_item(
+    course_id: int,
+    item_tt: int,
+    proposal_id: str,
+    current_user: UserModel,
+    db: Session,
+    auto_fill_explanation: bool = True,
+) -> RevisionReportBM04:
+    """Gắn 1 EditProposal (đã áp dụng hoặc chờ duyệt) vào dòng góp ý BM-04 và tự điền giải trình."""
+    _ensure_course(course_id, db)
+    report = db.query(RevisionReportBM04Model).filter_by(course_id=course_id).first()
+    if not report:
+        raise EntityNotFoundException("Báo cáo chỉnh sửa BM-04", str(course_id))
+
+    if report.trang_thai_duyet == "approved" and current_user.role != "admin":
+        raise AQBBException(
+            code="REVISION_REPORT_APPROVED",
+            message="Báo cáo chỉnh sửa BM-04 đã được phê duyệt, không thể cập nhật liên kết.",
+            status_code=409,
+        )
+
+    prop = db.query(EditProposalModel).filter_by(id=proposal_id, course_id=course_id).first()
+    if not prop:
+        raise EntityNotFoundException("Bản đề xuất", proposal_id)
+
+    items = [dict(it) for it in (report.items or [])]
+    target = next((it for it in items if int(it.get("tt", 0)) == int(item_tt)), None)
+    if target is None:
+        raise EntityNotFoundException("Mục góp ý BM-04", str(item_tt))
+
+    target["linked_proposal_ids"] = _merge_unique(list(target.get("linked_proposal_ids") or []), [prop.id])
+    target["related_question_mas"] = _merge_unique(
+        list(target.get("related_question_mas") or []),
+        _extract_proposal_question_codes(prop),
+    )
+
+    if prop.trang_thai == "applied":
+        target["status"] = "resolved"
+        if auto_fill_explanation:
+            summary_line = _build_proposal_explanation_line(prop)
+            existing_gt = str(target.get("y_kien_giai_trinh") or "").strip()
+            if prop.id not in existing_gt:
+                target["y_kien_giai_trinh"] = f"{existing_gt}\n{summary_line}".strip() if existing_gt else summary_line
+            existing_gc = str(target.get("ghi_chu") or "").strip()
+            tag = f"Proposal {prop.id}"
+            if tag not in existing_gc:
+                target["ghi_chu"] = f"{existing_gc} | {tag}".strip(" |") if existing_gc else tag
+    elif prop.trang_thai == "pending" and target.get("status", "open") == "open":
+        target["status"] = "in_progress"
+
+    report.items = items
+    db.add(
+        AuditLogModel(
+            course_id=course_id,
+            entity_type="acceptance_bm04",
+            entity_id=str(report.id),
+            action="link_proposal_to_bm04",
+            after_state={"item_tt": item_tt, "proposal_id": prop.id, "proposal_status": prop.trang_thai},
+            user_id=current_user.username,
+        )
+    )
+    db.commit()
+    db.refresh(report)
+    return _revision_to_schema(report)
+
+
+def mark_proposal_undone_in_revision_report(
+    course_id: int,
+    proposal_id: str,
+    actor: str,
+    db: Session,
+) -> None:
+    """Cập nhật trạng thái dòng góp ý BM-04 khi một EditProposal đã gắn kết bị hoàn tác (LIFO Undo)."""
+    report = db.query(RevisionReportBM04Model).filter_by(course_id=course_id).first()
+    if not report or report.trang_thai_duyet == "approved":
+        return
+
+    items = [dict(it) for it in (report.items or [])]
+    changed = False
+    for it in items:
+        linked = list(it.get("linked_proposal_ids") or [])
+        if proposal_id not in linked:
+            continue
+        changed = True
+        undo_note = f"(Đã hoàn tác Proposal {proposal_id})"
+        existing_gc = str(it.get("ghi_chu") or "").strip()
+        if undo_note not in existing_gc:
+            it["ghi_chu"] = f"{existing_gc} {undo_note}".strip()
+
+        other_ids = [pid for pid in linked if pid != proposal_id]
+        has_other_applied = False
+        if other_ids:
+            has_other_applied = (
+                db.query(EditProposalModel)
+                .filter(
+                    EditProposalModel.course_id == course_id,
+                    EditProposalModel.id.in_(other_ids),
+                    EditProposalModel.trang_thai == "applied",
+                )
+                .first()
+                is not None
+            )
+        if not has_other_applied:
+            it["status"] = "open"
+
+    if changed:
+        report.items = items
+        db.add(
+            AuditLogModel(
+                course_id=course_id,
+                entity_type="acceptance_bm04",
+                entity_id=str(report.id),
+                action="mark_proposal_undone_in_bm04",
+                after_state={"proposal_id": proposal_id},
+                user_id=actor,
+            )
+        )
+        db.commit()
 
 
 def approve_revision_report(

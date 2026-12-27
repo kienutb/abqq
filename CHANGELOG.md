@@ -2,6 +2,10 @@
 
 ## Chưa phát hành
 
+- **Luồng khép kín chỉnh sửa sau ý kiến thẩm định Hội đồng (`BM-02/BM-03 -> BM-04 <-> AI EditProposal`):**
+  - Mở rộng `RevisionItemBM04` thêm `related_question_mas`, `linked_proposal_ids`, `status` (`open`/`in_progress`/`resolved`), nâng cấp `POST /acceptance/revision-report/init-from-reviews` sang chế độ gộp bảo toàn giải trình cũ và tự trích xuất mã câu hỏi `C#-#-###`.
+  - Bổ sung `POST /acceptance/revision-report/link-proposal` và mở rộng `ApplyProposalRequest.revision_item_tt` để tự động gắn kết, điền giải trình BM-04 khi áp dụng đề xuất AI và tự mở lại trạng thái khi hoàn tác LIFO.
+  - Nâng cấp tab **BM-04 · Giải trình** (`Council.tsx`) và `AgentChatDrawer.tsx` hỗ trợ chip nhảy thẳng sang Ngân hàng câu hỏi, nút **Nhờ AI đề xuất sửa** mở sẵn khung chat với ngữ cảnh mục BM-04, và nút **Gắn Proposal** trực tiếp; bổ sung kiểm thử `tests/test_post_review_revision.py` và Vitest.
 - **Hoàn tất Nghiệm thu Hard Gates 1 & 2 và Phát hành AQBB v2 lên `main`:**
   - Vá lỗi batch `gemini-embedding-2` trên `google-genai 3.12.0` (`app/services/material/embeddings.py` bọc từng chuỗi bằng `types.Content`) kèm test hồi quy (`tests/test_material_rag.py`), nâng bộ kiểm thử lên **181/181 pytest + 14/14 Vitest**.
   - Nghiệm thu thực tế **Hard Gate 1 (Live Gemini API E2E 3-key pool trên `NLHDH.docx` & `KTDT-DTS.pdf`)** và **Hard Gate 2 (Docker multi-stage `aqbb:v2` `776MB` + smoke test cổng `9000`)** đều PASS 100%.

@@ -4,6 +4,17 @@
       "confirm_large_batch": {
         "type": "boolean",
         "default": false
+      },
+      "revision_item_tt": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
       }
     },
     "type": "object",
@@ -2132,6 +2143,28 @@
     "type": "object",
     "title": "HTTPValidationError"
   },
+  "LinkProposalToRevisionRequest": {
+    "properties": {
+      "item_tt": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "proposal_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "auto_fill_explanation": {
+        "type": "boolean",
+        "default": true
+      }
+    },
+    "type": "object",
+    "required": [
+      "item_tt",
+      "proposal_id"
+    ],
+    "title": "LinkProposalToRevisionRequest"
+  },
   "LoginRequest": {
     "properties": {
       "username": {
@@ -3404,6 +3437,27 @@
       "ghi_chu": {
         "type": "string",
         "default": ""
+      },
+      "related_question_mas": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "linked_proposal_ids": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "open",
+          "in_progress",
+          "resolved"
+        ],
+        "default": "open"
       }
     },
     "type": "object",

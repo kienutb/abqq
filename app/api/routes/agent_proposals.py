@@ -127,9 +127,11 @@ async def apply_proposal_endpoint(
         raise EntityNotFoundException("Bản đề xuất", proposal_id)
 
     confirm_large_batch = bool(req.confirm_large_batch) if req is not None else False
+    revision_item_tt = req.revision_item_tt if req is not None else None
     conv_id = _find_proposal_conversation_id(course_id, proposal_id, db)
+    applied_result: Optional[EditProposal] = None
     if conv_id:
-        resumed = await resume_proposal_in_graph(
+        applied_result = await resume_proposal_in_graph(
             course_id=course_id,
             conversation_id=conv_id,
             proposal_id=proposal_id,
@@ -138,16 +140,29 @@ async def apply_proposal_endpoint(
             db=db,
             confirm_large_batch=confirm_large_batch,
         )
-        if resumed is not None:
-            return resumed
 
-    return await apply_proposal_async(
-        proposal_id=proposal_id,
-        db=db,
-        user_id=current_user.username,
-        course_id=course_id,
-        confirm_large_batch=confirm_large_batch,
-    )
+    if applied_result is None:
+        applied_result = await apply_proposal_async(
+            proposal_id=proposal_id,
+            db=db,
+            user_id=current_user.username,
+            course_id=course_id,
+            confirm_large_batch=confirm_large_batch,
+        )
+
+    if revision_item_tt is not None:
+        from app.services.acceptance.service import link_proposal_to_revision_item
+
+        link_proposal_to_revision_item(
+            course_id=course_id,
+            item_tt=revision_item_tt,
+            proposal_id=proposal_id,
+            current_user=current_user,
+            db=db,
+            auto_fill_explanation=True,
+        )
+
+    return applied_result
 
 
 @router.post("/{proposal_id}/reject", response_model=EditProposal, status_code=status.HTTP_200_OK)
@@ -191,9 +206,18 @@ async def undo_proposal_endpoint(
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """Hoàn tác một đề xuất đã áp dụng theo thứ tự LIFO dựa trên applied_at (SPEC N23)."""
-    return undo_proposal(
+    result = undo_proposal(
         course_id=course_id,
         proposal_id=proposal_id,
         db=db,
         user_id=current_user.username,
     )
+    from app.services.acceptance.service import mark_proposal_undone_in_revision_report
+
+    mark_proposal_undone_in_revision_report(
+        course_id=course_id,
+        proposal_id=proposal_id,
+        actor=current_user.username,
+        db=db,
+    )
+    return result

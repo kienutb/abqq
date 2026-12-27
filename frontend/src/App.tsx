@@ -284,9 +284,21 @@ function Course() {
   const [selected, save] = useState<string[]>(() =>
     JSON.parse(sessionStorage.getItem(selectionKey) || "[]"),
   );
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [assistantRequest, setAssistantRequest] = useState<Row | null>(null);
   function select(codes: string[]) {
     save(codes);
     sessionStorage.setItem(selectionKey, JSON.stringify(codes));
+  }
+  function openAssistant(req: Row) {
+    if (Array.isArray(req.questionMas) && req.questionMas.length > 0) {
+      select(req.questionMas);
+    }
+    setAssistantRequest({ ...req, nonce: Date.now() });
+    setDrawerOpen(true);
+  }
+  function clearAssistantRequest() {
+    setAssistantRequest(null);
   }
   if (!Object.prototype.hasOwnProperty.call(pages, page))
     return <Navigate to={base + "/syllabus"} replace />;
@@ -301,6 +313,11 @@ function Course() {
             state,
             selected,
             select,
+            drawerOpen,
+            setDrawerOpen,
+            assistantRequest,
+            openAssistant,
+            clearAssistantRequest,
             page,
             roles: state.my_course_roles || [],
           }}

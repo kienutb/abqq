@@ -66,8 +66,13 @@ class EditProposal(BaseSchema):
 
 
 class ApplyProposalRequest(BaseSchema):
-    """Payload xác nhận áp dụng đề xuất (hỗ trợ xác nhận lớp 2 N19)."""
+    """Payload xác nhận áp dụng đề xuất (hỗ trợ xác nhận lớp 2 N19 và tự gắn giải trình BM-04)."""
     confirm_large_batch: bool = Field(default=False)
+    revision_item_tt: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description="Số thứ tự mục góp ý BM-NHCHT-04 cần tự động gắn kết và điền giải trình sau khi áp dụng",
+    )
 
 
 class CreateProposalRequest(BaseSchema):

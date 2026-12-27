@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 from pydantic import Field
 from app.schemas.common import BaseSchema
 
@@ -130,11 +130,14 @@ class CouncilMinutesUpdateRequest(BaseSchema):
 
 
 class RevisionItemBM04(BaseSchema):
-    """Một mục góp ý và giải trình trong BM-NHCHT-04."""
+    """Một mục góp ý và giải trình trong BM-NHCHT-04 (hỗ trợ liên kết câu hỏi & EditProposal)."""
     tt: int = Field(..., ge=1)
     y_kien_hoi_dong: str
     y_kien_giai_trinh: str = ""
     ghi_chu: str = ""
+    related_question_mas: List[str] = Field(default_factory=list)
+    linked_proposal_ids: List[str] = Field(default_factory=list)
+    status: Literal["open", "in_progress", "resolved"] = "open"
 
 
 class RevisionReportBM04(BaseSchema):
@@ -151,6 +154,13 @@ class RevisionReportUpdateRequest(BaseSchema):
     """Payload cập nhật BM-NHCHT-04."""
     items: List[RevisionItemBM04] = Field(default_factory=list)
     ngay_ky: Optional[str] = None
+
+
+class LinkProposalToRevisionRequest(BaseSchema):
+    """Gắn kết 1 EditProposal vào 1 dòng góp ý BM-NHCHT-04 và tự động điền giải trình."""
+    item_tt: int = Field(..., ge=1)
+    proposal_id: str = Field(..., min_length=1)
+    auto_fill_explanation: bool = Field(default=True)
 
 
 class N13CheckItem(BaseSchema):

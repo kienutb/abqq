@@ -11,6 +11,7 @@ const server = setupServer(
   http.get("*/dashboard/stats", () => json({ summary: {}, courses: [] })),
   http.get("*/health", () => json({})),
   http.get("*/dashboard/courses/1/state", () => json({})),
+  http.get("*/proposals", () => json([])),
   http.get("*/syllabus/1", () =>
     json({ ten_hoc_phan: "Tin học", is_confirmed: true }),
   ),
@@ -416,5 +417,59 @@ it("chặn trang API Key với giảng viên và cho phép Admin cấu hình qua
     strategy: "failover",
     cooldown_sec: 60,
     max_cooldown_sec: 600,
+  });
+});
+it("BM-04 mở Trợ lý AI từ góp ý và tự gắn revision_item_tt khi áp dụng", async () => {
+  let applyPayload = "";
+  server.use(
+    http.get("*/agent/agents", () => json({ agents: [] })),
+    http.get("*/proposals", () =>
+      json([
+        {
+          id: "prop-bm04",
+          trang_thai: "pending",
+          pham_vi: "ngan_hang",
+          lenh_goc: "Sửa câu C1-1-001 theo góp ý Hội đồng",
+          affected_question_count: 1,
+          diff: { ma_tran: [], cau_hoi: [] },
+        },
+      ]),
+    ),
+    http.get("*/acceptance/revision-report", () =>
+      json({
+        id: 1,
+        course_id: 1,
+        trang_thai_duyet: "draft",
+        items: [
+          {
+            tt: 1,
+            y_kien_hoi_dong: "[Phản biện] Chỉnh sửa giải thích câu C1-1-001",
+            y_kien_giai_trinh: "",
+            ghi_chu: "BM-02 #1",
+            related_question_mas: ["C1-1-001"],
+            linked_proposal_ids: [],
+            status: "open",
+          },
+        ],
+      }),
+    ),
+    http.post("*/proposals/prop-bm04/apply", async ({ request }) => {
+      applyPayload = await request.text();
+      return json({ trang_thai: "applied" });
+    }),
+  );
+  open("/courses/1/council?tab=revision-report");
+  await screen.findByText("Câu C1-1-001");
+  fireEvent.click(screen.getByText("Nhờ AI đề xuất sửa"));
+  await screen.findByText(/Đang xử lý góp ý/);
+  expect(
+    (screen.getByLabelText("Yêu cầu") as HTMLTextAreaElement).value,
+  ).toContain("C1-1-001");
+  fireEvent.click(screen.getByText("Lịch sử đề xuất"));
+  fireEvent.click(await screen.findByText("Áp dụng"));
+  await screen.findByText("Thao tác thành công");
+  expect(JSON.parse(applyPayload)).toEqual({
+    confirm_large_batch: false,
+    revision_item_tt: 1,
   });
 });

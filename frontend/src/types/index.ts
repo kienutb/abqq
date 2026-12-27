@@ -2140,6 +2140,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{course_id}/acceptance/revision-report/link-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Proposal To Bm04 Endpoint
+         * @description Gắn kết một EditProposal vào dòng góp ý BM-NHCHT-04 và tự động điền nội dung giải trình.
+         */
+        post: operations["link_proposal_to_bm04_endpoint_api_v1_courses__course_id__acceptance_revision_report_link_proposal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{course_id}/acceptance/revision-report/approve": {
         parameters: {
             query?: never;
@@ -2186,7 +2206,7 @@ export interface components {
     schemas: {
         /**
          * ApplyProposalRequest
-         * @description Payload xác nhận áp dụng đề xuất (hỗ trợ xác nhận lớp 2 N19).
+         * @description Payload xác nhận áp dụng đề xuất (hỗ trợ xác nhận lớp 2 N19 và tự gắn giải trình BM-04).
          */
         ApplyProposalRequest: {
             /**
@@ -2194,6 +2214,11 @@ export interface components {
              * @default false
              */
             confirm_large_batch: boolean;
+            /**
+             * Revision Item Tt
+             * @description Số thứ tự mục góp ý BM-NHCHT-04 cần tự động gắn kết và điền giải trình sau khi áp dụng
+             */
+            revision_item_tt?: number | null;
         };
         /**
          * AuditLogItem
@@ -3528,6 +3553,21 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * LinkProposalToRevisionRequest
+         * @description Gắn kết 1 EditProposal vào 1 dòng góp ý BM-NHCHT-04 và tự động điền giải trình.
+         */
+        LinkProposalToRevisionRequest: {
+            /** Item Tt */
+            item_tt: number;
+            /** Proposal Id */
+            proposal_id: string;
+            /**
+             * Auto Fill Explanation
+             * @default true
+             */
+            auto_fill_explanation: boolean;
+        };
+        /**
          * LoginRequest
          * @description Payload đăng nhập.
          */
@@ -4360,7 +4400,7 @@ export interface components {
         RevisionApprovalStatusBM04: "draft" | "submitted" | "approved";
         /**
          * RevisionItemBM04
-         * @description Một mục góp ý và giải trình trong BM-NHCHT-04.
+         * @description Một mục góp ý và giải trình trong BM-NHCHT-04 (hỗ trợ liên kết câu hỏi & EditProposal).
          */
         RevisionItemBM04: {
             /** Tt */
@@ -4377,6 +4417,16 @@ export interface components {
              * @default
              */
             ghi_chu: string;
+            /** Related Question Mas */
+            related_question_mas?: string[];
+            /** Linked Proposal Ids */
+            linked_proposal_ids?: string[];
+            /**
+             * Status
+             * @default open
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "resolved";
         };
         /**
          * RevisionReportBM04
@@ -8772,6 +8822,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionReportBM04"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_proposal_to_bm04_endpoint_api_v1_courses__course_id__acceptance_revision_report_link_proposal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkProposalToRevisionRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
