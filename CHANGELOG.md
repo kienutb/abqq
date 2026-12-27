@@ -2,6 +2,10 @@
 
 ## Chưa phát hành
 
+- **Hoàn tất Nghiệm thu Hard Gates 1 & 2 và Phát hành AQBB v2 lên `main`:**
+  - Vá lỗi batch `gemini-embedding-2` trên `google-genai 3.12.0` (`app/services/material/embeddings.py` bọc từng chuỗi bằng `types.Content`) kèm test hồi quy (`tests/test_material_rag.py`), nâng bộ kiểm thử lên **181/181 pytest + 14/14 Vitest**.
+  - Nghiệm thu thực tế **Hard Gate 1 (Live Gemini API E2E 3-key pool trên `NLHDH.docx` & `KTDT-DTS.pdf`)** và **Hard Gate 2 (Docker multi-stage `aqbb:v2` `776MB` + smoke test cổng `9000`)** đều PASS 100%.
+  - Bổ sung tự động chạy `alembic upgrade head` vào `run.bat`, đồng bộ toàn bộ hồ sơ nghiệm thu (`ACCEPTANCE_REPORT.md`, `IMPLEMENTATION_STATUS.md`, `PLAN.md`, `HANDOFF.md`) và merge phát hành vào `main`.
 - **Quay vòng nhiều Gemini API Key & Giao diện Quản trị Admin (`/admin/llm-keys`):**
   - Xây dựng bộ điều phối `GeminiKeyPool` thread-safe trong `app/core/llm_client.py` (hỗ trợ `round_robin` / `failover`, cooldown exponential khi `429`, đánh dấu `invalid` khi `401/403`, ưu tiên xoay key khỏe trên cùng model trước khi hạ cấp model, key affinity cho Gemini File API `extractors.py` và embedding `embeddings.py`).
   - Thêm mã hóa Fernet tại nghỉ (`app/core/crypto.py`), bảng `gemini_api_keys` & `system_settings` kèm Alembic migration `0003_gemini_api_keys`, mở rộng `SecretMaskingFilter` che toàn bộ danh sách key trong pool, và nâng cấp `/api/v1/health` báo cáo số key sẵn sàng.

@@ -53,10 +53,11 @@ if not defined PYTHON_CMD (
 
 echo [INFO] Python: %PYTHON_CMD%
 
-REM 2. Chuan bi thu muc du lieu
+REM 2. Chuan bi thu muc du lieu & cap nhat schema DB (Alembic)
 if not exist "%PROJECT_DIR%\data" mkdir "%PROJECT_DIR%\data" >nul 2>&1
 if not exist "%PROJECT_DIR%\data\uploads" mkdir "%PROJECT_DIR%\data\uploads" >nul 2>&1
 if not exist "%PROJECT_DIR%\data\banks" mkdir "%PROJECT_DIR%\data\banks" >nul 2>&1
+"%PYTHON_CMD%" -m alembic upgrade head >nul 2>&1
 
 REM 3. Kiem tra neu cong da duoc su dung
 netstat -ano | findstr /r /c:"127\.0\.0\.1:%PORT% .*LISTENING" /c:":%PORT% .*LISTENING" >nul 2>&1

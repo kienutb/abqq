@@ -1,8 +1,8 @@
 # Bàn giao AQBB
 
-- **Phiên Antigravity:** Hoàn tất tích hợp **Wave 4** + Multi-API-Key Pool + Nghiệm thu **Hard Gates 1 & 2 (PASS)**
-- **Nhánh hiện tại:** `chore/multi-machine` (cục bộ, bản vá mới chưa push remote)
-- **Môi trường Python chuẩn:** `D:\.venvs\aqbb\Scripts\python.exe` (Python `3.13.x`, cache `D:\.uv-cache`; không tạo `.venv` mới trong repo)
+- **Phiên Antigravity:** Hoàn tất toàn trình **AQBB v2 (Waves 0–4 + Multi-API-Key Pool + Hard Gates 1 & 2 PASS)** — Đã phát hành lên `main`
+- **Nhánh hiện tại:** `main` (đồng bộ từ `chore/multi-machine`, đã push lên `origin/main` và `origin/chore/multi-machine`)
+- **Môi trường Python chuẩn:** `D:\.venvs\aqbb\Scripts\python.exe` (Python `3.13.18`, cache `D:\.uv-cache`; không tạo `.venv` mới trong repo)
 
 ---
 
@@ -45,4 +45,4 @@
 - Khởi động hệ thống trọn bộ (Backend FastAPI + React SPA `frontend/dist` trên cổng `9000`): chạy `.\run.bat`.
 - Cấu hình nhiều Gemini API key để quay vòng tự động: điền `GEMINI_API_KEYS=key1,key2,...` trong `.env` **hoặc** đăng nhập quyền `admin` vào trang **API Key** (`/admin/llm-keys`) để thêm đơn/nhập hàng loạt (mã hóa Fernet trong SQLite), kiểm tra kết nối và chọn chiến lược `round_robin` / `failover`.
 - Chạy kiểm thử toàn hệ thống offline: chạy `.\test.bat` (React `tsc && vite build` + `14/14` Vitest + `181/181` Python pytest).
-- Nhớ đồng bộ hoặc dọn worktree `D:\coding\aqbb\.worktrees\codex-ui` sau khi chốt phát hành nếu không cần chỉnh sửa UI song song nữa.
+- Worktree tạm `D:\coding\aqbb\.worktrees\codex-ui` đã được dọn sạch sau khi merge hoàn tất.

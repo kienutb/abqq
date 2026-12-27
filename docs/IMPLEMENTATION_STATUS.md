@@ -4,13 +4,15 @@ Tài liệu này theo dõi tiến độ chi tiết từng giai đoạn phát tri
 
 ---
 
-## Kết quả sau Wave 4 (26/12/2026 — Tích hợp AQBB v2)
+## Kết quả sau Wave 4 & Nghiệm thu Toàn trình (27/12/2026 — Phát hành AQBB v2)
 
 Theo dõi ưu tiên tại [PLAN.md](../PLAN.md) và biên bản nghiệm thu chi tiết tại [ACCEPTANCE_REPORT.md](ACCEPTANCE_REPORT.md).
 
-- **Backend (Waves 0–3):** Đã hoàn tất 100% trên `D:\.venvs\aqbb` (Python `3.13.18`), Alembic 19 bảng (`foreign_keys=ON`, `WAL`), chuỗi model Gemini Q-009 (`gemini-helium`, `gemini-3.5-flash-lite`, `gemini-embedding-2`), Auth/RBAC/CSRF, FAISS RAG, Critic fail-closed, LangGraph `AsyncSqliteSaver` + `interrupt()` + LIFO Undo, và `docxtpl` `BM-NHCHT-01..04` (metadata `"Phan Trung Kiên"`, cột `"Loại câu"` trống `""`). Đạt **173/173 pytest** và **105/105** endpoint khớp `docs/API_CONTRACT.md` / `docs/openapi.json`.
-- **Frontend SPA v2 & Tích hợp (Wave 3–4):** Nhánh `feat/codex/ui-v2` (`2335035`) qua review chéo read-only (`0 BLOCKER`, `0 HIGH`) và đã merge vào `chore/multi-machine` (`8d1e488`). Đã gỡ bỏ `static/index.html`, chuyển `app/main.py` phục vụ trực tiếp `frontend/dist`, nâng cấp `Dockerfile` multi-stage Node 22 + Python 3.13. Đạt **13/13 Vitest**, `tsc && vite build` sạch, live local Uvicorn smoke test (`200 OK` `/api/v1/health` + SPA fallback), và E2E xuất trọn bộ 6 `.docx`/học phần chuẩn metadata trên 2 đề cương thật (`NLHDH.docx`, `KTDT-DTS.pdf`).
-- **2 Hard Gate môi trường còn chờ (`PENDING_ENV`):** Chạy live Gemini API E2E thật (khi điền `GEMINI_API_KEY` vào `.env`) và build + smoke test Docker container (trên máy có Docker Desktop / Docker Engine).
+- **Backend (Waves 0–3 + Multi-API-Key Pool):** Đã hoàn tất 100% trên `D:\.venvs\aqbb` (Python `3.13.18`), Alembic 21 bảng (`0003_gemini_api_keys`, `foreign_keys=ON`, `WAL`), chuỗi model Gemini Q-009 (`gemini-helium`, `gemini-3.5-flash-lite`, `gemini-embedding-2`), quay vòng đa API key `GeminiKeyPool` mã hóa Fernet + giao diện Admin `/admin/llm-keys`, Auth/RBAC/CSRF, FAISS RAG, Critic fail-closed, LangGraph `AsyncSqliteSaver` + `interrupt()` + LIFO Undo, và `docxtpl` `BM-NHCHT-01..04` (metadata `"Phan Trung Kiên"`, cột `"Loại câu"` trống `""`). Đạt **181/181 pytest** và **106** path / **113** schema OpenAPI (phủ 105/105 endpoint của `docs/API_CONTRACT.md` + 9 endpoint quản trị API key).
+- **Frontend SPA v2 & Tích hợp (Wave 3–4):** Nhánh `feat/codex/ui-v2` (`2335035`) qua review chéo read-only (`0 BLOCKER`, `0 HIGH`) và đã merge (`8d1e488`). Đã gỡ bỏ `static/index.html`, chuyển `app/main.py` phục vụ trực tiếp `frontend/dist`, nâng cấp `Dockerfile` multi-stage Node 22 + Python 3.13. Đạt **14/14 Vitest** và `tsc && vite build` sạch.
+- **Hard Gates 1 & 2 (ĐÃ PASS — 27/12/2026, commit `7883399`):**
+  - **Hard Gate 1 (Live Gemini API E2E thật):** Chạy thực tế trên pool 3 key (`round_robin`, `0` lỗi 429) với `NLHDH.docx` (`ICT0093`) và `KTDT-DTS.pdf` (`ICT0045`): File API PDF (`11.817` ký tự / `10` bảng), `SyllabusParser` live, `gemini-embedding-2` `dim=3072` (sau bản vá `types.Content`), sinh câu hỏi live + 4 lớp Critic đạt `6/6 approved` vòng `0`, xuất đủ 12/12 `.docx` chuẩn metadata `"Phan Trung Kiên"` và `"Loại câu" = ""`.
+  - **Hard Gate 2 (Docker Build & Smoke Test):** Build thành công multi-stage image `aqbb:v2` (`776MB`), kiểm chứng container cổng `9000` (`/api/v1/health` `200 OK`, `/health` `200 OK`, React SPA `/` & `/courses/1/council` `200 OK`, `404 NOT_FOUND` đúng `ApiErrorEnvelope`).
 
 ## Kết quả sau P0.0
 

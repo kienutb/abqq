@@ -9,6 +9,6 @@
 | Wave 1 (`62e3e38`) | `AG-W1` (Auth/RBAC, Policy, Modules N17, Matrix N6) ∥ `AG-W2` (File API, FAISS RAG, Authoring, Critic, Bank, Backup) | Hoàn tất (`62e3e38`, 164/164) |
 | Wave 2 (`cfe34d0`) | `AG-W3` (LangGraph Edit Agent + Native Function Calling + LIFO Undo) ∥ `AG-W4` (Acceptance BM-02..04 + `docxtpl` BM-01..04 + metadata `"Phan Trung Kiên"`) | Hoàn tất (`cfe34d0`, 164/164) |
 | Wave 3 (`a31ade7`, `2335035`) | `AG-QA` (Full N1–N25 pytest, RBAC, bảo mật, golden DOCX BM-01..04, review chéo read-only `feat/codex/ui-v2`: `0 BLOCKER`, `0 HIGH`) ∥ `Codex UI-1..3` | Hoàn tất (`173/173` pytest, `13/13` Vitest) |
-| Wave 4 (Tích hợp cuối) | Merge `feat/codex/ui-v2` (`8d1e488`), phục vụ SPA `frontend/dist`, xóa `static/index.html`, `Dockerfile` multi-stage, Uvicorn SPA smoke test & E2E trên 2 mẫu `samples/` (offline) | **Tích hợp mã nguồn & kiểm thử cục bộ ĐẠT**; còn 2 Hard Gate môi trường chờ `GEMINI_API_KEY` & Docker (xem [CURRENT_TASK.md](CURRENT_TASK.md)) |
+| Wave 4 (Tích hợp cuối) | Merge `feat/codex/ui-v2` (`8d1e488`), phục vụ SPA `frontend/dist`, xóa `static/index.html`, `Dockerfile` multi-stage, Multi-API-Key Pool + Admin UI (`/admin/llm-keys`), Hard Gate 1 (Live Gemini API E2E) & Hard Gate 2 (Docker `aqbb:v2` smoke test) | **Hoàn tất 100% PASS** (`181/181` pytest, `14/14` Vitest, Hard Gates 1 & 2 PASS, phát hành vào `main`) |
 
 Các quyết định nghiệp vụ và kỹ thuật nằm trong [câu hỏi mở](docs/OPEN_QUESTIONS.md) và [ADR](docs/ARCHITECTURE_DECISIONS.md).

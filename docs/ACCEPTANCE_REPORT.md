@@ -3,27 +3,26 @@
 - **Dự án:** AQBB (Assessment Question Bank Builder — v2.0.0)
 - **Nhánh / Mốc tích hợp:** `chore/multi-machine` (Waves 0–4, đã merge `feat/codex/ui-v2` tại `8d1e488`)
 - **Căn cứ đánh giá:** `SPEC.md`, `AGENTS.md`, `docs/API_CONTRACT.md`, `docs/MULTI_AGENT_PLAN.md`, Quyết định 1059/QĐ-ĐHTB, Biểu mẫu `BM-NHCHT-01..04`
-- **Ngày cập nhật:** 26/12/2026
-- **Môi trường kiểm chứng:** Windows PowerShell 5.1, `D:\.venvs\aqbb` (Python `3.13.18`), Node.js + Vite 5 + Vitest 2.1.9
-- **Trạng thái tổng thể:** **ĐẠT TOÀN BỘ KIỂM CHỨNG CỤC BỘ & OFFLINE (25/25 TIÊU CHÍ N1–N25, 173/173 PYTEST, 13/13 VITEST)** · Còn **2 Hard Gate môi trường (`PENDING_ENV`)** chờ `GEMINI_API_KEY` thật trong `.env` và Docker daemon trên máy.
+- **Ngày cập nhật:** 27/12/2026
+- **Môi trường kiểm chứng:** Windows PowerShell 5.1 (`D:\.venvs\aqbb`, Python `3.13.18`, Node.js + Vite 5 + Vitest 2.1.9) & Máy Docker (Docker Engine + Live Gemini API 3-key pool)
+- **Trạng thái tổng thể:** **ĐẠT CHUẨN PHÁT HÀNH 100% (PASS — 25/25 TIÊU CHÍ N1–N25, 181/181 PYTEST, 14/14 VITEST, HARD GATES 1 & 2 PASS)**
 
 ---
 
-## 1. Tóm tắt Kết quả Kiểm chứng Thực tế (Wave 0–4)
+## 1. Tóm tắt Kết quả Kiểm chứng Thực tế (Waves 0–4 & Hard Gates 1–2)
 
 | Hạng mục Kiểm chứng | Lệnh / Phạm vi thực thi | Kết quả thực tế | Trạng thái |
 | :--- | :--- | :--- | :---: |
-| **Backend Automated Test Suite (Isolated)** | `D:\.venvs\aqbb\Scripts\python.exe scripts\test_offline.py` | **173 passed, 0 failed** (~48s, không treo kể cả `test_bank_replenish_endpoint`) | **PASS** |
-| **Backend Direct Pytest (Non-isolated)** | `D:\.venvs\aqbb\Scripts\python.exe -m pytest -q --tb=short` | **173 passed, 0 failed** (46.34s) | **PASS** |
-| **Frontend TypeScript + Vite Build** | `npm --prefix frontend run build` (`tsc && vite build`) | `0` lỗi TS, xuất `frontend/dist` (`298.46 kB`) | **PASS** |
-| **Frontend Unit/Integration Tests** | `npm --prefix frontend test` (Vitest + RTL + MSW) | **13 passed, 0 failed** (Auth/CSRF, RBAC, Syllabus, N17, Matrix reject, Critic, Bank pagination/lock, N19/LIFO, BM-02..04, N13/ZIP) | **PASS** |
+| **Backend Automated Test Suite (Isolated)** | `D:\.venvs\aqbb\Scripts\python.exe scripts\test_offline.py` | **181 passed, 0 failed** (không treo kể cả `test_bank_replenish_endpoint`) | **PASS** |
+| **Frontend TypeScript + Vite Build** | `npm --prefix frontend run build` (`tsc && vite build`) | `0` lỗi TS, xuất `frontend/dist` (`317.08 kB`) | **PASS** |
+| **Frontend Unit/Integration Tests** | `npm --prefix frontend test` (Vitest + RTL + MSW) | **14 passed, 0 failed** (Auth/CSRF, RBAC, Syllabus, N17, Matrix reject, Critic, Bank pagination/lock, N19/LIFO, BM-02..04, N13/ZIP, Admin LLM Key Rotation UI) | **PASS** |
 | **Cross-Review `feat/codex/ui-v2`** | Review read-only commit `2335035` | `0 BLOCKER`, `0 HIGH` (`1 MEDIUM` + `2 LOW` đã vá ở Wave 4) | **PASS** |
-| **Alembic Clean DB & SQLite PRAGMAs** | `alembic upgrade head` trên SQLite sạch | Tạo đủ **19 bảng**, `foreign_keys=1`, `journal_mode=wal`, `busy_timeout=5000` | **PASS** |
-| **OpenAPI Contract Parity** | Đối chiếu `app.main.app.openapi()`, `docs/openapi.json`, `docs/API_CONTRACT.md` | Khớp **105/105** endpoint (`99` paths, `110` operations, `104` schemas), `0` stub `501` | **PASS** |
-| **Live Local Uvicorn SPA Smoke Test** | `uvicorn app.main:app --port 9019` phục vụ `frontend/dist` | `/api/v1/health` `200 OK` (`faiss_available: true`), `/` & `/courses/1/council` `200 OK` SPA, `/api/v1/nonexistent` `404 ApiErrorEnvelope`, `static/index.html` đã xóa | **PASS** |
-| **E2E Đề cương thật `samples/` (Offline)** | `ĐỀ CƯƠNG CHI TIẾT HỌC PHẦN - NLHDH.docx` (`ICT0093`) & `DE CUONG CHI TIET HOC PHAN - KTDT-DTS.pdf` (`ICT0045`) | Xuất trọn bộ `acceptance-bundle` ZIP (6 `.docx`/học phần: `BM-01`, `BM-02 x2`, `BM-03`, `BM-04`, `Mau_TracNghiem`); 100% `Author`/`Last Modified By = "Phan Trung Kiên"`, `"Loại câu" = ""`, 0 tag Jinja, đạt `verify_bm01_docx` & `verify_mcq_docx` | **PASS** |
-| **Hard Gate 1: Live Gemini API E2E thật** | Gọi Gemini thật (`gemini-helium`, `gemini-3.5-flash-lite`, `gemini-embedding-2`) trên 2 tệp `samples/` | `.env` trên máy đang để `GEMINI_API_KEY=` (trống) | **PENDING_ENV** |
-| **Hard Gate 2: Docker Build & Smoke Test** | `docker build` + container `/api/v1/health` | Máy Windows chưa cài Docker Desktop / WSL (`Dockerfile` multi-stage đã cập nhật sẵn) | **PENDING_ENV** |
+| **Alembic Clean DB & SQLite PRAGMAs** | `alembic upgrade head` (`0003_gemini_api_keys`) | Tạo đủ **21 bảng**, `foreign_keys=1`, `journal_mode=wal`, `busy_timeout=5000` | **PASS** |
+| **OpenAPI Contract Parity** | Đối chiếu `app.main.app.openapi()`, `docs/openapi.json`, `docs/API_CONTRACT.md` | Khớp **105/105** endpoint hợp đồng + 9 endpoint Admin LLM Keys (`106` paths, `113` schemas), `0` stub `501` | **PASS** |
+| **Live Local Uvicorn SPA Smoke Test** | `uvicorn app.main:app` phục vụ `frontend/dist` | `/api/v1/health` `200 OK` (`faiss_available: true`), `/` & `/courses/1/council` `200 OK` SPA, `/api/v1/nonexistent` `404 ApiErrorEnvelope`, `static/index.html` đã xóa | **PASS** |
+| **E2E Đề cương thật `samples/` & DOCX Metadata** | `ĐỀ CƯƠNG CHI TIẾT HỌC PHẦN - NLHDH.docx` (`ICT0093`) & `DE CUONG CHI TIET HOC PHAN - KTDT-DTS.pdf` (`ICT0045`) | Xuất trọn bộ `acceptance-bundle` ZIP (6 `.docx`/học phần: `BM-01`, `BM-02 x2`, `BM-03`, `BM-04`, `Mau_TracNghiem`); 100% `Author`/`Last Modified By = "Phan Trung Kiên"`, `"Loại câu" = ""`, 0 tag Jinja, đạt `verify_bm01_docx` & `verify_mcq_docx` | **PASS** |
+| **Hard Gate 1: Live Gemini API E2E thật (`7883399`)** | Pool 3 API key (`round_robin`, `0` lỗi 429) trên `NLHDH.docx` & `KTDT-DTS.pdf` | File API PDF (`11.817` ký tự / `10` bảng), `SyllabusParser` live, `gemini-embedding-2` `dim=3072` (`sim(paraphrase)=0.9085 > sim(unrelated)=0.6241`), sinh câu hỏi live + 4 lớp Critic đạt `6/6 approved` vòng `0` | **PASS** |
+| **Hard Gate 2: Docker Build & Smoke Test (`7883399`)** | `docker build -t aqbb:v2 .` + container cổng `9000` | Image multi-stage `776MB` (Node 22 + Python 3.13); `/api/v1/health` `200 OK` (`database: healthy`, `faiss_available: true`), `/health` `200 OK`, SPA `/` & `/courses/1/council` `200 OK`, `404 NOT_FOUND` đúng `ApiErrorEnvelope` | **PASS** |
 
 ---
 
@@ -56,5 +55,5 @@
 
 ## 3. Kết luận Nghiệm thu
 
-- Toàn bộ kiến trúc Backend v2, LangGraph Edit Agent, `docxtpl` `BM-NHCHT-01..04`, Auth/RBAC/CSRF và React SPA v2 (`frontend/dist`) đã tích hợp đồng bộ, xóa bỏ hoàn toàn split-brain `static/index.html`, đạt **173/173 pytest**, **13/13 Vitest**, **105/105 OpenAPI parity**, và hậu kiểm sạch **12/12 tệp `.docx`** xuất từ 2 đề cương thật trong `samples/`.
-- Trước khi phát hành chính thức lên môi trường production, cần bổ sung `GEMINI_API_KEY` vào `.env` để chạy nốt **Hard Gate 1 (Live Gemini API E2E)** và chạy **Hard Gate 2 (Docker build + `/api/v1/health`)** trên máy có Docker Desktop / Docker Engine.
+- Toàn bộ kiến trúc Backend v2, Multi-API-Key Pool (`GeminiKeyPool` + Fernet + `/admin/llm-keys`), LangGraph Edit Agent, `docxtpl` `BM-NHCHT-01..04`, Auth/RBAC/CSRF và React SPA v2 (`frontend/dist`) đã tích hợp đồng bộ, xóa bỏ hoàn toàn `static/index.html`, đạt **181/181 pytest**, **14/14 Vitest**, **105/105 OpenAPI parity**, hậu kiểm sạch **12/12 tệp `.docx`** từ 2 đề cương thật, và vượt qua cả **Hard Gate 1 (Live Gemini API E2E)** lẫn **Hard Gate 2 (Docker `aqbb:v2` Build & Smoke Test)**.
+- Hệ thống **ĐỦ ĐIỀU KIỆN PHÁT HÀNH CHÍNH THỨC (`main`)**.
