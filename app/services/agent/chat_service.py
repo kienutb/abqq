@@ -1,21 +1,144 @@
-"""Chat Service coordinating conversation flow with specialized Matrix and Bank Agents (Prompt 12, SPEC lines 160-205)."""
+"""Chat Service coordinating LangGraph Edit Agent workflow & SQLite history persistence (SPEC N18-N25)."""
 
+import asyncio
+from datetime import datetime, timedelta
+from typing import Any, List, Optional
 import uuid
-from datetime import datetime
-from typing import Dict, List, Optional
 from sqlalchemy.orm import Session
 
+from app.core.errors import EntityNotFoundException
 from app.core.logging import get_logger
+from app.models.acceptance import AgentChatMessageModel
+from app.models.course import CourseModel
+from app.models.proposal import EditProposalModel
 from app.schemas.agent import ChatHistoryItem, ChatMessageRequest, ChatMessageResponse
-from app.services.agent.bank_agent import QuestionBankAgent
-from app.services.agent.matrix_agent import MatrixEditAgent
-from app.services.agent.planner import AgentPlanner
-from app.services.agent.router import AgentRouter, IntentType
+from app.schemas.proposal import EditProposal, ToolAction
+from app.services.agent.graph import run_agent_graph_turn
+from app.services.agent.proposal_engine import _db_model_to_schema
 
 logger = get_logger(__name__)
 
-# Lưu trữ lịch sử hội thoại gần đây trong bộ nhớ theo conversation_id
-_CONVERSATION_HISTORY: Dict[str, List[ChatHistoryItem]] = {}
+
+def _save_chat_message(
+    db: Session,
+    course_id: int,
+    conversation_id: str,
+    user_id: str,
+    sender: str,
+    text: str,
+    msg_type: str,
+    proposal_id: Optional[str] = None,
+    created_at: Optional[datetime] = None,
+) -> AgentChatMessageModel:
+    ts = created_at or datetime.utcnow()
+    rec = AgentChatMessageModel(
+        course_id=course_id,
+        conversation_id=conversation_id,
+        user_id=user_id,
+        sender=sender,
+        text=text,
+        msg_type=msg_type,
+        proposal_id=proposal_id,
+        created_at=ts,
+    )
+    db.add(rec)
+    return rec
+
+
+async def process_chat_message_async(
+    course_id: int,
+    request: ChatMessageRequest,
+    db: Session,
+    user_id: str = "giang_vien",
+    llm_client: Any = None,
+) -> ChatMessageResponse:
+    """
+    Xử lý tin nhắn qua LangGraph StateGraph (AsyncSqliteSaver + interrupt)
+    và lưu trữ lịch sử vào bảng `agent_chat_messages` cô lập theo `course_id`.
+    """
+    course = db.query(CourseModel).filter_by(id=course_id).first()
+    if not course:
+        raise EntityNotFoundException("Học phần", str(course_id))
+
+    conv_id = (request.conversation_id or "").strip() or f"conv_{uuid.uuid4().hex[:12]}"
+    user_ts = datetime.utcnow()
+
+    # 1. Thực thi lượt LangGraph
+    graph_state = await run_agent_graph_turn(
+        course_id=course_id,
+        conversation_id=conv_id,
+        message=request.message,
+        agent_type=request.agent_type or "auto",
+        selected_question_mas=request.selected_question_mas or [],
+        user_id=user_id,
+        db=db,
+        llm_client=llm_client,
+    )
+
+    resp_type = graph_state.get("response_type") or "answer"
+    reply_text = graph_state.get("reply") or ""
+    eff_agent_type = graph_state.get("agent_type") or (request.agent_type or "auto")
+    agent_title = graph_state.get("agent_title") or "Trợ lý AQBB"
+    proposal_dict = graph_state.get("proposal")
+    proposal_obj = EditProposal.model_validate(proposal_dict) if proposal_dict else None
+    proposal_id = proposal_obj.id if proposal_obj else None
+
+    tool_calls = [
+        ToolAction(tool=tc["tool"], args=tc.get("args") or {})
+        for tc in (graph_state.get("tool_calls") or [])
+        if isinstance(tc, dict) and tc.get("tool")
+    ]
+    suggestions = list(graph_state.get("suggestions") or [])
+
+    # 2. Lưu lượt hội thoại user & assistant vào SQLite cô lập theo course_id
+    assistant_ts = datetime.utcnow()
+    if assistant_ts <= user_ts:
+        assistant_ts = user_ts + timedelta(microseconds=1)
+
+    _save_chat_message(
+        db=db,
+        course_id=course_id,
+        conversation_id=conv_id,
+        user_id=user_id,
+        sender="user",
+        text=request.message,
+        msg_type="user",
+        proposal_id=None,
+        created_at=user_ts,
+    )
+    _save_chat_message(
+        db=db,
+        course_id=course_id,
+        conversation_id=conv_id,
+        user_id=user_id,
+        sender="assistant",
+        text=reply_text,
+        msg_type=resp_type,
+        proposal_id=proposal_id,
+        created_at=assistant_ts,
+    )
+    db.commit()
+
+    resp = ChatMessageResponse(
+        reply=reply_text,
+        type=resp_type,
+        intent=resp_type,
+        agent_type=eff_agent_type,
+        agent_title=agent_title,
+        proposal=proposal_obj,
+        tool_calls=tool_calls,
+        suggestions=suggestions,
+        conversation_id=conv_id,
+    )
+
+    logger.info(
+        "Hoàn tất chat LangGraph (%s) cho học phần %d (conv: %s, type: %s)",
+        resp.agent_title or resp.agent_type,
+        course_id,
+        conv_id,
+        resp.type,
+    )
+    return resp
 
 
 def process_chat_message(
@@ -23,93 +146,64 @@ def process_chat_message(
     request: ChatMessageRequest,
     db: Session,
     user_id: str = "giang_vien",
+    llm_client: Any = None,
 ) -> ChatMessageResponse:
-    """
-    Xử lý tin nhắn từ người dùng, điều phối đến đúng Agent chuyên trách:
-    - MatrixEditAgent: Chuyên trách Ma trận cấu trúc đề thi & phân bổ ngân hàng.
-    - QuestionBankAgent: Chuyên trách Biên tập, thẩm định Critic và ngân hàng câu hỏi.
-    - Hoặc tự động phân loại theo Intent.
-    """
-    conv_id = request.conversation_id or f"conv_{uuid.uuid4().hex[:12]}"
-    if conv_id not in _CONVERSATION_HISTORY:
-        _CONVERSATION_HISTORY[conv_id] = []
-
-    # 1. Ghi nhận tin nhắn người dùng vào lịch sử
-    user_item = ChatHistoryItem(
-        id=f"msg_{uuid.uuid4().hex[:8]}",
-        sender="user",
-        text=request.message,
-        type="user",
-        timestamp=datetime.utcnow(),
-    )
-    _CONVERSATION_HISTORY[conv_id].append(user_item)
-
-    # 2. Xác định Agent chuyên trách xử lý
-    agent_type = (request.agent_type or "auto").lower()
-
-    if agent_type == "matrix":
-        matrix_agent = MatrixEditAgent(course_id=course_id, db=db)
-        resp = matrix_agent.plan_and_execute(message=request.message, user_id=user_id)
-        resp.conversation_id = conv_id
-    elif agent_type == "bank":
-        bank_agent = QuestionBankAgent(course_id=course_id, db=db)
-        resp = bank_agent.plan_and_execute(
-            message=request.message,
-            selected_question_mas=request.selected_question_mas,
-            user_id=user_id,
+    """Wrapper đồng bộ cho process_chat_message_async."""
+    try:
+        asyncio.get_running_loop()
+        raise RuntimeError("Gọi process_chat_message_async trong ngữ cảnh async.")
+    except RuntimeError as exc:
+        if "ngữ cảnh async" in str(exc):
+            raise
+        return asyncio.run(
+            process_chat_message_async(
+                course_id=course_id,
+                request=request,
+                db=db,
+                user_id=user_id,
+                llm_client=llm_client,
+            )
         )
-        resp.conversation_id = conv_id
-    else:
-        # Chế độ tự động: dùng AgentRouter để phân loại
-        intent, _ = AgentRouter.route(request.message, request.selected_question_mas)
-        if intent == IntentType.MATRIX_EDIT:
-            matrix_agent = MatrixEditAgent(course_id=course_id, db=db)
-            resp = matrix_agent.plan_and_execute(message=request.message, user_id=user_id)
-        elif intent == IntentType.BANK_EDIT:
-            bank_agent = QuestionBankAgent(course_id=course_id, db=db)
-            resp = bank_agent.plan_and_execute(
-                message=request.message,
-                selected_question_mas=request.selected_question_mas,
-                user_id=user_id,
-            )
-        else:
-            # Fallback dùng AgentPlanner tổng hợp
-            planner = AgentPlanner(course_id=course_id, db=db)
-            res_dict = planner.plan_and_execute(
-                message=request.message,
-                selected_question_mas=request.selected_question_mas,
-                user_id=user_id,
-            )
-            resp = ChatMessageResponse(
-                reply=res_dict["reply"],
-                type=res_dict["type"],
-                agent_type="auto",
-                agent_title="Trợ lý AQBB",
-                proposal=res_dict.get("proposal"),
-                tool_calls=res_dict.get("tool_calls", []),
-                suggestions=res_dict.get("suggestions", []),
-                conversation_id=conv_id,
-            )
-        resp.conversation_id = conv_id
 
-    # 3. Ghi nhận phản hồi của Trợ lý vào lịch sử
-    assistant_item = ChatHistoryItem(
-        id=f"msg_{uuid.uuid4().hex[:8]}",
-        sender="assistant",
-        text=resp.reply,
-        type=resp.type,
-        proposal=resp.proposal,
-        timestamp=datetime.utcnow(),
+
+def get_conversation_history(
+    conversation_id: str,
+    course_id: Optional[int] = None,
+    db: Optional[Session] = None,
+) -> List[ChatHistoryItem]:
+    """Lấy lịch sử hội thoại từ SQLite, bắt buộc cô lập theo course_id và conversation_id."""
+    if db is None or course_id is None:
+        return []
+
+    rows = (
+        db.query(AgentChatMessageModel)
+        .filter_by(course_id=course_id, conversation_id=conversation_id)
+        .order_by(AgentChatMessageModel.created_at.asc(), AgentChatMessageModel.id.asc())
+        .all()
     )
-    _CONVERSATION_HISTORY[conv_id].append(assistant_item)
 
-    if len(_CONVERSATION_HISTORY[conv_id]) > 50:
-        _CONVERSATION_HISTORY[conv_id] = _CONVERSATION_HISTORY[conv_id][-50:]
+    proposal_ids = [r.proposal_id for r in rows if r.proposal_id]
+    prop_map = {}
+    if proposal_ids:
+        props = (
+            db.query(EditProposalModel)
+            .filter(
+                EditProposalModel.course_id == course_id,
+                EditProposalModel.id.in_(proposal_ids),
+            )
+            .all()
+        )
+        prop_map = {p.id: _db_model_to_schema(p) for p in props}
 
-    logger.info("Hoàn tất chat với %s cho học phần %d (conv: %s)", resp.agent_title or resp.agent_type, course_id, conv_id)
-    return resp
-
-
-def get_conversation_history(conversation_id: str) -> List[ChatHistoryItem]:
-    """Lấy danh sách các tin nhắn trong phiên hội thoại."""
-    return _CONVERSATION_HISTORY.get(conversation_id, [])
+    return [
+        ChatHistoryItem(
+            id=f"msg_{r.id}",
+            sender=r.sender,
+            text=r.text,
+            type=r.msg_type,
+            intent=r.msg_type,
+            proposal=prop_map.get(r.proposal_id) if r.proposal_id else None,
+            timestamp=r.created_at,
+        )
+        for r in rows
+    ]

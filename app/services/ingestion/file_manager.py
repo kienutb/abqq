@@ -23,6 +23,31 @@ ALLOWED_MIME_TYPES = {
 }
 
 
+def get_max_upload_size_bytes() -> int:
+    """Lấy giới hạn kích thước tệp upload thống nhất (mặc định 30MB = 31457280 bytes)."""
+    return int(app_config.critic_thresholds.get("limits", {}).get("max_upload_size_bytes", 31457280))
+
+
+def validate_magic_bytes(header: bytes, extension: str) -> None:
+    """Kiểm tra chữ ký magic bytes của tệp tải lên để chống giả mạo định dạng."""
+    ext = extension.lower().strip()
+    if ext == ".pdf":
+        stripped = header.lstrip(b"\xef\xbb\xbf\r\n\t ")
+        if not stripped.startswith(b"%PDF-"):
+            raise AQBBException(
+                code="INVALID_FILE_SIGNATURE",
+                message="Nội dung tệp không khớp chữ ký định dạng PDF (%PDF-) hợp lệ.",
+                status_code=400,
+            )
+    elif ext in {".docx", ".xlsx", ".pptx"}:
+        if not header.startswith(b"PK\x03\x04"):
+            raise AQBBException(
+                code="INVALID_FILE_SIGNATURE",
+                message=f"Nội dung tệp không khớp chữ ký định dạng Office Open XML ({ext}) hợp lệ.",
+                status_code=400,
+            )
+
+
 @dataclass
 class UploadedFileInfo:
     """Thông tin tệp đã upload và lưu trữ an toàn."""
@@ -72,14 +97,15 @@ async def save_uploaded_syllabus(upload_file: UploadFile) -> UploadedFileInfo:
             status_code=400,
         )
 
-    max_size = app_config.critic_thresholds.get("limits", {}).get("max_upload_size_bytes", 31457280)
+    max_size = get_max_upload_size_bytes()
     upload_dir = Path(settings.UPLOAD_DIR)
     upload_dir.mkdir(parents=True, exist_ok=True)
 
-    # 3. Đọc dữ liệu theo chunk, tính SHA-256 và kiểm tra dung lượng
+    # 3. Đọc dữ liệu theo chunk, tính SHA-256 và kiểm tra dung lượng + magic bytes
     hasher = hashlib.sha256()
     total_bytes = 0
     temp_chunks: List[bytes] = []
+    header_buf = bytearray()
 
     chunk_size = 1024 * 1024  # 1MB per chunk
     while True:
@@ -93,8 +119,19 @@ async def save_uploaded_syllabus(upload_file: UploadFile) -> UploadedFileInfo:
                 message=f"Dung lượng tệp vượt quá giới hạn cho phép ({max_size // (1024 * 1024)}MB).",
                 status_code=400,
             )
+        if len(header_buf) < 64:
+            header_buf.extend(chunk[: 64 - len(header_buf)])
         hasher.update(chunk)
         temp_chunks.append(chunk)
+
+    if total_bytes == 0:
+        raise AQBBException(
+            code="EMPTY_DOCUMENT_TEXT",
+            message="Tệp tải lên rỗng (0 bytes).",
+            status_code=400,
+        )
+
+    validate_magic_bytes(bytes(header_buf), extension)
 
     file_hash = hasher.hexdigest()
     # Tên lưu trữ gắn hash ở đầu để chống trùng lặp và bảo toàn tính duy nhất

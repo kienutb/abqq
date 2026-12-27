@@ -1,6 +1,6 @@
 """SQLAlchemy models for ExamConfig, Module, and Matrix."""
 
-from sqlalchemy import Column, Integer, String, Text, Float, JSON, ForeignKey
+from sqlalchemy import Column, Integer, String, Text, Float, JSON, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.core.database import Base
 from app.models.base import TimestampMixin
@@ -33,6 +33,10 @@ class ExamConfigModel(Base, TimestampMixin):
 class ModuleModel(Base, TimestampMixin):
     """Module học phần (SPEC N17)."""
     __tablename__ = "modules"
+    __table_args__ = (
+        UniqueConstraint("course_id", "module_code", name="uq_course_module_code"),
+        UniqueConstraint("course_id", "ma_kien_thuc", name="uq_course_ma_kien_thuc"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -50,6 +54,9 @@ class ModuleModel(Base, TimestampMixin):
 class MatrixModel(Base, TimestampMixin):
     """Bảng lưu trữ hai loại ma trận (bank_matrix hoặc exam_matrix)."""
     __tablename__ = "matrices"
+    __table_args__ = (
+        UniqueConstraint("course_id", "matrix_type", name="uq_course_matrix_type"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True)

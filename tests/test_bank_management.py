@@ -115,19 +115,26 @@ def test_bank_question_update_and_lock_protection(client: TestClient, db_session
     assert res_lock.status_code == 200
     assert res_lock.json()["is_locked"] is True
 
-    # 3. Cố tình sửa đổi khi đang khóa -> Phải bị từ chối
+    # 3. Cố tình sửa đổi khi đang khóa -> Phải bị từ chối (409 QUESTION_LOCKED)
     res_fail = client.put(
         f"/api/v1/courses/{course_id}/bank/questions/C1-1-001",
         json={"noi_dung": "Cố tình sửa câu đã khóa"},
     )
-    assert res_fail.status_code in {400, 403}
+    assert res_fail.status_code == 409
+    assert res_fail.json()["error"]["code"] == "QUESTION_LOCKED"
 
-    # 4. Cố tình archive khi đang khóa -> Phải bị từ chối
+    # 4. Cố tình archive khi đang khóa -> Phải bị từ chối (409 QUESTION_LOCKED)
     res_arc_fail = client.post(f"/api/v1/courses/{course_id}/bank/questions/C1-1-001/archive")
-    assert res_arc_fail.status_code in {400, 403}
+    assert res_arc_fail.status_code == 409
+    assert res_arc_fail.json()["error"]["code"] == "QUESTION_LOCKED"
 
-    # 5. Mở khóa và sửa thành công
-    client.post(f"/api/v1/courses/{course_id}/bank/questions/C1-1-001/unlock")
+    # 5. Mở khóa (bắt buộc kèm lý do) và sửa thành công
+    res_unlock = client.post(
+        f"/api/v1/courses/{course_id}/bank/questions/C1-1-001/unlock",
+        json={"reason": "Mở khóa để hiệu chỉnh nội dung theo góp ý phản biện"},
+    )
+    assert res_unlock.status_code == 200
+    assert res_unlock.json()["is_locked"] is False
     res_ok = client.put(
         f"/api/v1/courses/{course_id}/bank/questions/C1-1-001",
         json={"noi_dung": "Đã mở khóa và sửa thành công"},
@@ -212,14 +219,111 @@ def test_bank_search_and_pagination(client: TestClient, db_session: Session):
     assert len(p_data["items"]) == 2
 
 
-@pytest.mark.anyio
-async def test_bank_replenish_endpoint(client: TestClient, db_session: Session):
-    """Kiểm tra tính năng tự động sinh bù các câu còn thiếu so với bank_matrix."""
+def test_bank_replenish_endpoint(client: TestClient, db_session: Session, monkeypatch):
+    """Kiểm tra tính năng tự động sinh bù các câu còn thiếu so với bank_matrix (mock LLM xác định)."""
+    from types import SimpleNamespace
+    from app.schemas.critic import BloomEvaluation, CriticReport, DuplicateEvaluation, SubCriterionResult
+    from app.schemas.question import Question, QuestionStatus, QuestionType
+    from app.services.authoring.generator import QuestionGeneratorEngine
+    from app.services.critic.pipeline import CriticPipeline
+
     course_id = _setup_course_with_questions(db_session)
+    seq_counter = {"n": 0}
+    templates = [
+        "Khái niệm nào giải thích bản chất của {tp} trong {cx}?",
+        "Vì sao {tp} tác động trực tiếp đến hiệu năng {cx}?",
+        "Kỹ thuật tối ưu luồng xử lý của {tp} trên nền {cx} là gì?",
+        "Điểm khác biệt cốt lõi giữa {tp} và mô hình cũ ở {cx}?",
+        "Tham số nào phải khởi tạo đầu tiên cho {tp} khi chạy {cx}?",
+        "Khi nghẽn cổ chai xảy ra tại {tp}, {cx} phản ứng thế nào?",
+        "Cấu trúc lưu trữ tối ưu nhất dành cho {tp} thuộc {cx}?",
+        "Nguyên nhân phổ biến khiến {tp} mất đồng bộ bên trong {cx}?",
+        "Quy trình khôi phục an toàn sau sự cố của {tp} tại {cx}?",
+        "Giải thuật lập lịch tương thích nhất với {tp} và {cx} là gì?",
+        "Cơ chế kiểm soát truy cập bảo vệ {tp} trong {cx} hoạt động ra sao?",
+    ]
+    topics = [
+        "kiến trúc bộ nhớ ảo", "cơ chế đồng bộ Mutex", "thuật toán lập lịch CPU",
+        "bảng trang đa cấp", "hệ thống tập tin Inode", "truyền thông liên tiến trình",
+        "ngắt phần cứng DMA", "phòng chống bế tắc", "quản lý luồng POSIX",
+        "tối ưu hóa hàng đợi", "kiểm soát truy cập ACL", "phân đoạn bộ nhớ",
+        "biến điều kiện Monitor", "bộ đệm kép I/O", "bảng băm nối kết",
+    ]
+    contexts = [
+        "hệ điều hành Linux", "nhân vi mạch nhúng", "môi trường đa lõi",
+        "máy chủ phân tán", "trình biên dịch C", "thiết bị lưu trữ NVMe",
+        "mạng máy tính TCP", "hệ quản trị cơ sở dữ liệu", "ứng dụng thời gian thực",
+    ]
+
+    async def fake_generate_cell_items(
+        self,
+        module,
+        bloom_level: str,
+        target_count: int,
+        question_type: QuestionType,
+        score_per_question: float,
+        context: str,
+        **kwargs,
+    ):
+        items = []
+        for _ in range(target_count):
+            k = seq_counter["n"]
+            seq_counter["n"] += 1
+            tm = templates[k % len(templates)]
+            tp = topics[(k // len(templates)) % len(topics)]
+            cx = contexts[(k // len(templates) + k * 5) % len(contexts)]
+            items.append(
+                {
+                    "noi_dung": f"Q{k:03d}: {tm.format(tp=tp, cx=cx)}",
+                    "phuong_an": [
+                        {"key": "A", "text": f"Phương án đúng cho {tp} #{k}"},
+                        {"key": "B", "text": f"Phương án nhiễu 1 ({cx}) #{k}"},
+                        {"key": "C", "text": f"Phương án nhiễu 2 ({tp}) #{k}"},
+                        {"key": "D", "text": f"Phương án nhiễu 3 ({cx}) #{k}"},
+                    ],
+                    "dap_an_dung": "A",
+                    "giai_thich": f"Giải thích chuẩn cho {tp}.",
+                    "clo_id": (module.clo_ids or ["CLO1"])[0],
+                }
+            )
+        return items
+
+    async def fake_eval_batch(self, questions, batch_size=8):
+        return {
+            q.id: BloomEvaluation(pass_=True, bloom_du_doan=q.bloom.lower(), ly_do="OK")
+            for q in questions
+        }
+
+    async def fake_run_critic_and_repair(self, question: Question, bank_questions, module_clos=None, initial_bloom=None):
+        q_ok = question.model_copy(deep=True)
+        q_ok.status = QuestionStatus.APPROVED
+        rep = CriticReport(
+            dap_an_hop_ly=SubCriterionResult(pass_=True, ly_do="OK"),
+            khong_trung=DuplicateEvaluation(pass_=True, cau_gan_nhat=None, do_tuong_dong=0.1),
+            dung_bloom=BloomEvaluation(pass_=True, bloom_du_doan=q_ok.bloom, ly_do="OK"),
+            cau_truc=SubCriterionResult(pass_=True, ly_do="OK"),
+            so_vong_sua=0,
+        )
+        return q_ok, rep, True
+
+    monkeypatch.setattr(QuestionGeneratorEngine, "generate_cell_items", fake_generate_cell_items)
+    monkeypatch.setattr("app.services.critic.bloom_evaluator.BloomEvaluator.evaluate_batch", fake_eval_batch)
+    monkeypatch.setattr(CriticPipeline, "run_critic_and_repair", fake_run_critic_and_repair)
+    monkeypatch.setattr("app.services.bank.service.get_gemini_client", lambda *a, **kw: SimpleNamespace(mock=True), raising=False)
 
     res = client.post(f"/api/v1/courses/{course_id}/bank/replenish")
     assert res.status_code == 200
     data = res.json()
     assert data["cells_processed"] > 0
-    assert data["total_approved_replenished"] >= 0
+    assert data["total_approved_replenished"] == 98
+
+
+def test_bank_replenish_returns_503_when_llm_unavailable(client: TestClient, db_session: Session, monkeypatch):
+    """Không có GEMINI_API_KEY -> replenish trả 503 LLM_UNAVAILABLE thay vì tự bịa câu hỏi mock."""
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    course_id = _setup_course_with_questions(db_session)
+
+    res = client.post(f"/api/v1/courses/{course_id}/bank/replenish")
+    assert res.status_code == 503
+    assert res.json()["error"]["code"] == "LLM_UNAVAILABLE"
 

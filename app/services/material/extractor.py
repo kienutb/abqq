@@ -3,15 +3,18 @@
 Tuân thủ nguyên tắc AGENTS.md:
 - Trích xuất trung thực từ file người dùng tải lên, không suy đoán.
 - Giữ metadata vị trí (Trang X, Slide Y, Tiêu đề mục).
+- Bảo toàn bảng biểu (DOCX theo thứ tự văn bản; PPTX bảng + speaker notes).
 - Tính mã băm SHA-256 cho từng chunk để truy vết và chống trùng lặp.
-- Tách chunk theo ranh giới tự nhiên (trang, slide, đoạn).
 """
 
 import hashlib
-import os
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List
 import docx
+from docx.oxml.table import CT_Tbl
+from docx.oxml.text.paragraph import CT_P
+from docx.table import Table
+from docx.text.paragraph import Paragraph
 from pptx import Presentation
 from pypdf import PdfReader
 
@@ -23,6 +26,7 @@ logger = get_logger(__name__)
 
 class RawChunk:
     """Đoạn văn bản trích xuất thô kèm vị trí nguồn."""
+
     def __init__(self, chunk_id: str, file_name: str, page_or_slide: str, text: str):
         self.chunk_id = chunk_id
         self.file_name = file_name
@@ -47,7 +51,7 @@ def _split_long_text(text: str, max_chars: int = 1500, overlap: int = 200) -> Li
 
     chunks: List[str] = []
     lines = text.split("\n")
-    current_chunk = []
+    current_chunk: List[str] = []
     current_len = 0
 
     for line in lines:
@@ -56,7 +60,6 @@ def _split_long_text(text: str, max_chars: int = 1500, overlap: int = 200) -> Li
             continue
         if current_len + len(line_clean) > max_chars and current_chunk:
             chunks.append("\n".join(current_chunk))
-            # Giữ lại một ít câu trước làm overlap
             current_chunk = current_chunk[-1:] if overlap > 0 else []
             current_len = sum(len(c) for c in current_chunk)
 
@@ -69,8 +72,36 @@ def _split_long_text(text: str, max_chars: int = 1500, overlap: int = 200) -> Li
     return chunks if chunks else [text]
 
 
+def _extract_pptx_shape_lines(shape: Any, out_lines: List[str]) -> None:
+    """Trích xuất đệ quy text frame, bảng biểu và group shapes trong slide PPTX."""
+    if getattr(shape, "has_text_frame", False):
+        for paragraph in shape.text_frame.paragraphs:
+            line = paragraph.text.strip()
+            if line:
+                out_lines.append(line)
+
+    if getattr(shape, "has_table", False):
+        table_rows: List[str] = []
+        for row in shape.table.rows:
+            cell_texts: List[str] = []
+            prev_text = None
+            for cell in row.cells:
+                ctext = cell.text.strip().replace("\n", " ")
+                if ctext != prev_text:
+                    cell_texts.append(ctext)
+                    prev_text = ctext
+            if cell_texts and any(cell_texts):
+                table_rows.append(" | ".join(cell_texts))
+        if table_rows:
+            out_lines.append("[Bảng]:\n" + "\n".join(table_rows))
+
+    if hasattr(shape, "shapes"):
+        for sub_shape in shape.shapes:
+            _extract_pptx_shape_lines(sub_shape, out_lines)
+
+
 def extract_pptx_chunks(file_path: str, file_name: str) -> List[RawChunk]:
-    """Trích xuất nội dung bài giảng PPTX theo từng Slide."""
+    """Trích xuất nội dung bài giảng PPTX theo từng Slide (text, bảng biểu và speaker notes)."""
     chunks: List[RawChunk] = []
     try:
         prs = Presentation(file_path)
@@ -82,11 +113,18 @@ def extract_pptx_chunks(file_path: str, file_name: str) -> List[RawChunk]:
     for idx, slide in enumerate(prs.slides, 1):
         slide_parts: List[str] = []
         for shape in slide.shapes:
-            if shape.has_text_frame:
-                for paragraph in shape.text_frame.paragraphs:
-                    line = paragraph.text.strip()
-                    if line:
-                        slide_parts.append(line)
+            _extract_pptx_shape_lines(shape, slide_parts)
+
+        # Trích xuất speaker notes nếu có
+        if getattr(slide, "has_notes_slide", False):
+            try:
+                notes_frame = slide.notes_slide.notes_text_frame
+                if notes_frame:
+                    notes_lines = [ln.strip() for ln in notes_frame.text.splitlines() if ln.strip()]
+                    if notes_lines:
+                        slide_parts.append("[Ghi chú giảng viên]:\n" + "\n".join(notes_lines))
+            except Exception:
+                pass
 
         slide_text = "\n".join(slide_parts).strip()
         if not slide_text:
@@ -109,7 +147,7 @@ def extract_pptx_chunks(file_path: str, file_name: str) -> List[RawChunk]:
 
 
 def extract_docx_chunks(file_path: str, file_name: str) -> List[RawChunk]:
-    """Trích xuất tài liệu giáo trình DOCX theo heading và đoạn văn bản."""
+    """Trích xuất tài liệu giáo trình DOCX theo heading, bảo toàn đúng thứ tự đoạn văn và bảng biểu."""
     chunks: List[RawChunk] = []
     try:
         doc = docx.Document(file_path)
@@ -120,8 +158,9 @@ def extract_docx_chunks(file_path: str, file_name: str) -> List[RawChunk]:
     current_heading = "Mở đầu"
     buffer: List[str] = []
     seq_counter = 1
+    table_counter = 0
 
-    def flush_buffer(heading_label: str):
+    def flush_buffer(heading_label: str) -> None:
         nonlocal seq_counter, buffer
         if not buffer:
             return
@@ -143,28 +182,37 @@ def extract_docx_chunks(file_path: str, file_name: str) -> List[RawChunk]:
             )
             seq_counter += 1
 
-    for para in doc.paragraphs:
-        txt = para.text.strip()
-        if not txt:
-            continue
+    # Duyệt tuần tự body elements để bảo toàn chính xác vị trí bảng dưới đúng heading
+    for child in doc.element.body.iterchildren():
+        if isinstance(child, CT_P):
+            para = Paragraph(child, doc)
+            txt = para.text.strip()
+            if not txt:
+                continue
 
-        style_name = para.style.name.lower() if para.style and para.style.name else ""
-        if "heading" in style_name or "tiêu đề" in style_name or txt.startswith("Chương ") or txt.startswith("Bài "):
-            flush_buffer(current_heading)
-            current_heading = txt[:60]
-            buffer.append(f"[{txt}]")
-        else:
-            buffer.append(txt)
-
-    # Đọc các bảng biểu trong DOCX nếu có
-    for table_idx, table in enumerate(doc.tables, 1):
-        table_rows = []
-        for row in table.rows:
-            row_cells = [cell.text.strip() for cell in row.cells]
-            if any(row_cells):
-                table_rows.append(" | ".join(row_cells))
-        if table_rows:
-            buffer.append(f"\n[Bảng {table_idx}]:\n" + "\n".join(table_rows))
+            style_name = para.style.name.lower() if para.style and para.style.name else ""
+            if "heading" in style_name or "tiêu đề" in style_name or txt.startswith("Chương ") or txt.startswith("Bài "):
+                flush_buffer(current_heading)
+                current_heading = txt[:60]
+                buffer.append(f"[{txt}]")
+            else:
+                buffer.append(txt)
+        elif isinstance(child, CT_Tbl):
+            table = Table(child, doc)
+            table_counter += 1
+            table_rows: List[str] = []
+            for row in table.rows:
+                cell_texts: List[str] = []
+                prev_text = None
+                for cell in row.cells:
+                    ctext = cell.text.strip().replace("\n", " ")
+                    if ctext != prev_text:
+                        cell_texts.append(ctext)
+                        prev_text = ctext
+                if cell_texts and any(cell_texts):
+                    table_rows.append(" | ".join(cell_texts))
+            if table_rows:
+                buffer.append(f"[Bảng {table_counter}]:\n" + "\n".join(table_rows))
 
     flush_buffer(current_heading)
     logger.info("Đã trích xuất %d chunk từ tài liệu DOCX: %s", len(chunks), file_name)
@@ -217,4 +265,3 @@ def extract_material_chunks(file_path: str, file_name: str, file_type: str) -> L
             code="UNSUPPORTED_MATERIAL_TYPE",
             message=f"Định dạng tài liệu '{file_type}' chưa được hỗ trợ. Chỉ chấp nhận .pdf, .docx, .pptx.",
         )
-

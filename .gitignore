@@ -99,6 +99,9 @@ pnpm-debug.log*
 ~$*.pptx
 ~$*.ppt
 
+# --- Git Worktrees (Multi-Agent) ---
+.worktrees/
+
 # --- IDE, OS & Cloud Sync (Google Drive) ---
 .vscode/
 !.vscode/extensions.json
@@ -114,3 +117,12 @@ ehthumbs.db
 .gdoc
 .gsheet
 .gslides
+
+# Private course materials and SQLite sidecar files
+/private/
+/samples/private/
+/templates/private/
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm

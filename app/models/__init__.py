@@ -7,6 +7,14 @@ from app.models.question import QuestionModel, CriticReportModel
 from app.models.proposal import EditProposalModel, AuditLogModel
 from app.models.council import CouncilModel
 from app.models.material import MaterialModel, MaterialChunkModel
+from app.models.user import UserModel, CourseMemberModel
+from app.models.api_key import GeminiApiKeyModel, SystemSettingModel
+from app.models.acceptance import (
+    CouncilReviewBM02Model,
+    CouncilMinutesBM03Model,
+    RevisionReportBM04Model,
+    AgentChatMessageModel,
+)
 
 __all__ = [
     "TimestampMixin",
@@ -22,6 +30,14 @@ __all__ = [
     "CouncilModel",
     "MaterialModel",
     "MaterialChunkModel",
+    "UserModel",
+    "CourseMemberModel",
+    "GeminiApiKeyModel",
+    "SystemSettingModel",
+    "CouncilReviewBM02Model",
+    "CouncilMinutesBM03Model",
+    "RevisionReportBM04Model",
+    "AgentChatMessageModel",
 ]
 
 

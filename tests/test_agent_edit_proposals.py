@@ -276,8 +276,21 @@ def test_matrix_impact_warnings_when_bank_has_questions(db_session: Session):
     assert "Đề xuất: sinh bù câu hỏi" in warnings_text
 
 
-def test_apply_and_undo_proposal_lifo_lifecycle(db_session: Session):
-    """Kiểm thử toàn bộ vòng đời Proposal: create -> apply -> verify commit -> undo LIFO (SPEC N19, N23)."""
+def test_apply_and_undo_proposal_lifo_lifecycle(db_session: Session, monkeypatch):
+    """Kiểm thử toàn bộ vòng đời Proposal: create -> apply (Critic pass) -> verify commit -> undo LIFO (SPEC N19, N23)."""
+    from app.schemas.critic import BloomEvaluation, SubCriterionResult
+    from app.services.critic.bloom_evaluator import BloomEvaluator
+    from app.services.critic.solver import IndependentSolver
+
+    async def fake_solve(self, question):
+        return SubCriterionResult(pass_=True, ly_do="Mock solver OK")
+
+    async def fake_eval(self, question):
+        return BloomEvaluation(pass_=True, bloom_du_doan=question.bloom.lower(), ly_do="Mock bloom OK")
+
+    monkeypatch.setattr(IndependentSolver, "solve_and_verify", fake_solve)
+    monkeypatch.setattr(BloomEvaluator, "evaluate", fake_eval)
+
     course_id = _setup_agent_test_course(db_session)
     course = db_session.query(CourseModel).filter_by(id=course_id).first()
     init_version = course.bank_version or 1

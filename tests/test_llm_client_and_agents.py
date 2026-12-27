@@ -45,10 +45,16 @@ def test_aq_api_key_masking_in_logs():
 
 def test_resolve_api_key_priority_and_empty_override(monkeypatch):
     """Kiểm tra ưu tiên key: explicit -> os.environ -> Settings (.env)."""
-    # Clear os.environ override so Settings (.env) is used cleanly
+    from types import SimpleNamespace
+
+    settings = SimpleNamespace(GEMINI_API_KEY="settings-test-key")
+    monkeypatch.setattr("app.core.llm_client.get_settings", lambda: settings)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    resolved = resolve_api_key()
-    assert resolved is not None and resolved.startswith("AQ.")
+    assert resolve_api_key() == "settings-test-key"
+
+    monkeypatch.setenv("GEMINI_API_KEY", "env-test-key")
+    assert resolve_api_key() == "env-test-key"
+    assert resolve_api_key("explicit-test-key") == "explicit-test-key"
 
     # Explicit empty string forces offline mode (None)
     assert resolve_api_key("") is None
@@ -63,14 +69,17 @@ def test_model_chains_avoid_deprecated_25_and_unstable_38(monkeypatch):
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
 
     gen_chain = get_model_chain_for_role("question_generator")
-    assert gen_chain[0] == "gemini-3.1-flash-lite"
+    assert gen_chain[0] == "gemini-helium"
     assert "gemini-3.5-flash-lite" in gen_chain
+    assert "gemini-3.1-flash-lite" in gen_chain
     assert "gemini-3.6-flash" in gen_chain
     assert "gemini-2.5-flash" not in gen_chain
+    assert "gemini-3.5-flash" not in gen_chain
 
     fast_chain = get_model_chain_for_role("critic_solver")
-    assert fast_chain[0] == "gemini-3.1-flash-lite"
-    assert "gemini-3.5-flash-lite" in fast_chain
+    assert fast_chain[0] == "gemini-3.5-flash-lite"
+    assert "gemini-helium" in fast_chain
+    assert "gemini-3.1-flash-lite" in fast_chain
 
 
 def test_generate_content_with_fallback_rotates_on_503_504(monkeypatch):
@@ -175,6 +184,15 @@ def test_chat_agents_use_llm_for_natural_language_and_respect_lock(db_session, m
     # Mock helper Gemini trả về tool call cho lệnh tự nhiên không khớp regex
     from app.services.agent import matrix_agent as ma_mod
     from app.services.agent import bank_agent as ba_mod
+
+    async def fake_solve(self, question):
+        return SubCriterionResult(pass_=True, ly_do="Mock solver OK")
+
+    async def fake_eval(self, question):
+        return BloomEvaluation(pass_=True, bloom_du_doan=question.bloom.lower(), ly_do="Mock bloom OK")
+
+    monkeypatch.setattr(IndependentSolver, "solve_and_verify", fake_solve)
+    monkeypatch.setattr(BloomEvaluator, "evaluate", fake_eval)
     from app.services.agent import planner as pl_mod
 
     monkeypatch.setattr(
@@ -274,6 +292,15 @@ def test_essay_rubric_update_diff_and_noop_critic_never_zero_proposal(db_session
 
     # 3. Hỏi kiểm tra -> kể cả LLM chọn run_critic (không đổi gì), không được tạo EditProposal "0 câu"
     from app.services.agent import bank_agent as ba_mod
+
+    async def fake_solve(self, question):
+        return SubCriterionResult(pass_=True, ly_do="Mock solver OK")
+
+    async def fake_eval(self, question):
+        return BloomEvaluation(pass_=True, bloom_du_doan=question.bloom.lower(), ly_do="Mock bloom OK")
+
+    monkeypatch.setattr(IndependentSolver, "solve_and_verify", fake_solve)
+    monkeypatch.setattr(BloomEvaluator, "evaluate", fake_eval)
     monkeypatch.setattr(
         ba_mod,
         "plan_with_gemini_agent",

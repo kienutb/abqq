@@ -1,30 +1,38 @@
-"""API routes for Matrix generation, inspection, manual cell editing, and approval."""
+"""API routes for Matrix generation, Bloom distribution, manual cell editing, and approval."""
 
-from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
+from typing import Any, Dict, Optional
+from fastapi import APIRouter, Body, Depends, File, Form, Query, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+
 from app.core.database import get_db
-from app.core.errors import AQBBException
-from app.schemas.matrix import Matrix, MatrixType
+from app.core.errors import AQBBException, EntityNotFoundException, MatrixConstraintException
+from app.core.security import require_course_role
+from app.models.course import CourseModel
+from app.models.matrix import MatrixModel
+from app.models.proposal import AuditLogModel
+from app.models.user import UserModel
+from app.schemas.matrix import (
+    BloomDistributionRequest,
+    GenerateMatrixRequest,
+    MatrixType,
+    RejectMatrixRequest,
+    SaveMatricesRequest,
+)
 from app.services.matrix.bm01_importer import import_bm01_matrices
+from app.services.matrix.calculator import MatrixCalculator
 from app.services.matrix.service import (
-    generate_matrices_for_course,
-    get_matrices_for_course,
-    update_cell_value,
-    sync_matrices_for_course,
     approve_matrices,
+    generate_matrices_for_course,
+    get_course_bloom_distribution,
+    get_matrices_for_course,
     save_and_approve_matrices,
+    sync_matrices_for_course,
+    update_cell_value,
+    validate_bloom_distribution,
 )
 
 router = APIRouter(prefix="/api/v1/courses/{course_id}/matrix", tags=["Matrix Engine"])
-
-
-class SaveMatricesRequest(BaseModel):
-    """Payload lưu toàn bộ các hàng ma trận đề thi và ngân hàng."""
-    exam_rows: List[Dict[str, Any]] = Field(default_factory=list, description="Danh sách các hàng ma trận đề thi")
-    bank_rows: List[Dict[str, Any]] = Field(default_factory=list, description="Danh sách các hàng ma trận ngân hàng")
-    approve: bool = Field(default=False, description="Tự động kiểm tra ràng buộc và phê duyệt ma trận")
 
 
 class UpdateCellRequest(BaseModel):
@@ -42,25 +50,83 @@ class SyncMatrixRequest(BaseModel):
     target_total: Optional[int] = Field(default=None, description="Tổng số câu mục tiêu (tùy chọn)")
 
 
+def _extract_rows_from_save_req(req: SaveMatricesRequest):
+    exam_rows = req.exam_rows
+    bank_rows = req.bank_rows
+    if not exam_rows and isinstance(req.exam_matrix, dict):
+        exam_rows = req.exam_matrix.get("rows", []) or []
+    if not bank_rows and isinstance(req.bank_matrix, dict):
+        bank_rows = req.bank_matrix.get("rows", []) or []
+    return exam_rows, bank_rows
+
 
 @router.get("", status_code=status.HTTP_200_OK)
-def get_matrices_endpoint(course_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
-    """Truy xuất cả hai ma trận bank_matrix và exam_matrix của học phần."""
+def get_matrices_endpoint(
+    course_id: int,
+    current_user: UserModel = Depends(require_course_role("giang_vien", "hoi_dong", "admin")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Truy xuất cả hai ma trận bank_matrix, exam_matrix và bloom_distribution của học phần."""
+    course = db.query(CourseModel).filter_by(id=course_id).first()
+    if not course:
+        raise EntityNotFoundException("Học phần", str(course_id))
     matrices = get_matrices_for_course(course_id, db)
     return {
         "course_id": course_id,
         "bank_matrix": matrices["bank_matrix"].model_dump() if matrices["bank_matrix"] else None,
         "exam_matrix": matrices["exam_matrix"].model_dump() if matrices["exam_matrix"] else None,
+        "bloom_distribution": get_course_bloom_distribution(course),
     }
 
 
 @router.post("/generate", status_code=status.HTTP_201_CREATED)
-def generate_matrices_endpoint(course_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
-    """Tự động tính toán phân bổ 2 ma trận bằng thuật toán Largest Remainder xác định."""
-    bank_m, exam_m = generate_matrices_for_course(course_id, db)
+def generate_matrices_endpoint(
+    course_id: int,
+    req: Optional[GenerateMatrixRequest] = Body(default=None),
+    current_user: UserModel = Depends(require_course_role("giang_vien", "admin")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Tự động tính toán phân bổ 2 ma trận bằng thuật toán 2D Largest Remainder xác định."""
+    custom_bloom = req.bloom_distribution if req else None
+    bank_m, exam_m = generate_matrices_for_course(
+        course_id,
+        db,
+        bloom_distribution=custom_bloom,
+        actor=current_user.username,
+    )
+    course = db.query(CourseModel).filter_by(id=course_id).first()
     return {
         "status": "success",
         "course_id": course_id,
+        "bank_matrix": bank_m.model_dump(),
+        "exam_matrix": exam_m.model_dump(),
+        "bloom_distribution": get_course_bloom_distribution(course),
+    }
+
+
+@router.put("/bloom-distribution", status_code=status.HTTP_200_OK)
+def update_bloom_distribution_endpoint(
+    course_id: int,
+    req: BloomDistributionRequest,
+    current_user: UserModel = Depends(require_course_role("giang_vien", "admin")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Cập nhật tỷ lệ phân bổ Bloom 6 mức (tổng = 1.0 ± 0.001) và tính lại 2 ma trận."""
+    course = db.query(CourseModel).filter_by(id=course_id).first()
+    if not course:
+        raise EntityNotFoundException("Học phần", str(course_id))
+
+    validated = validate_bloom_distribution(req.bloom_distribution)
+    bank_m, exam_m = generate_matrices_for_course(
+        course_id,
+        db,
+        bloom_distribution=validated,
+        actor=current_user.username,
+    )
+    return {
+        "status": "success",
+        "course_id": course_id,
+        "bloom_distribution": validated,
         "bank_matrix": bank_m.model_dump(),
         "exam_matrix": exam_m.model_dump(),
     }
@@ -70,11 +136,10 @@ def generate_matrices_endpoint(course_id: int, db: Session = Depends(get_db)) ->
 def update_cell_endpoint(
     course_id: int,
     req: UpdateCellRequest,
+    current_user: UserModel = Depends(require_course_role("giang_vien", "admin")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    """Chỉnh sửa thủ công 1 ô ma trận; backend tự động tính lại tổng hàng/cột và tỷ lệ % chuẩn 100%.
-    Nếu auto_sync=True, tự động đồng bộ sang ma trận còn lại để đảm bảo tỉ lệ câu hỏi tương ứng.
-    """
+    """Chỉnh sửa thủ công 1 ô ma trận; backend tự động tính lại tổng hàng/cột và tỷ lệ % chuẩn 100%."""
     recalculated_matrix, warnings = update_cell_value(
         course_id=course_id,
         matrix_type=req.matrix_type,
@@ -83,8 +148,8 @@ def update_cell_endpoint(
         new_value=req.new_value,
         auto_sync=req.auto_sync,
         db=db,
+        actor=current_user.username,
     )
-    # Lấy cả 2 ma trận để frontend cập nhật đồng bộ
     matrices = get_matrices_for_course(course_id, db)
     return {
         "status": "success",
@@ -99,6 +164,7 @@ def update_cell_endpoint(
 def sync_matrices_endpoint(
     course_id: int,
     req: SyncMatrixRequest,
+    current_user: UserModel = Depends(require_course_role("giang_vien", "admin")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """Đồng bộ hoàn toàn giữa hai ma trận để đảm bảo tỉ lệ câu hỏi luôn tương ứng."""
@@ -107,6 +173,7 @@ def sync_matrices_endpoint(
         direction=req.direction,
         target_total=req.target_total,
         db=db,
+        actor=current_user.username,
     )
     return {
         "status": "success",
@@ -118,14 +185,12 @@ def sync_matrices_endpoint(
 
 
 @router.post("/submit-review", status_code=status.HTTP_200_OK)
-def submit_matrices_for_review_endpoint(course_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
+def submit_matrices_for_review_endpoint(
+    course_id: int,
+    current_user: UserModel = Depends(require_course_role("giang_vien", "admin")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
     """Chuyển trạng thái ma trận từ 'draft' sang 'pending_review' sau khi kiểm tra không có lỗi chặn."""
-    from app.services.matrix.service import get_matrices_for_course
-    from app.services.matrix.calculator import MatrixCalculator
-    from app.models.matrix import MatrixModel
-    from app.models.proposal import AuditLogModel
-    from app.core.errors import MatrixConstraintException, AQBBException
-
     matrices = get_matrices_for_course(course_id, db)
     bank_m = matrices["bank_matrix"]
     exam_m = matrices["exam_matrix"]
@@ -139,47 +204,54 @@ def submit_matrices_for_review_endpoint(course_id: int, db: Session = Depends(ge
     for rec in db.query(MatrixModel).filter_by(course_id=course_id).all():
         rec.status = "pending_review"
 
-    audit = AuditLogModel(
-        course_id=course_id,
-        entity_type="matrix",
-        entity_id=str(course_id),
-        action="submit_review",
-        user_id="giang_vien",
+    db.add(
+        AuditLogModel(
+            course_id=course_id,
+            entity_type="matrix",
+            entity_id=str(course_id),
+            action="submit_review",
+            user_id=current_user.username,
+        )
     )
-    db.add(audit)
     db.commit()
 
     return {
         "status": "pending_review",
         "course_id": course_id,
-        "message": "Ma trận đã được gửi thẩm định (chuyển sang trạng thái pending_review)."
+        "message": "Ma trận đã được gửi thẩm định (chuyển sang trạng thái pending_review).",
     }
 
 
 @router.post("/reject", status_code=status.HTTP_200_OK)
-def reject_matrices_endpoint(course_id: int, reason: str = Query(default="Cần chỉnh sửa lại"), db: Session = Depends(get_db)) -> Dict[str, Any]:
-    """Trả ma trận về trạng thái 'draft' (chưa duyệt) kèm lý do yêu cầu chỉnh sửa."""
-    from app.models.matrix import MatrixModel
-    from app.models.proposal import AuditLogModel
-
+def reject_matrices_endpoint(
+    course_id: int,
+    req: Optional[RejectMatrixRequest] = Body(default=None),
+    reason: Optional[str] = Query(default=None),
+    current_user: UserModel = Depends(require_course_role("hoi_dong", "admin")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Trả ma trận về trạng thái 'draft' (chưa duyệt) kèm lý do yêu cầu chỉnh sửa (HĐ/ADMIN)."""
+    resolved_reason = (req.reason if req and req.reason else None) or reason or "Cần chỉnh sửa lại"
     for rec in db.query(MatrixModel).filter_by(course_id=course_id).all():
         rec.status = "draft"
 
-    audit = AuditLogModel(
-        course_id=course_id,
-        entity_type="matrix",
-        entity_id=str(course_id),
-        action="reject_matrix",
-        after_state={"reason": reason},
-        user_id="hoi_dong",
+    db.add(
+        AuditLogModel(
+            course_id=course_id,
+            entity_type="matrix",
+            entity_id=str(course_id),
+            action="reject_matrix",
+            after_state={"reason": resolved_reason},
+            user_id=current_user.username,
+        )
     )
-    db.add(audit)
     db.commit()
 
     return {
         "status": "draft",
         "course_id": course_id,
-        "message": f"Ma trận đã được trả về trạng thái dự thảo: {reason}"
+        "reason": resolved_reason,
+        "message": f"Ma trận đã được trả về trạng thái dự thảo: {resolved_reason}",
     }
 
 
@@ -187,36 +259,41 @@ def reject_matrices_endpoint(course_id: int, reason: str = Query(default="Cần 
 def save_matrices_endpoint(
     course_id: int,
     req: SaveMatricesRequest,
+    current_user: UserModel = Depends(require_course_role("giang_vien", "admin")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    """Lưu toàn bộ dữ liệu 2 ma trận sau khi người dùng sửa, tự động tính lại tổng hàng/cột và phê duyệt nếu req.approve=True."""
+    """Lưu toàn bộ dữ liệu 2 ma trận (hỗ trợ cả {exam_matrix, bank_matrix} và {exam_rows, bank_rows})."""
+    exam_rows, bank_rows = _extract_rows_from_save_req(req)
     return save_and_approve_matrices(
         course_id=course_id,
-        exam_rows=req.exam_rows,
-        bank_rows=req.bank_rows,
+        exam_rows=exam_rows,
+        bank_rows=bank_rows,
         approve=req.approve,
         db=db,
+        actor=current_user.username,
     )
 
 
 @router.post("/approve", status_code=status.HTTP_200_OK)
 def approve_matrices_endpoint(
     course_id: int,
-    req: Optional[SaveMatricesRequest] = None,
+    req: Optional[SaveMatricesRequest] = Body(default=None),
+    current_user: UserModel = Depends(require_course_role("hoi_dong", "admin")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    """Phê duyệt ma trận sau khi kiểm tra không vi phạm ràng buộc exam_matrix <= bank_matrix.
-    Nếu có truyền kèm req (exam_rows, bank_rows), sẽ lưu các thay đổi trước khi duyệt.
-    """
-    if req and req.exam_rows and req.bank_rows:
-        return save_and_approve_matrices(
-            course_id=course_id,
-            exam_rows=req.exam_rows,
-            bank_rows=req.bank_rows,
-            approve=True,
-            db=db,
-        )
-    return approve_matrices(course_id, db)
+    """Phê duyệt ma trận sau khi kiểm tra không vi phạm ràng buộc exam_matrix <= bank_matrix (HĐ/ADMIN)."""
+    if req:
+        exam_rows, bank_rows = _extract_rows_from_save_req(req)
+        if exam_rows and bank_rows:
+            return save_and_approve_matrices(
+                course_id=course_id,
+                exam_rows=exam_rows,
+                bank_rows=bank_rows,
+                approve=True,
+                db=db,
+                actor=current_user.username,
+            )
+    return approve_matrices(course_id, db, actor=current_user.username)
 
 
 @router.post("/upload-bm01", status_code=status.HTTP_200_OK)
@@ -227,9 +304,10 @@ async def upload_bm01_matrix_endpoint(
         default=True,
         description="Tự động đồng bộ ma trận ngân hàng theo tỉ lệ đề thi nếu Mục 6 chưa có số liệu",
     ),
+    current_user: UserModel = Depends(require_course_role("giang_vien", "admin")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    """Tải lên file BM-NHCHT-01 (.docx) để cập nhật ma trận cấu trúc đề thi và ma trận phân bổ ngân hàng câu hỏi."""
+    """Tải lên file BM-NHCHT-01 (.docx) để cập nhật ma trận cấu trúc đề thi và ma trận ngân hàng."""
     if not file.filename:
         raise AQBBException(code="INVALID_FILE", message="Tệp tải lên không hợp lệ.")
 
@@ -245,5 +323,5 @@ async def upload_bm01_matrix_endpoint(
         filename=file.filename,
         db=db,
         sync_bank_if_empty=sync_bank_if_empty,
+        user_id=current_user.username,
     )
-

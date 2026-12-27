@@ -241,8 +241,16 @@ async def test_generator_batches_large_cell_filters_module_and_cleans_rag_query(
     ]
     topic_cursor = 0
 
+    essay_topics = [
+        "Hãy thiết kế thuật toán xoay đơn và xoay kép để duy trì cân bằng chiều cao trên cây AVL khi chèn nút mới?",
+        "Đề xuất cấu trúc hàng đợi ưu tiên dùng Binary Heap và chứng minh độ phức tạp thao tác trích xuất phần tử nhỏ nhất?",
+        "Xây dựng giải thuật tìm đường đi ngắn nhất cho đồ thị có trọng số không âm bằng phương pháp tham lam Dijkstra?",
+        "Phát triển cơ chế xử lý đụng độ trong bảng băm động khi hệ số tải vượt ngưỡng cho phép?",
+    ]
+    essay_cursor = 0
+
     def fake_llm(model, contents, config=None):
-        nonlocal topic_cursor
+        nonlocal topic_cursor, essay_cursor
         prompt_str = str(contents)
         recorded_prompts.append(prompt_str)
         if config:
@@ -250,17 +258,19 @@ async def test_generator_batches_large_cell_filters_module_and_cleans_rag_query(
         import re
         cnt_m = re.search(r"sinh chính xác\s+(\d+)\s+câu hỏi", prompt_str)
         req_cnt = int(cnt_m.group(1)) if cnt_m else 1
-        batch_no = len(recorded_prompts)
         if config and config.get("response_schema") is GeneratedEssayLLMBatch:
-            items = [
-                {
-                    "noi_dung": f"Hãy thiết kế thuật toán cân bằng cây AVL trường hợp {batch_no}-{k}?",
-                    "diem": 2.0,
-                    "huong_dan_cham": [{"y": 1, "noi_dung": "Phân tích quay cây", "diem": 2.0}],
-                    "clo_id": "CLO2",
-                }
-                for k in range(req_cnt)
-            ]
+            items = []
+            for _ in range(req_cnt):
+                e_stem = essay_topics[essay_cursor % len(essay_topics)]
+                essay_cursor += 1
+                items.append(
+                    {
+                        "noi_dung": e_stem,
+                        "diem": 2.0,
+                        "huong_dan_cham": [{"y": 1, "noi_dung": "Phân tích chi tiết thuật toán", "diem": 2.0}],
+                        "clo_id": "CLO2",
+                    }
+                )
         else:
             items = []
             for _ in range(req_cnt):

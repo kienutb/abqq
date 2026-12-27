@@ -35,6 +35,7 @@ class QuestionModel(Base, TimestampMixin):
     
     # Quản lý nguồn & trạng thái
     source_refs = Column(JSON, default=list, nullable=False)
+    needs_regen = Column(Boolean, default=False, nullable=False)  # Cờ đánh dấu khi sửa module (SPEC N17)
     status = Column(String(50), default="draft", nullable=False, index=True)  # draft, repaired, approved, flagged, archived
     is_locked = Column(Boolean, default=False, nullable=False)  # SPEC N21
 

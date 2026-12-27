@@ -298,3 +298,35 @@ def test_material_api_full_flow(client: TestClient, db_session: Session, sample_
     assert ret_after["has_material"] is False
     assert ret_after["source_refs"] == ["de_cuong"]
 
+
+def test_embed_texts_sync_wraps_batch_as_separate_contents(monkeypatch):
+    """Đảm bảo batch embedding bọc từng văn bản thành types.Content riêng biệt (tránh gemini-embedding-2 gộp 1 vector)."""
+    from types import SimpleNamespace
+    from google.genai import types
+    from app.services.material.embeddings import embed_texts_sync
+
+    captured = {}
+
+    def fake_embed(contents, models_chain, config, timeout_ms=30000):
+        captured["contents"] = contents
+        captured["models_chain"] = models_chain
+        captured["task_type"] = getattr(config, "task_type", None)
+        return (
+            SimpleNamespace(embeddings=[SimpleNamespace(values=[0.1, 0.2]) for _ in contents]),
+            "gemini-embedding-2",
+        )
+
+    monkeypatch.setattr("app.services.material.embeddings.resolve_api_key", lambda: "fake-key")
+    monkeypatch.setattr("app.services.material.embeddings.embed_content_with_fallback", fake_embed)
+
+    inputs = ["a", "b", "c"]
+    vectors = embed_texts_sync(inputs, task_type="SEMANTIC_SIMILARITY")
+
+    assert vectors == [[0.1, 0.2], [0.1, 0.2], [0.1, 0.2]]
+    assert len(captured["contents"]) == 3
+    for item, expected_text in zip(captured["contents"], inputs):
+        assert isinstance(item, types.Content)
+        assert len(item.parts) == 1
+        assert item.parts[0].text == expected_text
+    assert captured["task_type"] == "SEMANTIC_SIMILARITY"
+

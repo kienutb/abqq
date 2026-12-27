@@ -1,24 +1,198 @@
-"""API routes for Syllabus upload, parsing, review, and confirmation."""
+"""API routes for Syllabus upload, sample loading (traversal-safe), review, and confirmation."""
 
+from pathlib import Path
 from typing import Any, Dict, Optional
-from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, status, Query
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
 from sqlalchemy.orm import Session
+
 from app.core.database import get_db
+from app.core.errors import AQBBException, EntityNotFoundException, SecurityException
+from app.core.security import require_course_role, require_roles
+from app.models.course import CourseModel, SyllabusModel
+from app.models.matrix import MatrixModel, ModuleModel
+from app.models.proposal import AuditLogModel
+from app.models.user import CourseMemberModel, UserModel
 from app.schemas.syllabus import Syllabus
-from app.services.ingestion.service import (
-    process_syllabus_upload,
-    process_sample_syllabus,
-    process_initial_course_attachments,
-    get_syllabus_by_course_id,
-    update_syllabus,
-    confirm_syllabus,
-)
+from app.services.ingestion.extractors import extract_document_text
+from app.services.ingestion.file_manager import save_uploaded_syllabus
+from app.services.ingestion.parser import PARSER_PROMPT_VERSION, SyllabusParser
+from app.services.ingestion.service import get_syllabus_by_course_id, process_initial_course_attachments
 
 router = APIRouter(prefix="/api/v1/syllabus", tags=["Syllabus Ingestion"])
+
+SAMPLES_DIR = Path("samples").resolve()
+
+
+def _validate_sample_filename(sample_name: str) -> Path:
+    """Chặn Path Traversal trên /syllabus/sample bằng whitelist nghiêm ngặt trong samples/."""
+    raw = (sample_name or "").strip()
+    if (
+        not raw
+        or "\x00" in raw
+        or "/" in raw
+        or "\\" in raw
+        or ".." in raw
+        or Path(raw).name != raw
+    ):
+        raise SecurityException(
+            message="Tên tệp mẫu không hợp lệ (đường dẫn bị từ chối).",
+            details={"sample_name": sample_name},
+        )
+
+    if not SAMPLES_DIR.exists():
+        raise EntityNotFoundException("Thư mục tệp mẫu", "samples")
+
+    allowed_files = {
+        p.name: p.resolve()
+        for p in SAMPLES_DIR.iterdir()
+        if p.is_file() and p.suffix.lower() in {".pdf", ".docx"}
+    }
+    if raw not in allowed_files:
+        raise EntityNotFoundException("Tệp mẫu đề cương", raw)
+
+    resolved = allowed_files[raw]
+    if resolved.parent != SAMPLES_DIR:
+        raise SecurityException(message="Truy cập tệp ngoài thư mục samples/ bị từ chối.")
+    return resolved
+
+
+def _ensure_course_creator_membership(course_id: int, user: UserModel, db: Session) -> None:
+    """Gán giảng viên tạo học phần làm 'chu_tri' trong course_members để truy cập các bước tiếp theo."""
+    if user.role == "admin":
+        return
+    existing = db.query(CourseMemberModel).filter_by(course_id=course_id, user_id=user.id).first()
+    if not existing:
+        db.add(
+            CourseMemberModel(
+                course_id=course_id,
+                user_id=user.id,
+                course_role="chu_tri",
+            )
+        )
+
+
+def _persist_parsed_syllabus(
+    syllabus: Syllabus,
+    raw_text: str,
+    file_path: str,
+    file_hash: str,
+    allow_overwrite: bool,
+    current_user: UserModel,
+    action_name: str,
+    db: Session,
+) -> CourseModel:
+    """Lưu Course, Syllabus (kèm hinh_thuc_thi, thoi_gian_thi_phut) và Modules; chặn ghi đè ngầm."""
+    course = db.query(CourseModel).filter_by(ma_hoc_phan=syllabus.ma_hoc_phan).first()
+    if course is not None:
+        if not allow_overwrite:
+            raise AQBBException(
+                code="COURSE_CONFLICT",
+                message=(
+                    f"Học phần mã '{syllabus.ma_hoc_phan}' đã tồn tại trong hệ thống. "
+                    "Bật allow_overwrite=true nếu muốn ghi đè."
+                ),
+                status_code=409,
+                details={"ma_hoc_phan": syllabus.ma_hoc_phan, "existing_course_id": course.id},
+            )
+        if current_user.role != "admin":
+            is_member = (
+                db.query(CourseMemberModel)
+                .filter_by(course_id=course.id, user_id=current_user.id)
+                .first()
+            )
+            if not is_member:
+                raise AQBBException(
+                    code="FORBIDDEN",
+                    message="Bạn không có quyền ghi đè học phần của giảng viên khác.",
+                    status_code=403,
+                )
+        course.ten_hoc_phan = syllabus.ten_hoc_phan
+        course.so_tin_chi = syllabus.so_tin_chi
+        course.doi_tuong = syllabus.doi_tuong
+        db.add(course)
+    else:
+        course = CourseModel(
+            ma_hoc_phan=syllabus.ma_hoc_phan,
+            ten_hoc_phan=syllabus.ten_hoc_phan,
+            so_tin_chi=syllabus.so_tin_chi,
+            doi_tuong=syllabus.doi_tuong,
+        )
+        db.add(course)
+        db.flush()
+
+    _ensure_course_creator_membership(course.id, current_user, db)
+
+    syllabus_record = db.query(SyllabusModel).filter_by(course_id=course.id).first()
+    if not syllabus_record:
+        syllabus_record = SyllabusModel(
+            course_id=course.id,
+            file_path=file_path,
+            file_hash=file_hash,
+            parser_version=PARSER_PROMPT_VERSION,
+            hinh_thuc_thi=syllabus.hinh_thuc_thi,
+            thoi_gian_thi_phut=syllabus.thoi_gian_thi_phut,
+            raw_text=raw_text[:100000],
+            clos=[clo.model_dump() for clo in syllabus.clos],
+            warnings=syllabus.warnings,
+            is_confirmed=0,
+        )
+        db.add(syllabus_record)
+    else:
+        syllabus_record.file_path = file_path
+        syllabus_record.file_hash = file_hash
+        syllabus_record.parser_version = PARSER_PROMPT_VERSION
+        syllabus_record.hinh_thuc_thi = syllabus.hinh_thuc_thi
+        syllabus_record.thoi_gian_thi_phut = syllabus.thoi_gian_thi_phut
+        syllabus_record.raw_text = raw_text[:100000]
+        syllabus_record.clos = [clo.model_dump() for clo in syllabus.clos]
+        syllabus_record.warnings = syllabus.warnings
+        syllabus_record.is_confirmed = 0
+        db.add(syllabus_record)
+
+    db.query(ModuleModel).filter_by(course_id=course.id).delete()
+    for mod in syllabus.modules:
+        db.add(
+            ModuleModel(
+                course_id=course.id,
+                module_code=mod.id,
+                ten=mod.ten,
+                so_tiet=mod.so_tiet,
+                clo_ids=[c if isinstance(c, str) else c.id for c in mod.clo_ids],
+                noi_dung=mod.noi_dung,
+                ma_kien_thuc=mod.ma_kien_thuc or f"C{mod.id[1:]}",
+                nguon_chuong=mod.nguon_chuong or [mod.ten],
+            )
+        )
+
+    db.add(
+        AuditLogModel(
+            course_id=course.id,
+            entity_type="syllabus",
+            entity_id=str(course.id),
+            action=action_name,
+            after_state={"ma_hoc_phan": course.ma_hoc_phan, "modules_count": len(syllabus.modules)},
+            user_id=current_user.username,
+        )
+    )
+    db.commit()
+    db.refresh(course)
+    return course
+
+
+def _load_full_syllabus(course_id: int, db: Session) -> Syllabus:
+    """Nạp Syllabus đầy đủ kèm hinh_thuc_thi, thoi_gian_thi_phut, is_confirmed từ SyllabusModel."""
+    syl = get_syllabus_by_course_id(course_id, db)
+    rec = db.query(SyllabusModel).filter_by(course_id=course_id).first()
+    if rec:
+        syl.hinh_thuc_thi = rec.hinh_thuc_thi
+        syl.thoi_gian_thi_phut = rec.thoi_gian_thi_phut
+        syl.is_confirmed = bool(rec.is_confirmed)
+    return syl
 
 
 @router.post("/upload", status_code=status.HTTP_201_CREATED)
 async def upload_syllabus_endpoint(
+    request: Request,
     file: UploadFile = File(..., description="Tệp đề cương chi tiết (PDF hoặc DOCX)"),
     bm01_file: Optional[UploadFile] = File(
         default=None,
@@ -36,11 +210,43 @@ async def upload_syllabus_endpoint(
         default=True,
         description="Ghi đè ngân hàng câu hỏi hiện có của học phần khi tải kèm ngân hàng câu hỏi",
     ),
+    allow_overwrite: bool = Form(
+        default=False,
+        description="Cho phép ghi đè học phần nếu trùng ma_hoc_phan (mặc định False trả 409)",
+    ),
     force_fallback: bool = Query(default=False, description="Ép buộc dùng parser fallback ngoại tuyến"),
+    current_user: UserModel = Depends(require_roles("giang_vien", "admin")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """Upload tệp đề cương chi tiết bắt buộc, kèm tùy chọn tải luôn BM-NHCHT-01 và ngân hàng câu hỏi có sẵn."""
-    course, syllabus, file_info = await process_syllabus_upload(file, db, force_fallback=force_fallback)
+    query_overwrite = request.query_params.get("allow_overwrite")
+    if query_overwrite is not None:
+        allow_overwrite = str(query_overwrite).strip().lower() in {"true", "1", "yes"}
+
+    file_info = await save_uploaded_syllabus(file)
+    text, extract_warnings, is_scanned = extract_document_text(file_info.file_path, file_info.extension)
+    if not text:
+        raise AQBBException(
+            code="EMPTY_DOCUMENT_TEXT",
+            message="Không thể trích xuất văn bản từ tệp đề cương được tải lên.",
+            status_code=400,
+            details=extract_warnings,
+        )
+
+    parser = SyllabusParser()
+    syllabus = parser.parse(text, is_scanned=is_scanned, force_fallback=force_fallback)
+    syllabus.warnings.extend(extract_warnings)
+
+    course = _persist_parsed_syllabus(
+        syllabus=syllabus,
+        raw_text=text,
+        file_path=str(file_info.file_path),
+        file_hash=file_info.file_hash,
+        allow_overwrite=allow_overwrite,
+        current_user=current_user,
+        action_name="upload_and_parse",
+        db=db,
+    )
 
     attachments = await process_initial_course_attachments(
         course_id=course.id,
@@ -50,14 +256,14 @@ async def upload_syllabus_endpoint(
         sync_bank_if_empty=sync_bank_if_empty,
         replace_existing_bank=replace_existing_bank,
     )
-    if attachments["bm01_import"] is not None or attachments["bank_import"] is not None:
-        syllabus = get_syllabus_by_course_id(course.id, db)
+    syllabus = _load_full_syllabus(course.id, db)
 
     return {
         "status": "success",
         "course_id": course.id,
         "ma_hoc_phan": course.ma_hoc_phan,
         "ten_hoc_phan": course.ten_hoc_phan,
+        "is_sample": False,
         "syllabus": syllabus.model_dump(),
         "file_info": {
             "original_filename": file_info.original_filename,
@@ -73,12 +279,14 @@ async def upload_syllabus_endpoint(
 @router.post("/sample", status_code=status.HTTP_201_CREATED)
 async def load_sample_syllabus_endpoint(
     request: Request,
-    sample_name: str = Query(..., description="Tên tệp mẫu trong thư mục samples/"),
+    sample_name: str = Query(..., description="Tên tệp mẫu an toàn trong thư mục samples/"),
     force_fallback: bool = Query(default=True, description="Dùng rule-based fallback parser"),
+    allow_overwrite: bool = Query(default=False, description="Cho phép ghi đè nếu trùng ma_hoc_phan"),
+    current_user: UserModel = Depends(require_roles("giang_vien", "admin")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    """Phân tích đề cương từ tệp mẫu có sẵn trong thư mục samples/ (hỗ trợ tùy chọn gửi kèm bm01_file và bank_file qua multipart/form-data)."""
-    course, syllabus = process_sample_syllabus(sample_name, db, force_fallback=force_fallback)
+    """Phân tích đề cương từ tệp mẫu whitelist trong thư mục samples/ (gắn cờ is_sample=true)."""
+    sample_path = _validate_sample_filename(sample_name)
 
     bm01_file: Optional[UploadFile] = None
     bank_file: Optional[UploadFile] = None
@@ -100,6 +308,32 @@ async def load_sample_syllabus_endpoint(
         raw_replace = form.get("replace_existing_bank")
         if raw_replace is not None:
             replace_existing_bank = str(raw_replace).strip().lower() not in {"false", "0", "no"}
+        raw_overwrite = form.get("allow_overwrite")
+        if raw_overwrite is not None:
+            allow_overwrite = str(raw_overwrite).strip().lower() in {"true", "1", "yes"}
+
+    text, extract_warnings, is_scanned = extract_document_text(sample_path, sample_path.suffix.lower())
+    if not text:
+        raise AQBBException(
+            code="EMPTY_DOCUMENT_TEXT",
+            message=f"Không thể trích xuất văn bản từ tệp mẫu {sample_name}",
+            status_code=400,
+        )
+
+    parser = SyllabusParser()
+    syllabus = parser.parse(text, is_scanned=is_scanned, force_fallback=force_fallback)
+    syllabus.warnings.extend(extract_warnings)
+
+    course = _persist_parsed_syllabus(
+        syllabus=syllabus,
+        raw_text=text,
+        file_path=str(sample_path),
+        file_hash=f"sample_{sample_path.name}",
+        allow_overwrite=allow_overwrite,
+        current_user=current_user,
+        action_name="load_sample_syllabus",
+        db=db,
+    )
 
     attachments = await process_initial_course_attachments(
         course_id=course.id,
@@ -109,14 +343,14 @@ async def load_sample_syllabus_endpoint(
         sync_bank_if_empty=sync_bank_if_empty,
         replace_existing_bank=replace_existing_bank,
     )
-    if attachments["bm01_import"] is not None or attachments["bank_import"] is not None:
-        syllabus = get_syllabus_by_course_id(course.id, db)
+    syllabus = _load_full_syllabus(course.id, db)
 
     return {
         "status": "success",
         "course_id": course.id,
         "ma_hoc_phan": course.ma_hoc_phan,
         "ten_hoc_phan": course.ten_hoc_phan,
+        "is_sample": True,
         "syllabus": syllabus.model_dump(),
         "bm01_import": attachments["bm01_import"],
         "bank_import": attachments["bank_import"],
@@ -126,26 +360,102 @@ async def load_sample_syllabus_endpoint(
 @router.get("/{course_id}", status_code=status.HTTP_200_OK, response_model=Syllabus)
 def get_syllabus_endpoint(
     course_id: int,
+    current_user: UserModel = Depends(require_course_role("giang_vien", "hoi_dong", "admin")),
     db: Session = Depends(get_db),
 ) -> Syllabus:
     """Truy xuất thông tin đề cương chi tiết và danh sách module của một học phần."""
-    return get_syllabus_by_course_id(course_id, db)
+    return _load_full_syllabus(course_id, db)
 
 
 @router.put("/{course_id}", status_code=status.HTTP_200_OK, response_model=Syllabus)
 def update_syllabus_endpoint(
     course_id: int,
     syllabus: Syllabus,
+    current_user: UserModel = Depends(require_course_role("giang_vien", "admin")),
     db: Session = Depends(get_db),
 ) -> Syllabus:
-    """Cho phép giảng viên chỉnh sửa hoặc bổ sung các trường thông tin trích xuất trước khi xác nhận."""
-    return update_syllabus(course_id, syllabus, db)
+    """Cho phép giảng viên chỉnh sửa đề cương, đồng bộ hinh_thuc_thi/thoi_gian_thi_phut và đưa ma trận về draft."""
+    course = db.query(CourseModel).filter_by(id=course_id).first()
+    if not course:
+        raise EntityNotFoundException("Học phần", str(course_id))
+
+    syllabus_record = db.query(SyllabusModel).filter_by(course_id=course.id).first()
+    if not syllabus_record:
+        raise EntityNotFoundException("Đề cương", str(course_id))
+
+    course.ten_hoc_phan = syllabus.ten_hoc_phan
+    course.so_tin_chi = syllabus.so_tin_chi
+    course.doi_tuong = syllabus.doi_tuong
+
+    syllabus_record.hinh_thuc_thi = syllabus.hinh_thuc_thi
+    syllabus_record.thoi_gian_thi_phut = syllabus.thoi_gian_thi_phut
+    syllabus_record.clos = [clo.model_dump() for clo in syllabus.clos]
+    syllabus_record.warnings = syllabus.warnings
+
+    db.query(ModuleModel).filter_by(course_id=course.id).delete()
+    for mod in syllabus.modules:
+        db.add(
+            ModuleModel(
+                course_id=course.id,
+                module_code=mod.id,
+                ten=mod.ten,
+                so_tiet=mod.so_tiet,
+                clo_ids=mod.clo_ids,
+                noi_dung=mod.noi_dung,
+                ma_kien_thuc=mod.ma_kien_thuc,
+                nguon_chuong=mod.nguon_chuong,
+            )
+        )
+
+    for mat in db.query(MatrixModel).filter_by(course_id=course.id).all():
+        if mat.status != "draft":
+            mat.status = "draft"
+
+    db.add(
+        AuditLogModel(
+            course_id=course.id,
+            entity_type="syllabus",
+            entity_id=str(course.id),
+            action="user_edit_syllabus",
+            after_state={"clos_count": len(syllabus.clos), "modules_count": len(syllabus.modules)},
+            user_id=current_user.username,
+        )
+    )
+    db.commit()
+    return _load_full_syllabus(course.id, db)
 
 
 @router.post("/{course_id}/confirm", status_code=status.HTTP_200_OK)
 def confirm_syllabus_endpoint(
     course_id: int,
+    current_user: UserModel = Depends(require_course_role("giang_vien", "admin")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """Giảng viên bấm xác nhận đề cương để chính thức kích hoạt bước kế tiếp (Exam Policy & Ma trận)."""
-    return confirm_syllabus(course_id, db)
+    course = db.query(CourseModel).filter_by(id=course_id).first()
+    if not course:
+        raise EntityNotFoundException("Học phần", str(course_id))
+
+    syllabus_record = db.query(SyllabusModel).filter_by(course_id=course.id).first()
+    if not syllabus_record:
+        raise EntityNotFoundException("Đề cương", str(course_id))
+
+    syllabus_record.is_confirmed = 1
+    db.add(
+        AuditLogModel(
+            course_id=course.id,
+            entity_type="syllabus",
+            entity_id=str(course.id),
+            action="confirm_syllabus",
+            user_id=current_user.username,
+        )
+    )
+    db.commit()
+
+    return {
+        "status": "confirmed",
+        "course_id": course.id,
+        "ma_hoc_phan": course.ma_hoc_phan,
+        "ten_hoc_phan": course.ten_hoc_phan,
+        "message": "Đề cương chi tiết đã được xác nhận thành công.",
+    }

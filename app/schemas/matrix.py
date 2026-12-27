@@ -1,7 +1,7 @@
 """Matrix schemas matching SPEC N3, N4, N5, N6."""
 
 from enum import Enum
-from typing import Dict, List, Literal
+from typing import Any, Dict, List, Optional
 from pydantic import Field
 from app.schemas.common import BaseSchema
 
@@ -22,6 +22,8 @@ class MatrixStatus(str, Enum):
 class MatrixRow(BaseSchema):
     """Một hàng trong ma trận (tương ứng 1 Module)."""
     module_id: str = Field(..., description="Mã module (M1, M2...)")
+    ten_module: str = Field(default="", description="Tên module hiển thị trong Mục 5 BM-01")
+    ma_kien_thuc: str = Field(default="", description="Mã kiến thức (C1, C2...)")
     clo_ids: List[str] = Field(default_factory=list, description="Danh sách CLO liên quan")
     # Số câu tại 6 mức Bloom
     bloom: Dict[str, int] = Field(
@@ -59,4 +61,31 @@ class Matrix(BaseSchema):
     )
     ti_le_tong: float = Field(default=100.0, description="Tổng các tỉ lệ % (phải bằng 100.0% theo SPEC N4)")
     status: MatrixStatus = Field(default=MatrixStatus.DRAFT, description="Trạng thái duyệt ma trận")
+
+
+class BloomDistributionRequest(BaseSchema):
+    """Payload cập nhật phân bổ tỉ lệ 6 mức Bloom."""
+    bloom_distribution: Dict[str, float] = Field(..., description="Tỷ lệ phân bổ 6 mức Bloom, tổng = 1.0")
+
+
+class RejectMatrixRequest(BaseSchema):
+    """Payload từ chối ma trận kèm lý do."""
+    reason: str = Field(default="Cần chỉnh sửa lại", description="Lý do từ chối ma trận")
+
+
+class GenerateMatrixRequest(BaseSchema):
+    """Payload tùy chọn khi sinh lại ma trận với phân bổ Bloom tùy chỉnh."""
+    bloom_distribution: Optional[Dict[str, float]] = Field(
+        default=None,
+        description="Tỷ lệ phân bổ 6 mức Bloom tùy chọn (tổng = 1.0)",
+    )
+
+
+class SaveMatricesRequest(BaseSchema):
+    """Payload lưu toàn bộ 2 ma trận (hỗ trợ cả chuẩn v2 {exam_matrix, bank_matrix} và legacy {exam_rows, bank_rows, approve})."""
+    exam_matrix: Optional[Dict[str, Any]] = Field(default=None, description="Đối tượng exam_matrix đầy đủ theo API_CONTRACT")
+    bank_matrix: Optional[Dict[str, Any]] = Field(default=None, description="Đối tượng bank_matrix đầy đủ theo API_CONTRACT")
+    exam_rows: List[Dict[str, Any]] = Field(default_factory=list, description="Danh sách hàng exam_matrix (legacy)")
+    bank_rows: List[Dict[str, Any]] = Field(default_factory=list, description="Danh sách hàng bank_matrix (legacy)")
+    approve: bool = Field(default=False, description="Tự động kiểm tra ràng buộc và phê duyệt ma trận")
 

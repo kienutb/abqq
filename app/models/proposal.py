@@ -1,7 +1,7 @@
 """SQLAlchemy models for EditProposal and AuditLog."""
 
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Text, JSON, ForeignKey, DateTime
+from sqlalchemy import Boolean, Column, Integer, String, Text, JSON, ForeignKey, DateTime
 from app.core.database import Base
 from app.models.base import TimestampMixin
 
@@ -19,8 +19,11 @@ class EditProposalModel(Base, TimestampMixin):
     canh_bao = Column(JSON, default=list, nullable=False)
     critic = Column(JSON, default=dict, nullable=False)
     before_snapshot = Column(JSON, default=dict, nullable=False)  # Snapshot trạng thái trước khi áp dụng để phục vụ Undo
+    requires_large_batch_confirm = Column(Boolean, default=False, nullable=False)  # SPEC N19
+    affected_question_count = Column(Integer, default=0, nullable=False)
     trang_thai = Column(String(50), default="pending", nullable=False, index=True)  # pending, applied, rejected, undone
     nguoi_dung = Column(String(100), default="system", nullable=False)
+    applied_at = Column(DateTime, nullable=True, index=True)
 
 
 class AuditLogModel(Base):

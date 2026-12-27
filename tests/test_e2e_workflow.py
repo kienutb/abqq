@@ -31,7 +31,7 @@ from app.services.export.verifier import verify_bm01_docx, verify_mcq_docx
 from app.services.matrix.service import approve_matrices, generate_matrices_for_course
 
 
-def test_complete_e2e_pipeline(client: TestClient, db_session: Session, tmp_path: Path):
+def test_complete_e2e_pipeline(client: TestClient, db_session: Session, tmp_path: Path, monkeypatch):
     """Kiểm thử hành trình toàn diện từ tiếp nhận đề cương đến xuất bản và sao lưu ngân hàng câu hỏi."""
 
     # --------------------------------------------------------------------------
@@ -183,8 +183,39 @@ def test_complete_e2e_pipeline(client: TestClient, db_session: Session, tmp_path
     assert chat_read_data["type"] == "answer"
     assert "Approved" in chat_read_data["reply"]
 
-    # 8.2. Lệnh sửa đổi sinh Proposal Dry-run
+    # 8.2. Lệnh sửa đổi sinh Proposal Dry-run qua LangGraph + Gemini Function Calling
+    from types import SimpleNamespace
+    from app.schemas.critic import BloomEvaluation, SubCriterionResult
+    from app.services.critic.bloom_evaluator import BloomEvaluator
+    from app.services.critic.solver import IndependentSolver
+
     target_q = created_questions[1]
+    monkeypatch.setenv("GEMINI_API_KEY", "AQ.dummy_e2e_key")
+    fc_calls = {"n": 0}
+
+    async def fake_agent_gen(role: str, contents, config=None, **kwargs):
+        fc_calls["n"] += 1
+        if fc_calls["n"] == 1:
+            return (
+                SimpleNamespace(
+                    function_calls=[SimpleNamespace(name="update_question", args={"question_ma": target_q.ma, "dap_an_dung": "B"})],
+                    candidates=None,
+                    text=None,
+                ),
+                "gemini-helium",
+            )
+        return (SimpleNamespace(function_calls=[], candidates=None, text=f"Đề xuất sửa đáp án câu {target_q.ma}."), "gemini-helium")
+
+    async def fake_solve(self, question):
+        return SubCriterionResult(pass_=True, ly_do="Mock solver OK")
+
+    async def fake_eval(self, question):
+        return BloomEvaluation(pass_=True, bloom_du_doan=question.bloom.lower(), ly_do="Mock bloom OK")
+
+    monkeypatch.setattr("app.services.agent.llm_helper.generate_content_with_fallback_async", fake_agent_gen)
+    monkeypatch.setattr(IndependentSolver, "solve_and_verify", fake_solve)
+    monkeypatch.setattr(BloomEvaluator, "evaluate", fake_eval)
+
     chat_edit_resp = client.post(
         f"/api/v1/courses/{course_id}/agent/chat",
         json={"message": f"Sửa câu {target_q.ma} đáp án thành B"},

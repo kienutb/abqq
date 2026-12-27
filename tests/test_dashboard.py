@@ -100,18 +100,26 @@ def test_dashboard_stats_with_course(client: TestClient, db_session: Session):
 
 
 def test_dashboard_delete_course(client: TestClient, db_session: Session):
-    """Kiểm tra chức năng xóa học phần và dữ liệu ngân hàng liên quan."""
+    """Kiểm tra chức năng xóa học phần yêu cầu confirm_code khớp mã học phần."""
     course = CourseModel(ma_hoc_phan="DEL_101", ten_hoc_phan="Khóa học sẽ bị xóa", so_tin_chi=1)
     db_session.add(course)
     db_session.commit()
     db_session.refresh(course)
 
-    # Xóa qua endpoint
-    del_res = client.delete(f"/api/v1/dashboard/courses/{course.id}")
+    # Thiếu confirm_code -> 422
+    missing_res = client.delete(f"/api/v1/dashboard/courses/{course.id}")
+    assert missing_res.status_code == 422
+
+    # Sai confirm_code -> 400 CONFIRM_CODE_MISMATCH
+    bad_res = client.delete(f"/api/v1/dashboard/courses/{course.id}?confirm_code=WRONG")
+    assert bad_res.status_code == 400
+    assert bad_res.json()["error"]["code"] == "CONFIRM_CODE_MISMATCH"
+
+    # Đúng confirm_code -> 200 và xóa sạch
+    del_res = client.delete(f"/api/v1/dashboard/courses/{course.id}?confirm_code=DEL_101")
     assert del_res.status_code == 200
     assert del_res.json()["status"] == "success"
 
-    # Kiểm tra trong DB: không còn tồn tại
     c_check = db_session.query(CourseModel).filter_by(id=course.id).first()
     assert c_check is None
 

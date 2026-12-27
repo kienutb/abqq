@@ -30,19 +30,30 @@ class Settings(BaseSettings):
     )
 
     APP_ENV: str = Field(default="development")
-    DEBUG: bool = Field(default=True)
+    DEBUG: bool = Field(default=False)
     APP_HOST: str = Field(default="127.0.0.1")
     APP_PORT: int = Field(default=9000)
 
-    CORS_ORIGINS: str = Field(default="http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173")
+    CORS_ORIGINS: str = Field(default="http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:9000,http://127.0.0.1:9000")
 
     DATABASE_URL: str = Field(default="sqlite:///./data/aqbb.db")
     GEMINI_API_KEY: Optional[str] = Field(default=None)
-    GEMINI_MODEL: str = Field(default="gemini-3.1-flash-lite")
-    GEMINI_FAST_MODEL: str = Field(default="gemini-3.1-flash-lite")
+    GEMINI_API_KEYS: Optional[str] = Field(default=None)
+    GEMINI_KEY_ROTATION_STRATEGY: str = Field(default="round_robin")
+    GEMINI_KEY_COOLDOWN_SEC: int = Field(default=60)
+    GEMINI_KEY_MAX_COOLDOWN_SEC: int = Field(default=600)
+    GEMINI_MODEL: str = Field(default="gemini-helium")
+    GEMINI_FAST_MODEL: str = Field(default="gemini-3.5-flash-lite")
     GEMINI_FALLBACK_MODELS: str = Field(
-        default="gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.5-flash,gemini-4-hydrogen"
+        default="gemini-helium,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.6-flash"
     )
+
+    SECRET_KEY: str = Field(default="dev-only-change-in-production-aqbb-secret-key")
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=480)
+    COOKIE_SECURE: bool = Field(default=False)
+    SEED_DEMO_USERS: bool = Field(default=False)
+    ADMIN_USERNAME: Optional[str] = Field(default=None)
+    ADMIN_PASSWORD: Optional[str] = Field(default=None)
 
     DATA_DIR: str = Field(default="./data")
     UPLOAD_DIR: str = Field(default="./data/uploads")
@@ -56,6 +67,17 @@ class Settings(BaseSettings):
     @property
     def gemini_fallback_list(self) -> List[str]:
         return [m.strip() for m in self.GEMINI_FALLBACK_MODELS.split(",") if m.strip()]
+
+    @property
+    def gemini_api_key_list(self) -> List[str]:
+        raw_parts: List[str] = []
+        for raw in (self.GEMINI_API_KEYS, self.GEMINI_API_KEY):
+            if raw:
+                for token in raw.replace(";", ",").replace("\n", ",").split(","):
+                    cleaned = token.strip()
+                    if cleaned and cleaned not in raw_parts:
+                        raw_parts.append(cleaned)
+        return raw_parts
 
 
 class AppConfig:

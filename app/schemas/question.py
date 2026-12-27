@@ -2,7 +2,7 @@
 
 from enum import Enum
 from typing import List, Optional
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from app.schemas.common import BaseSchema, BloomLevel
 from app.schemas.critic import CriticReport
 
@@ -42,6 +42,8 @@ class QuestionUpdate(BaseSchema):
     phuong_an: Optional[List[Option]] = Field(default=None, description="Danh sách các phương án A-D")
     dap_an_dung: Optional[str] = Field(default=None, description="Ký tự đáp án đúng (A, B, C, D)")
     giai_thich: Optional[str] = Field(default=None, description="Lời giải thích chi tiết")
+    co_dinh: Optional[List[str]] = Field(default=None, description="Danh sách phương án cố định vị trí")
+    loai_cau: Optional[str] = Field(default=None, description="Loại câu ghi trong mẫu Word nếu có")
     bloom: Optional[BloomLevel] = Field(default=None, description="Mức Bloom")
     clo_ids: Optional[List[str]] = Field(default=None, description="Danh sách CLO")
     diem: Optional[float] = Field(default=None, description="Điểm tối đa của câu hỏi")
@@ -53,6 +55,7 @@ class QuestionUpdate(BaseSchema):
 class Question(BaseSchema):
     """Mô hình câu hỏi thi chuẩn hóa trong AQBB."""
     id: str = Field(..., description="Mã câu hỏi bất biến theo mẫu C[m]-[bloom]-[seq] (e.g., C1-1-001) (SPEC N14)")
+    ma: Optional[str] = Field(default=None, description="Alias mã câu hỏi đồng bộ với id")
     module_id: str = Field(..., description="Mã module liên kết (M1, M2...)")
     clo_ids: List[str] = Field(default_factory=list, description="Danh sách CLO câu hỏi đáp ứng (thuộc module)")
     bloom: BloomLevel = Field(..., description="Mức Bloom thiết kế của câu hỏi")
@@ -72,6 +75,7 @@ class Question(BaseSchema):
     
     # Quản lý nguồn & trạng thái
     source_refs: List[str] = Field(default_factory=lambda: ["de_cuong"], description="Nguồn trích xuất (tài liệu hoặc de_cuong) (SPEC N9)")
+    needs_regen: bool = Field(default=False, description="Đánh dấu cần sinh lại sau khi sửa module (SPEC N17)")
     status: QuestionStatus = Field(default=QuestionStatus.DRAFT, description="Trạng thái phê duyệt")
     is_locked: bool = Field(default=False, description="Câu hỏi đã khóa, không được tự ý sửa hoặc xóa bởi AI (SPEC N21)")
     critic: Optional[CriticReport] = Field(default=None, description="Báo cáo thẩm định chất lượng gần nhất")
@@ -84,4 +88,28 @@ class Question(BaseSchema):
         if len(parts) != 3 or not parts[0].startswith("C") or not parts[1].isdigit() or not parts[2].isdigit():
             raise ValueError(f"Mã câu hỏi không đúng định dạng chuẩn C[m]-[bloom]-[seq]: {v}")
         return v
+
+    @model_validator(mode="after")
+    def _sync_ma_with_id(self) -> "Question":
+        if not self.ma:
+            object.__setattr__(self, "ma", self.id)
+        return self
+
+
+class ReassignModuleRequest(BaseSchema):
+    """Payload chuyển câu hỏi sang module khác (giữ mã bất biến N14)."""
+    new_module_id: str
+    new_clo_ids: List[str] = Field(default_factory=list)
+
+
+class DuplicatePair(BaseSchema):
+    """Cặp câu hỏi nghi ngờ trùng lặp."""
+    ma_a: str
+    ma_b: str
+    similarity: float
+
+
+class DuplicatesResponse(BaseSchema):
+    """Danh sách cặp câu hỏi trùng lặp."""
+    pairs: List[DuplicatePair] = Field(default_factory=list)
 

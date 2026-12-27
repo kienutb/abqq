@@ -1,0 +1,29 @@
+# Nhật ký thay đổi
+
+## Chưa phát hành
+
+- **Hoàn tất Nghiệm thu Hard Gates 1 & 2 và Phát hành AQBB v2 lên `main`:**
+  - Vá lỗi batch `gemini-embedding-2` trên `google-genai 3.12.0` (`app/services/material/embeddings.py` bọc từng chuỗi bằng `types.Content`) kèm test hồi quy (`tests/test_material_rag.py`), nâng bộ kiểm thử lên **181/181 pytest + 14/14 Vitest**.
+  - Nghiệm thu thực tế **Hard Gate 1 (Live Gemini API E2E 3-key pool trên `NLHDH.docx` & `KTDT-DTS.pdf`)** và **Hard Gate 2 (Docker multi-stage `aqbb:v2` `776MB` + smoke test cổng `9000`)** đều PASS 100%.
+  - Bổ sung tự động chạy `alembic upgrade head` vào `run.bat`, đồng bộ toàn bộ hồ sơ nghiệm thu (`ACCEPTANCE_REPORT.md`, `IMPLEMENTATION_STATUS.md`, `PLAN.md`, `HANDOFF.md`) và merge phát hành vào `main`.
+- **Quay vòng nhiều Gemini API Key & Giao diện Quản trị Admin (`/admin/llm-keys`):**
+  - Xây dựng bộ điều phối `GeminiKeyPool` thread-safe trong `app/core/llm_client.py` (hỗ trợ `round_robin` / `failover`, cooldown exponential khi `429`, đánh dấu `invalid` khi `401/403`, ưu tiên xoay key khỏe trên cùng model trước khi hạ cấp model, key affinity cho Gemini File API `extractors.py` và embedding `embeddings.py`).
+  - Thêm mã hóa Fernet tại nghỉ (`app/core/crypto.py`), bảng `gemini_api_keys` & `system_settings` kèm Alembic migration `0003_gemini_api_keys`, mở rộng `SecretMaskingFilter` che toàn bộ danh sách key trong pool, và nâng cấp `/api/v1/health` báo cáo số key sẵn sàng.
+  - Bổ sung bộ API quản trị `ADMIN` (`/api/v1/admin/llm-keys/**`: thêm đơn, nhập hàng loạt, sửa/bật-tắt/xoay key, kiểm tra kết nối trực tiếp, reset cooldown, cấu hình chiến lược) và giao diện quản trị React tại `/admin/llm-keys` (`frontend/src/components/AdminLlmKeys.tsx`), kèm 7 pytest (`tests/test_llm_key_rotation.py`) + 1 Vitest.
+- **Wave 4 — Tích hợp React SPA v2 & Nghiệm thu (`chore/multi-machine`):**
+  - Review chéo read-only (`0 BLOCKER`, `0 HIGH`) và merge nhánh `feat/codex/ui-v2` (`8d1e488`, 13 màn hình React/Tailwind/Router/TanStack Query/Vitest 13/13 PASS) kèm hoàn thiện modal sửa user (`initial={u}`), danh sách 7 đề cương mẫu và chip CLO khi chuyển module.
+  - Chuyển `app/main.py` phục vụ trực tiếp `frontend/dist` (SPA fallback loại trừ `/api`, `/docs`, `/redoc`, `/openapi.json`, `/health`; đăng ký đầy đủ `RequestValidationError` & `StarletteHTTPException` trả `ApiErrorEnvelope`) và xóa hoàn toàn `static/index.html`.
+  - Nâng cấp `Dockerfile` sang multi-stage (`node:22-alpine` build `frontend/dist` + `python:3.13-slim`) và cập nhật `run.bat`.
+  - Xác minh live Uvicorn smoke test (`200 OK` `/api/v1/health` + SPA) và E2E xuất trọn bộ `acceptance-bundle` (`BM-01..04` + `Mau_TracNghiem`, `Author`/`Last Modified By = "Phan Trung Kiên"`, `"Loại câu" = ""`) trên cả 2 tệp mẫu thật `NLHDH.docx` & `KTDT-DTS.pdf`; cập nhật `docs/ACCEPTANCE_REPORT.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/HANDOFF.md`, `PLAN.md`, `CURRENT_TASK.md`.
+- **Wave 0–3 Backend v2 (`chore/multi-machine`):**
+  - Chuyển môi trường chuẩn sang `D:\.venvs\aqbb` (Python 3.13.18, `uv` + cache `D:\.uv-cache`), cấu hình Alembic (`0001_baseline`, `0002_wave1_v2_schema`) + SQLite `PRAGMA foreign_keys=ON`/`WAL`, đóng băng `docs/openapi.json` khớp 105/105 endpoint của `docs/API_CONTRACT.md`.
+  - Cập nhật chuỗi model Gemini chuẩn benchmark Q-009 (`gemini-helium`, `gemini-3.5-flash-lite`, `gemini-embedding-2`) và xóa toàn bộ model lỗi/mock OS giả.
+  - Bổ sung Auth & RBAC đa vai trò (`giang_vien`, `hoi_dong`, `admin` + `course_members`), JWT HttpOnly Cookie + CSRF + Bearer, chuẩn hóa `ApiErrorEnvelope`, che log `args`/`exc_info`, vá Path Traversal & IDOR.
+  - Hoàn thiện `exam_policy` (QĐ-1059), `modules` (N17 5 thao tác + `needs_regen` + mã `C#` đơn điệu), `matrix` 2D (N6 + `tn_ket_hop_tl` + `bm01_importer`), Gemini File API PDF, `gemini-embedding-2` + `faiss-cpu` RAG & chống trùng lặp, Critic/Solver fail-closed, sửa treo `test_bank_replenish_endpoint`, và Backup/Restore SHA-256 an toàn FK.
+  - Nâng cấp AI Edit Agent lên LangGraph `AsyncSqliteSaver` + `interrupt()` + Gemini Native Function Calling, sửa 6 tool + `unlock_question`, xác nhận lớp 2 N19, LIFO Undo theo `applied_at` và phòng chống Prompt Injection trên toàn bộ agent.
+  - Triển khai trọn bộ 4 biểu mẫu `BM-NHCHT-01..04` bằng `docxtpl` + quy trình nghiệm thu `BM-02 -> BM-03 -> BM-04`, gắn metadata `Author`/`Last Modified By = "Phan Trung Kiên"`, cột `"Loại câu"` trống `""`, và hậu kiểm thật `verifier.py` (N13 + `acceptance-bundle` ZIP).
+  - Bổ sung bộ test nghiệm thu Wave 3 (`tests/test_wave3_acceptance_qa.py`, nâng tổng suite lên 173/173 PASS) và sửa chuẩn hóa Bloom idempotent trong `app/services/authoring/bank_importer.py`.
+- Chuẩn hóa Windows với Python 3.14, Node.js 26, bộ phiên bản thư viện cố định và ba script setup, sync, test.
+- Thêm hướng dẫn chuyển máy và workflow GitHub Actions.
+- Tách kiểm thử Python khỏi dữ liệu cục bộ và khóa Gemini của máy.
+- Sửa lỗi kiểu dữ liệu khiến React không build được. Vite mặc định chuyển API tới FastAPI cổng 9000.

@@ -9,13 +9,17 @@ questions_per_credit:
   tu_luan_de: 3             # 3 đề / 1 tín chỉ (các đề không dùng chung câu)
   ket_hop_de: 3             # 3 đề / 1 tín chỉ
   van_dap_cau: 10           # 10 câu / 1 tín chỉ, và tối thiểu 10 đề cho học phần (Điều 12.3)
+  van_dap_min_de: 10        # Tối thiểu 10 đề/phiếu cho học phần vấn đáp (Điều 12.3)
   thuc_hanh_de: 10          # 10 đề / 1 học phần (chưa có biểu mẫu chính thức)
 
 # Thời gian làm bài theo Điều 10
 time_limits:
   trac_nghiem: 60           # 60 phút
+  trac_nghiem_options: [60]
   tu_luan_le_3tc: 60        # 60 hoặc 90 phút (học phần từ 3 tín chỉ trở xuống)
+  tu_luan_le_3tc_options: [60, 90]
   tu_luan_gt_3tc: 120       # 120 phút (học phần trên 3 tín chỉ)
+  tu_luan_gt_3tc_options: [120]
   van_dap:
     chuan_bi_min_phut: 10   # 10 - 15 phút chuẩn bị
     chuan_bi_max_phut: 15
@@ -48,3 +52,6 @@ default_exam_specs:
     so_cau_moi_phieu: 2
     thang_diem: 10.0
 
+# Cấu hình xuất biểu mẫu (Q-001)
+export:
+  default_mcq_loai_cau: ""

@@ -1,6 +1,9 @@
 """Unit and integration tests for Question Authoring and Bank Generation (Prompt 07, SPEC N10, N11, N14, N15, N16)."""
 
 import asyncio
+import json
+import re
+from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -9,10 +12,120 @@ from app.models.course import CourseModel, SyllabusModel
 from app.models.material import MaterialModel, MaterialChunkModel
 from app.models.matrix import ModuleModel, ExamConfigModel, MatrixModel
 from app.models.question import QuestionModel
+from app.schemas.critic import BloomEvaluation, SubCriterionResult
 from app.schemas.question import QuestionType, BloomLevel
 from app.services.authoring.generator import QuestionGeneratorEngine
 from app.services.authoring.id_generator import QuestionIdAllocator, BLOOM_NAME_TO_INT
+from app.services.critic.bloom_evaluator import BloomEvaluator
+from app.services.critic.solver import IndependentSolver
 from app.services.matrix.service import generate_matrices_for_course
+
+
+_MOCK_TEMPLATES = [
+    "Khái niệm nền tảng nào giải thích {topic} ở tầng {ctx}?",
+    "Vì sao thành phần {topic} quyết định độ ổn định của {ctx}?",
+    "Kỹ thuật nào giúp tối ưu thông lượng {topic} trong {ctx}?",
+    "So sánh cơ chế {topic} với kiến trúc cổ điển trên {ctx}?",
+    "Tham số bắt buộc khi cấu hình {topic} cho môi trường {ctx}?",
+    "Khi tải tăng đột biến, {topic} phối hợp với {ctx} ra sao?",
+    "Cấu trúc lưu trữ nào phù hợp nhất với {topic} tại {ctx}?",
+    "Nguyên nhân gây suy giảm độ trễ tại {topic} thuộc {ctx}?",
+    "Quy trình khôi phục lỗi của {topic} bên trong {ctx} gồm bước nào?",
+    "Thuật toán điều phối nào tương thích tốt với {topic} và {ctx}?",
+    "Biện pháp bảo vệ dữ liệu cho {topic} trên nền {ctx} là gì?",
+]
+_MOCK_TOPICS = [
+    "bộ nhớ ảo phân trang",
+    "đồng bộ hóa Semaphore",
+    "lập lịch CPU đa mức",
+    "phân giải địa chỉ TLB",
+    "bộ đệm DMA ngoại vi",
+    "cây thư mục Inode",
+    "hàng đợi ưu tiên Heap",
+    "giao thức truyền tin IPC",
+    "kiểm soát bế tắc Banker",
+    "bảng băm nối kết",
+    "con trỏ hàm đệ quy",
+    "tập tin tuần tự nhị phân",
+    "kiểu số thực dấu phẩy động",
+    "cấu trúc rẽ nhánh switch",
+    "biến điều kiện Monitor",
+    "thuật toán thay thế trang LRU",
+    "kỹ thuật bộ đệm kép I/O",
+]
+_MOCK_CONTEXTS = [
+    "nhân vi mạch",
+    "luồng đa nhiệm",
+    "mạng phân tán",
+    "trình biên dịch C",
+    "hệ quản trị bộ nhớ",
+    "thiết bị lưu trữ SSD",
+    "mô hình client-server",
+    "máy ảo thực thi",
+    "kênh vào ra tốc độ cao",
+    "tác vụ thời gian thực",
+    "bộ xử lý đa lõi",
+    "hệ thống nhúng",
+    "cụm máy chủ",
+]
+
+
+def _install_deterministic_llm_mock(monkeypatch, mock_critic: bool = True) -> None:
+    """Cài đặt mock LLM xác định (không gọi mạng) cho Generator và CriticPipeline."""
+    monkeypatch.setenv("GEMINI_API_KEY", "AQ.dummy_test_key_for_offline_suite")
+    counter = {"idx": 0}
+
+    async def fake_gen_async(role: str, contents, config=None, **kwargs):
+        prompt_str = str(contents)
+        cnt_m = re.search(r"sinh chính xác\s+(\d+)\s+câu hỏi", prompt_str)
+        req_cnt = int(cnt_m.group(1)) if cnt_m else 1
+        items = []
+        for _ in range(req_cnt):
+            k = counter["idx"]
+            counter["idx"] += 1
+            t = _MOCK_TEMPLATES[k % len(_MOCK_TEMPLATES)]
+            topic = _MOCK_TOPICS[(k // len(_MOCK_TEMPLATES)) % len(_MOCK_TOPICS)]
+            ctx = _MOCK_CONTEXTS[(k // len(_MOCK_TEMPLATES) + k * 5) % len(_MOCK_CONTEXTS)]
+            uniq_code = f"K{k:03d}"
+            stem = f"{uniq_code}: {t.format(topic=topic, ctx=ctx)}"
+            items.append(
+                {
+                    "noi_dung": stem,
+                    "phuong_an": [
+                        {"key": "A", "text": f"Đáp án chuẩn xác về {topic} ({uniq_code})"},
+                        {"key": "B", "text": f"Phương án nhiễu thứ nhất về {ctx} ({uniq_code})"},
+                        {"key": "C", "text": f"Phương án nhiễu thứ hai về {topic} ({uniq_code})"},
+                        {"key": "D", "text": f"Phương án nhiễu thứ ba về {ctx} ({uniq_code})"},
+                    ],
+                    "dap_an_dung": "A",
+                    "giai_thich": f"Giải thích chuẩn xác cho {topic}.",
+                    "clo_id": "CLO1",
+                }
+            )
+        return SimpleNamespace(text=json.dumps({"items": items})), "gemini-helium"
+
+    monkeypatch.setattr("app.services.authoring.generator.generate_content_with_fallback_async", fake_gen_async)
+    monkeypatch.setattr(
+        "app.services.authoring.generator.get_gemini_client",
+        lambda *a, **kw: SimpleNamespace(mock=True),
+    )
+
+    if mock_critic:
+        async def fake_solve(self, question):
+            return SubCriterionResult(pass_=True, ly_do="Mock solver OK")
+
+        async def fake_eval_batch(self, questions, batch_size=8):
+            return {
+                q.id: BloomEvaluation(pass_=True, bloom_du_doan=q.bloom.lower(), ly_do="Mock bloom OK")
+                for q in questions
+            }
+
+        async def fake_eval_one(self, question):
+            return BloomEvaluation(pass_=True, bloom_du_doan=question.bloom.lower(), ly_do="Mock bloom OK")
+
+        monkeypatch.setattr(IndependentSolver, "solve_and_verify", fake_solve)
+        monkeypatch.setattr(BloomEvaluator, "evaluate_batch", fake_eval_batch)
+        monkeypatch.setattr(BloomEvaluator, "evaluate", fake_eval_one)
 
 
 def _setup_test_course(db: Session, ma: str = "CS101", hinh_thuc: str = "trac_nghiem") -> int:
@@ -170,8 +283,9 @@ def test_post_validation_mcq_and_essay_rules():
 
 
 @pytest.mark.anyio
-async def test_generate_cell_questions_flow(db_session: Session):
+async def test_generate_cell_questions_flow(db_session: Session, monkeypatch):
     """Kiểm tra hàm cốt lõi sinh câu hỏi cho một ô ma trận (Module × Bloom)."""
+    _install_deterministic_llm_mock(monkeypatch)
     course_id = _setup_test_course(db_session, "GEN_CELL_1")
     mod = db_session.query(ModuleModel).filter_by(course_id=course_id, module_code="M1").first()
 
@@ -197,8 +311,9 @@ async def test_generate_cell_questions_flow(db_session: Session):
 
 
 @pytest.mark.anyio
-async def test_generate_cell_with_rag_material(db_session: Session):
+async def test_generate_cell_with_rag_material(db_session: Session, monkeypatch):
     """Kiểm tra nguồn trích xuất source_refs khi học phần CÓ tài liệu tham khảo (SPEC N9)."""
+    _install_deterministic_llm_mock(monkeypatch)
     course_id = _setup_test_course(db_session, "RAG_GEN_2")
     mod = db_session.query(ModuleModel).filter_by(course_id=course_id, module_code="M1").first()
 
@@ -244,8 +359,9 @@ async def test_generate_cell_with_rag_material(db_session: Session):
     assert any("GiaoTrinhC.pdf (Trang 45)" in ref for ref in questions[0].source_refs)
 
 
-def test_api_generate_cell_and_list_questions(client: TestClient, db_session: Session):
+def test_api_generate_cell_and_list_questions(client: TestClient, db_session: Session, monkeypatch):
     """Kiểm tra endpoint API sinh câu hỏi theo ô và lọc câu hỏi."""
+    _install_deterministic_llm_mock(monkeypatch)
     course_id = _setup_test_course(db_session, "API_GEN_3")
 
     # 1. Gọi POST /generate-cell
@@ -278,8 +394,9 @@ def test_api_generate_cell_and_list_questions(client: TestClient, db_session: Se
     assert len(filter_empty.json()) == 0
 
 
-def test_api_matrix_progress(client: TestClient, db_session: Session):
+def test_api_matrix_progress(client: TestClient, db_session: Session, monkeypatch):
     """Kiểm tra endpoint GET /progress hiển thị tiến độ hoàn thành ngân hàng."""
+    _install_deterministic_llm_mock(monkeypatch)
     course_id = _setup_test_course(db_session, "PROGRESS_4")
 
     # Sinh 3 câu cho ô M1, nho
@@ -297,8 +414,9 @@ def test_api_matrix_progress(client: TestClient, db_session: Session):
     assert len(p_data["rows"]) == 2  # 2 modules
 
 
-def test_api_generate_entire_bank(client: TestClient, db_session: Session):
-    """Kiểm tra endpoint POST /generate-bank sinh tự động cho toàn bộ các ô trong ma trận."""
+def test_api_generate_entire_bank(client: TestClient, db_session: Session, monkeypatch):
+    """Kiểm tra endpoint POST /generate-bank sinh tự động cho toàn bộ các ô trong ma trận (qua Critic)."""
+    _install_deterministic_llm_mock(monkeypatch, mock_critic=True)
     course_id = _setup_test_course(db_session, "GEN_ALL_5")
 
     # Gọi sinh toàn bộ ngân hàng
@@ -352,8 +470,9 @@ def test_generate_bank_with_materials_only_no_materials_fails(client: TestClient
     assert "chưa có tài liệu" in err_obj.get("message", "").lower()
 
 
-def test_generate_bank_with_materials_only_with_materials_succeeds(client: TestClient, db_session: Session):
+def test_generate_bank_with_materials_only_with_materials_succeeds(client: TestClient, db_session: Session, monkeypatch):
     """Kiểm tra khi có tài liệu tham khảo và chọn source_mode='materials_only', câu hỏi được sinh từ tài liệu tham khảo."""
+    _install_deterministic_llm_mock(monkeypatch, mock_critic=True)
     course_id = _setup_test_course(db_session, "MAT_OK_TEST")
 
     # Thêm tài liệu tham khảo vào CSDL
@@ -410,19 +529,20 @@ def test_generate_bank_with_materials_only_with_materials_succeeds(client: TestC
     assert any("Giao_Trinh_Lap_Trinh.pdf" in ref for ref in sample_q.source_refs)
 
 
-def test_strict_bank_matrix_compliance_no_extra_or_missing(client: TestClient, db_session: Session):
-    """Kiểm tra tuân thủ tuyệt đối ma trận: không sinh thừa thiếu, chính xác từng ô module × bloom, dọn sạch rác cũ."""
+def test_strict_bank_matrix_compliance_no_extra_or_missing(client: TestClient, db_session: Session, monkeypatch):
+    """Kiểm tra tuân thủ ma trận và nguyên tắc KHÔNG xóa vật lý: lưu trữ mềm draft rác, giữ approved, sinh bù đúng ô."""
+    _install_deterministic_llm_mock(monkeypatch, mock_critic=True)
     course_id = _setup_test_course(db_session, "STRICT_MAT")
 
-    # Giả lập trước đó có câu hỏi rác của Module M99 và câu thừa chưa khóa
+    # Giả lập trước đó có câu hỏi rác (draft) ở M1 và 1 câu ở M99 (không xóa vật lý)
     junk_q1 = QuestionModel(
         ma="C99-1-001",
         course_id=course_id,
         module_id="M99",
         bloom="nho",
         loai="trac_nghiem",
-        noi_dung="Câu hỏi rác của module M99 không còn trong ma trận",
-        status="approved",
+        noi_dung="Câu hỏi cũ của module M99 không còn trong ma trận",
+        status="draft",
         is_locked=False,
     )
     junk_q2 = QuestionModel(
@@ -431,27 +551,35 @@ def test_strict_bank_matrix_compliance_no_extra_or_missing(client: TestClient, d
         module_id="M1",
         bloom="nho",
         loai="trac_nghiem",
-        noi_dung="Câu hỏi thừa cũ của M1",
-        status="approved",
+        noi_dung="Câu hỏi nháp thừa cũ của M1",
+        status="draft",
         is_locked=False,
     )
     db_session.add_all([junk_q1, junk_q2])
     db_session.commit()
 
-    # Gọi sinh toàn bộ ngân hàng
-    res = client.post(f"/api/v1/courses/{course_id}/questions/generate-bank")
+    # Gọi sinh toàn bộ ngân hàng với archive_existing_drafts=True (soft-archive draft cũ, không hard-delete)
+    res = client.post(
+        f"/api/v1/courses/{course_id}/questions/generate-bank",
+        json={"source_mode": "auto", "archive_existing_drafts": True, "run_critic": True},
+    )
     assert res.status_code == 200
     data = res.json()
     assert data["total_requested"] == 100
     assert data["total_generated"] == 100
 
-    # 1. Kiểm tra câu hỏi của M99 đã bị dọn sạch
-    orphan_count = db_session.query(QuestionModel).filter_by(course_id=course_id, module_id="M99").count()
-    assert orphan_count == 0
+    # 1. Không xóa vật lý: bản ghi cũ chuyển sang archived
+    junk_m99 = db_session.query(QuestionModel).filter_by(course_id=course_id, ma="C99-1-001").first()
+    assert junk_m99 is not None
+    assert junk_m99.status == "archived"
 
-    # 2. Kiểm tra tổng số câu trong CSDL đúng bằng 100
-    total_db = db_session.query(QuestionModel).filter_by(course_id=course_id).count()
-    assert total_db == 100
+    # 2. Tổng số câu active (status != archived) đúng bằng 100
+    active_db = (
+        db_session.query(QuestionModel)
+        .filter(QuestionModel.course_id == course_id, QuestionModel.status != "archived")
+        .count()
+    )
+    assert active_db == 100
 
     # 3. Kiểm tra từng ô (Module × Bloom) khớp chính xác 100% với bank_matrix
     from app.services.matrix.service import get_matrices_for_course
@@ -460,19 +588,25 @@ def test_strict_bank_matrix_compliance_no_extra_or_missing(client: TestClient, d
     assert bank_mat is not None
     for row in bank_mat.rows:
         for bloom_name, planned_count in row.bloom.items():
-            actual_count = db_session.query(QuestionModel).filter_by(
-                course_id=course_id,
-                module_id=row.module_id,
-                bloom=bloom_name,
-            ).count()
+            actual_count = (
+                db_session.query(QuestionModel)
+                .filter(
+                    QuestionModel.course_id == course_id,
+                    QuestionModel.module_id == row.module_id,
+                    QuestionModel.bloom == bloom_name,
+                    QuestionModel.status != "archived",
+                )
+                .count()
+            )
             assert actual_count == planned_count, (
                 f"Lệch ô: Module {row.module_id}, Bloom {bloom_name}: "
                 f"Thực tế {actual_count} != Kế hoạch {planned_count}"
             )
 
 
-def test_strict_no_duplicates_in_generated_bank(client: TestClient, db_session: Session):
+def test_strict_no_duplicates_in_generated_bank(client: TestClient, db_session: Session, monkeypatch):
     """Kiểm tra nghiêm ngặt khi sinh tránh trùng lặp câu hỏi (0% duplicate pairs >= 0.80)."""
+    _install_deterministic_llm_mock(monkeypatch, mock_critic=True)
     course_id = _setup_test_course(db_session, "NO_DUP_TEST")
 
     res = client.post(f"/api/v1/courses/{course_id}/questions/generate-bank")
@@ -570,6 +704,31 @@ def test_get_and_update_question_direct(client: TestClient, db_session: Session)
     # 5. Test gọi câu hỏi không tồn tại -> 404
     not_found_res = client.put(f"/api/v1/courses/{course_id}/questions/KHONG_TON_TAI", json=update_payload)
     assert not_found_res.status_code == 404
+
+    # 6. Test PUT /questions/{id} trên câu đã khóa -> 409 QUESTION_LOCKED (đồng bộ bank.update_question)
+    locked_res = client.put(
+        f"/api/v1/courses/{course_id}/questions/C1-1-001",
+        json={"noi_dung": "Cố tình vượt khóa qua endpoint cũ"},
+    )
+    assert locked_res.status_code == 409
+    assert locked_res.json()["error"]["code"] == "QUESTION_LOCKED"
+
+
+def test_generate_endpoints_fail_503_when_no_api_key(client: TestClient, db_session: Session, monkeypatch):
+    """Không có GEMINI_API_KEY -> generate-cell và generate-bank trả 503 LLM_UNAVAILABLE."""
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    course_id = _setup_test_course(db_session, "NO_KEY_503")
+
+    cell_res = client.post(
+        f"/api/v1/courses/{course_id}/questions/generate-cell",
+        json={"module_id": "M1", "bloom_level": "nho", "count": 2},
+    )
+    assert cell_res.status_code == 503
+    assert cell_res.json()["error"]["code"] == "LLM_UNAVAILABLE"
+
+    bank_res = client.post(f"/api/v1/courses/{course_id}/questions/generate-bank")
+    assert bank_res.status_code == 503
+    assert bank_res.json()["error"]["code"] == "LLM_UNAVAILABLE"
 
 
 

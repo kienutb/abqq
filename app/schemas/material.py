@@ -36,6 +36,7 @@ class MaterialInfo(BaseSchema):
     file_size_bytes: int = Field(..., description="Kích thước tệp (bytes)")
     file_hash: str = Field(..., description="Mã băm SHA-256 toàn bộ file")
     total_chunks: int = Field(default=0, description="Tổng số đoạn đã trích xuất")
+    embedding_status: str = Field(default="bm25_fallback", description="Trạng thái embedding/FAISS: faiss | bm25_fallback")
     created_at: Optional[datetime] = Field(default=None, description="Thời điểm tải lên")
 
 
@@ -52,5 +53,12 @@ class RetrievalResult(BaseSchema):
     context: str = Field(..., description="Văn bản ngữ liệu tổng hợp đưa vào prompt sinh câu hỏi")
     source_refs: List[str] = Field(default_factory=list, description="Danh sách nguồn tham chiếu (e.g. ['giao_trinh.pdf: Trang 12', 'de_cuong'])")
     has_material: bool = Field(..., description="True nếu tìm thấy tài liệu thực tế, False nếu fallback về đề cương chi tiết")
+    retrieval_mode: str = Field(default="bm25", description="Chế độ truy xuất: faiss | bm25 | syllabus_fallback")
     chunks: List[MaterialChunk] = Field(default_factory=list, description="Danh sách các chunk chi tiết đã được chọn lọc")
+
+
+class UpdateChunkMappingRequest(BaseSchema):
+    """Payload gán lại module/CLO và gỡ cờ needs_review cho chunk tài liệu."""
+    module_id: Optional[str] = None
+    clo_ids: List[str] = Field(default_factory=list)
 
