@@ -62,11 +62,15 @@ def embed_texts_sync(
         all_vectors: List[List[float]] = []
         for start in range(0, len(cleaned_texts), max(1, batch_size)):
             batch = cleaned_texts[start : start + max(1, batch_size)]
+            batch_contents = [
+                types.Content(parts=[types.Part.from_text(text=text)])
+                for text in batch
+            ]
             cfg_kwargs = {"output_dimensionality": dim}
             if task_type:
                 cfg_kwargs["task_type"] = task_type
             resp, _used_model = embed_content_with_fallback(
-                contents=batch,
+                contents=batch_contents,
                 models_chain=models_chain,
                 config=types.EmbedContentConfig(**cfg_kwargs),
                 timeout_ms=30000,
