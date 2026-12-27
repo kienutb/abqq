@@ -43,9 +43,9 @@ function RevisionReportSection({
   const proposalsQuery = useRead(write ? base + "/proposals" : "");
   const [rows, setRows] = useState<Row[]>(data?.items || []);
   const [ngayKy, setNgayKy] = useState<string>(data?.ngay_ky || "");
-  const [linkProposalMap, setLinkProposalMap] = useState<Record<number, string>>(
-    {},
-  );
+  const [linkProposalMap, setLinkProposalMap] = useState<
+    Record<number, string>
+  >({});
 
   useEffect(() => {
     setRows(data?.items || []);
@@ -54,9 +54,7 @@ function RevisionReportSection({
 
   const approved = data?.trang_thai_duyet === "approved";
   const disabled = !write || approved;
-  const resolvedCount = rows.filter(
-    (r) => r.status === "resolved" || String(r.y_kien_giai_trinh || "").trim(),
-  ).length;
+  const resolvedCount = rows.filter((r) => r.status === "resolved").length;
 
   const proposals: Row[] = (proposalsQuery.data || []).filter((p: Row) =>
     ["applied", "pending"].includes(p.trang_thai),
@@ -74,7 +72,10 @@ function RevisionReportSection({
             Báo cáo chỉnh sửa sau nghiệm thu (BM-NHCHT-04)
           </h2>
           <small>
-            Tiến độ giải trình: <strong>{resolvedCount}/{rows.length}</strong>{" "}
+            Tiến độ giải trình:{" "}
+            <strong>
+              {resolvedCount}/{rows.length}
+            </strong>{" "}
             mục · Đồng bộ góp ý mới vẫn giữ nguyên giải trình bạn đã nhập.
           </small>
         </div>
@@ -110,7 +111,7 @@ function RevisionReportSection({
       >
         <fieldset disabled={disabled || m.isPending}>
           <div className="overflow-auto">
-            <table>
+            <table className="reportTable">
               <thead>
                 <tr>
                   <th>TT</th>
@@ -127,7 +128,9 @@ function RevisionReportSection({
                     (String(r.y_kien_giai_trinh || "").trim()
                       ? statusBadgeMap.resolved
                       : statusBadgeMap.open);
-                  const related: string[] = Array.isArray(r.related_question_mas)
+                  const related: string[] = Array.isArray(
+                    r.related_question_mas,
+                  )
                     ? r.related_question_mas
                     : [];
                   const linkedProps: string[] = Array.isArray(
@@ -138,7 +141,7 @@ function RevisionReportSection({
                   const ttNum = Number(r.tt) || i + 1;
                   return (
                     <tr key={i}>
-                      <td className="align-top">
+                      <td data-title="Thứ tự" className="align-top">
                         <input
                           className="w-16"
                           type="number"
@@ -159,7 +162,10 @@ function RevisionReportSection({
                           {st.label}
                         </span>
                       </td>
-                      <td className="align-top min-w-[220px]">
+                      <td
+                        data-title="Ý kiến hội đồng"
+                        className="align-top min-w-[220px]"
+                      >
                         <textarea
                           className="w-full"
                           required
@@ -175,9 +181,7 @@ function RevisionReportSection({
                               <Link
                                 key={ma}
                                 to={
-                                  base +
-                                  "/bank?query=" +
-                                  encodeURIComponent(ma)
+                                  base + "/bank?query=" + encodeURIComponent(ma)
                                 }
                                 className="rounded-lg bg-indigo-50 px-2 py-1 text-xs text-indigo-700"
                               >
@@ -187,7 +191,10 @@ function RevisionReportSection({
                           </div>
                         )}
                       </td>
-                      <td className="align-top min-w-[220px]">
+                      <td
+                        data-title="Giải trình và chỉnh sửa"
+                        className="align-top min-w-[220px]"
+                      >
                         <textarea
                           className="w-full"
                           aria-label="Ý kiến giải trình"
@@ -197,7 +204,10 @@ function RevisionReportSection({
                           }
                         />
                       </td>
-                      <td className="align-top min-w-[160px]">
+                      <td
+                        data-title="Ghi chú và đề xuất AI"
+                        className="align-top min-w-[160px]"
+                      >
                         <textarea
                           className="w-full"
                           aria-label="Ghi chú"
@@ -216,7 +226,7 @@ function RevisionReportSection({
                           </div>
                         )}
                       </td>
-                      <td className="align-top">
+                      <td data-title="Hỗ trợ sửa" className="align-top">
                         {!disabled && (
                           <div className="flex flex-col gap-1">
                             <button
@@ -314,7 +324,8 @@ function RevisionReportSection({
                   setRows((prev) => [
                     ...prev,
                     {
-                      tt: Math.max(0, ...prev.map((r) => Number(r.tt) || 0)) + 1,
+                      tt:
+                        Math.max(0, ...prev.map((r) => Number(r.tt) || 0)) + 1,
                       y_kien_hoi_dong: "",
                       y_kien_giai_trinh: "",
                       ghi_chu: "",
@@ -369,11 +380,12 @@ export default function Council() {
   );
   return (
     <>
-      <section>
+      <section className="tabs">
         {Object.keys(tabs).map((k) => (
           <button
             key={k}
-            className={k === tab ? "primary" : ""}
+            aria-pressed={k === tab}
+            className={k === tab ? "active" : ""}
             onClick={() => set({ tab: k })}
           >
             {tabs[k]}

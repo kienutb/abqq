@@ -194,13 +194,25 @@ function Chat() {
   );
   return (
     <>
-      <button onClick={() => tab(false)}>Hội thoại</button>
-      <button onClick={() => tab(true)}>Lịch sử đề xuất</button>
+      <button
+        aria-pressed={!history}
+        className={!history ? "active" : ""}
+        onClick={() => tab(false)}
+      >
+        Hội thoại
+      </button>
+      <button
+        aria-pressed={history}
+        className={history ? "active" : ""}
+        onClick={() => tab(true)}
+      >
+        Lịch sử đề xuất
+      </button>
       {activeRevisionTt != null && (
         <div className="my-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-900 flex flex-wrap items-center justify-between gap-2">
           <span>
-            Đang xử lý góp ý <strong>BM-04 mục #{activeRevisionTt}</strong> — khi
-            áp dụng đề xuất, hệ thống sẽ tự điền giải trình vào BM-04.
+            Đang xử lý góp ý <strong>BM-04 mục #{activeRevisionTt}</strong> —
+            khi áp dụng đề xuất, hệ thống sẽ tự điền giải trình vào BM-04.
           </span>
           <button
             type="button"
@@ -217,6 +229,12 @@ function Chat() {
         </Load>
       ) : (
         <>
+          {!cid && !m.data && (
+            <p className="assistantHint">
+              Chọn gợi ý hoặc nhập yêu cầu. Bạn có thể xem thay đổi trước khi áp
+              dụng.
+            </p>
+          )}
           {selected.length > 0 && (
             <p className="chip">Đã chọn · {selected.join(", ")}</p>
           )}
@@ -224,7 +242,10 @@ function Chat() {
             <Load q={messages}>
               {(items) =>
                 items.map((x: Row) => (
-                  <div className="border-b py-2" key={x.id}>
+                  <div
+                    className={x.sender === "user" ? "bubble mine" : "bubble"}
+                    key={x.id}
+                  >
                     <strong>{x.sender === "user" ? "Bạn" : "Trợ lý"}</strong>
                     <p className="whitespace-pre-wrap">{x.text}</p>
                   </div>
@@ -302,7 +323,12 @@ function Chat() {
                 value={text}
                 onChange={(e) => set(e.target.value)}
               />
-              <button disabled={!text.trim() || m.isPending}>Gửi</button>
+              <button
+                className="primary"
+                disabled={!text.trim() || m.isPending}
+              >
+                Gửi
+              </button>
               {m.error?.message}
             </form>
           )}

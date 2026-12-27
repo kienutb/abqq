@@ -63,12 +63,24 @@ export function Upload({
     </Modal>
   );
 }
-function Cell({ value, data }: { value: number; data: Row }) {
+function Cell({
+  value,
+  data,
+  track,
+}: {
+  value: number;
+  data: Row;
+  track: (key: string, pending: boolean) => void;
+}) {
   const { base } = useApp(),
     m = useSend(),
     timer = useRef<number>(),
     [v, set] = useState(String(value));
-  useEffect(() => set(String(value)), [value]);
+  const key = [data.matrix_type, data.module_id, data.bloom_level].join("/");
+  const editing = useRef(false);
+  useEffect(() => {
+    if (!editing.current) set(String(value));
+  }, [value]);
   useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <>
@@ -80,9 +92,12 @@ function Cell({ value, data }: { value: number; data: Row }) {
         type="number"
         min="0"
         value={v}
+        disabled={m.isPending}
         onChange={(e) => {
           const x = e.target.value;
           set(x);
+          editing.current = true;
+          track(key, true);
           clearTimeout(timer.current);
           if (x && e.target.validity.valid)
             timer.current = window.setTimeout(
@@ -93,17 +108,45 @@ function Cell({ value, data }: { value: number; data: Row }) {
                     method: "PUT",
                     data: { ...data, new_value: Number(x) },
                   },
-                  { onError: () => set(String(value)) },
+                  {
+                    onSuccess: () => {
+                      editing.current = false;
+                      track(key, false);
+                    },
+                  },
                 ),
               450,
             );
         }}
       />
-      {m.error?.message}
+      {m.error && <span role="alert">{m.error.message}</span>}
+      {editing.current && !m.isPending && (
+        <button
+          type="button"
+          onClick={() => {
+            clearTimeout(timer.current);
+            editing.current = false;
+            set(String(value));
+            track(key, false);
+            m.reset();
+          }}
+        >
+          Hoàn lại
+        </button>
+      )}
     </>
   );
 }
 export default function Matrix() {
+  const [changes, update] = useState<Set<string>>(new Set());
+  function track(key: string, pending: boolean) {
+    update((old) => {
+      const next = new Set(old);
+      if (pending) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }
   const { base, write, review, state } = useApp(),
     path = base + "/matrix",
     q = useRead(path),
@@ -118,10 +161,21 @@ export default function Matrix() {
             v.bank_matrix?.status || v.exam_matrix?.status || "draft",
           edit = write && status === "draft",
           post = (action: string, data?: Row) =>
+            !changes.size &&
+            !m.isPending &&
             m.mutate({ path: path + "/" + action, data });
         return (
           <>
-            <section>
+            <fieldset
+              disabled={changes.size > 0 || m.isPending}
+              className="matrixActions"
+            >
+              {changes.size > 0 && (
+                <p role="status">
+                  Còn {changes.size} ô chưa lưu. Hãy đợi lưu xong hoặc hoàn lại
+                  ô vừa sửa trước khi gửi duyệt.
+                </p>
+              )}
               <span className="chip">{label(status)}</span>
               {edit && (
                 <>
@@ -150,6 +204,12 @@ export default function Matrix() {
                   </button>
                   <button
                     className="primary"
+                    disabled={
+                      changes.size > 0 ||
+                      m.isPending ||
+                      !v.bank_matrix ||
+                      !v.exam_matrix
+                    }
                     onClick={() => post("submit-review")}
                   >
                     Gửi duyệt
@@ -162,8 +222,8 @@ export default function Matrix() {
                   <button onClick={() => set("reject")}>Từ chối</button>
                 </>
               )}
-            </section>
-            <div className="grid 2xl:grid-cols-2 gap-3">
+            </fieldset>
+            <div className="grid grid-cols-1 gap-1">
               {["exam_matrix", "bank_matrix"].map((k, i) => (
                 <section key={k}>
                   <h2>{i ? "Mục 6 · Ngân hàng" : "Mục 5 · Đề thi"}</h2>
@@ -207,6 +267,7 @@ export default function Matrix() {
                               >
                                 {edit ? (
                                   <Cell
+                                    track={track}
                                     value={r.bloom[b] ?? 0}
                                     data={{
                                       matrix_type: k,

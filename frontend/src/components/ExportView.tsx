@@ -1,3 +1,4 @@
+import { Download, ClipboardCheck } from "lucide-react";
 import { Info, Load, useApp, useRead, useSend, type Row } from "../ui";
 export default function ExportView() {
   const { base, admin, roles, write } = useApp(),
@@ -9,22 +10,34 @@ export default function ExportView() {
   const link = (url: string, title: string, file: string) => (
     <button
       key={url}
+      className={url.endsWith("acceptance-bundle") ? "primary" : ""}
       disabled={download.isPending}
       onClick={() => download.mutate({ path: url, method: "GET", file })}
     >
+      <Download />
       {title}
     </button>
   );
   return (
     <>
       <section>
-        <button
-          className="primary"
-          onClick={() => verify.mutate({ path: path + "verify" })}
-          disabled={verify.isPending}
-        >
-          Kiểm định trước xuất bản
-        </button>
+        <div className="heading checkExport">
+          <div>
+            <h2>Kiểm tra hồ sơ</h2>
+            <p>
+              Đối chiếu ma trận, câu hỏi và những mục còn thiếu trước khi tải
+              tệp.
+            </p>
+          </div>
+          <button
+            className="primary"
+            onClick={() => verify.mutate({ path: path + "verify" })}
+            disabled={verify.isPending}
+          >
+            <ClipboardCheck />
+            Kiểm định trước xuất bản
+          </button>
+        </div>
         {verify.data && (
           <>
             <h2>
@@ -52,8 +65,15 @@ export default function ExportView() {
       </section>
       <section>
         <h2>Hồ sơ nghiệm thu</h2>
-        {["bm01", "bm03", "bm04"].map((k) =>
-          link(path + k, "BM-" + k.slice(2), k + ".docx"),
+        {["bm01", "bm03", "bm04"].map((k, i) =>
+          link(
+            path + k,
+            "BM-" +
+              k.slice(2) +
+              " · " +
+              ["Ma trận", "Biên bản", "Giải trình"][i],
+            k + ".docx",
+          ),
         )}
         <Load q={r}>
           {(list) =>

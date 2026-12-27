@@ -178,6 +178,7 @@ export default function Bank() {
       )}
       <section>
         <form
+          className="filters"
           key={p.toString()}
           onSubmit={(e) => {
             e.preventDefault();
@@ -209,7 +210,7 @@ export default function Bank() {
               ))}
             </select>
           ))}
-          <button>Lọc</button>
+          <button className="primary">Lọc</button>
         </form>
         {!audit && (
           <>
@@ -250,7 +251,18 @@ export default function Bank() {
       <Load q={q}>
         {(data) => (
           <>
-            {!data.items.length && "Không có kết quả"}
+            {!data.items.length && (
+              <section className="empty">
+                <h2>Không có kết quả</h2>
+                {p.size > 0 ? (
+                  <button onClick={() => set({})}>Xóa bộ lọc</button>
+                ) : audit ? (
+                  "Nhật ký sẽ xuất hiện khi học phần có hoạt động."
+                ) : (
+                  "Chưa có câu hỏi trong học phần này."
+                )}
+              </section>
+            )}
             {data.items.map((x: Row) =>
               audit ? (
                 <section key={x.id}>
@@ -281,16 +293,23 @@ export default function Bank() {
                 </Question>
               ),
             )}
-            <button disabled={data.page <= 1} onClick={() => go(data.page - 1)}>
-              Trước
-            </button>
-            Trang {data.page} · {data.total} mục
-            <button
-              disabled={data.page * data.page_size >= data.total}
-              onClick={() => go(data.page + 1)}
-            >
-              Sau
-            </button>
+            {(data.total > data.page_size || data.page > 1) && (
+              <div className="pager">
+                <button
+                  disabled={data.page <= 1}
+                  onClick={() => go(data.page - 1)}
+                >
+                  Trước
+                </button>
+                Trang {data.page} · {data.total} mục
+                <button
+                  disabled={data.page * data.page_size >= data.total}
+                  onClick={() => go(data.page + 1)}
+                >
+                  Sau
+                </button>
+              </div>
+            )}
           </>
         )}
       </Load>

@@ -20,3 +20,8 @@ Chính sách thi, năm thao tác N17, ma trận kép, duyệt và từ chối, t
 
 ### API Delta Requests
 POST /courses/{course_id}/critic/run nhận string[] hoặc null trực tiếp theo OpenAPI và FastAPI. Hợp đồng mô tả object chứa question_ids. Đề nghị đồng bộ hợp đồng. GET /courses/{course_id}/backup/export có thêm biến thể POST trong OpenAPI, UI dùng GET.
+
+## Thiết kế lại giao diện từ 933f9e5
+- Đăng nhập, thanh điều hướng, tìm kiếm không dấu, lọc hình thức thi, tiến độ theo học phần, phân nhóm quy trình, biểu mẫu và bảng responsive. Be Vietnam Pro được đóng gói cục bộ.
+- Tách nguồn sinh câu khỏi các trường bị ẩn. Khóa thao tác ma trận khi còn ô chưa lưu. BM-04 hiển thị tiến độ theo trạng thái đã giải quyết và bố cục dọc trên điện thoại.
+- Kiểm thử trên Chrome headless với API mô phỏng ở 390 và 1440 px. test.bat đạt 183 pytest và 18 Vitest. Không thay đổi backend, không xử lý giao dịch và merge dữ liệu BM-04 ở server.

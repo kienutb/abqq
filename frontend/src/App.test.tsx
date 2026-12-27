@@ -473,3 +473,77 @@ it("BM-04 mở Trợ lý AI từ góp ý và tự gắn revision_item_tt khi áp
     revision_item_tt: 1,
   });
 });
+it("Giữ lựa chọn nguồn khi sinh theo ô", async () => {
+  let sent: any;
+  server.use(
+    http.get("*/dashboard/courses/1/state", () =>
+      json({ syllabus: { modules: [{ id: "M1" }] } }),
+    ),
+    http.get("*/questions", () => json([])),
+    http.get("*/questions/progress", () => json({})),
+    http.post("*/questions/generate-cell", async ({ request }) => {
+      sent = await request.json();
+      return json([]);
+    }),
+  );
+  open("/courses/1/questions");
+  const mode = await screen.findByLabelText(/Nguồn/);
+  fireEvent.change(mode, { target: { value: "materials_only" } });
+  const form = screen.getByText("Sinh theo ô").closest("form")!;
+  const selects = form.querySelectorAll("select");
+  fireEvent.change(selects[0], { target: { value: "M1" } });
+  fireEvent.change(selects[1], { target: { value: "nho" } });
+  fireEvent.submit(form);
+  await screen.findByText("Thao tác thành công");
+
+  expect(sent.source_mode).toBe("materials_only");
+});
+it("Không thể gửi duyệt trước khi lưu ô", async () => {
+  let calls: string[] = [];
+  const mat = {
+    status: "draft",
+    rows: [{ module_id: "M1", bloom: { nho: 1 } }],
+  };
+  server.use(
+    http.get("*/matrix", () => json({ exam_matrix: mat, bank_matrix: mat })),
+    http.put("*/matrix/cell", () => {
+      calls.push("cell");
+      return json({});
+    }),
+    http.post("*/matrix/submit-review", () => {
+      calls.push("review");
+      return json({});
+    }),
+  );
+  open("/courses/1/matrix");
+  fireEvent.change(await screen.findByLabelText("exam_matrix M1 nho"), {
+    target: { value: "2" },
+  });
+  fireEvent.click(screen.getByText("Gửi duyệt"));
+  await new Promise((r) => setTimeout(r, 650));
+
+  expect(calls).toEqual(["cell"]);
+  fireEvent.click(screen.getByText("Gửi duyệt"));
+  await vi.waitFor(() => expect(calls).toEqual(["cell", "review"]));
+});
+it("Tìm học phần không dấu và xóa bộ lọc", async () => {
+  server.use(
+    http.get("*/dashboard/stats", () =>
+      json({
+        summary: { total_courses: 2 },
+        courses: [
+          { id: 1, ma_hoc_phan: "M01", ten_hoc_phan: "Hệ điều hành" },
+          { id: 2, ma_hoc_phan: "M02", ten_hoc_phan: "Toán" },
+        ],
+      }),
+    ),
+  );
+  open("/");
+  const search = await screen.findByLabelText("Tìm học phần");
+  fireEvent.change(search, { target: { value: "he dieu hanh" } });
+  expect(screen.getByRole("link", { name: "Mở M01" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Mở M02" })).toBeNull();
+  fireEvent.change(search, { target: { value: "zzzz" } });
+  fireEvent.click(screen.getByText("Xóa bộ lọc"));
+  screen.getByRole("link", { name: "Mở M02" });
+});

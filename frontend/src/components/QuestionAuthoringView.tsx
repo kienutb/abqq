@@ -13,7 +13,7 @@ import {
 import { Upload } from "./MatrixView";
 export function Question({ q, children }: { q: Row; children?: ReactNode }) {
   return (
-    <section>
+    <section className="question">
       <h2>
         {q.ma} <span className="chip">{q.status && label(q.status)}</span>
         {q.is_locked && " · Đã khóa"}
@@ -71,11 +71,69 @@ export default function Author() {
   return (
     <>
       <section>
-        <h2>Tiến độ từng ô</h2>
-        <Load q={p}>{(x) => <Info value={x} />}</Load>
+        <h2>Tiến độ ngân hàng</h2>
+        <Load q={p}>
+          {(x) =>
+            !x.rows?.length ? (
+              "Chưa có dữ liệu ma trận."
+            ) : (
+              <>
+                <div className="completion">
+                  <strong>
+                    {x.total_actual} / {x.total_planned} câu
+                  </strong>
+                  <span>{x.total_actual_approved} đã duyệt</span>
+                  <progress
+                    max="100"
+                    value={x.completion_rate}
+                    aria-label="Tiến độ ngân hàng"
+                  />
+                  <b>{x.completion_rate}%</b>
+                </div>
+                <details>
+                  <summary>Tiến độ từng ô</summary>
+                  <small>
+                    Mỗi ô hiển thị số câu đã sinh trên kế hoạch và số câu đã
+                    duyệt.
+                  </small>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Module</th>
+                        {S.BloomLevel.enum.map((b: string) => (
+                          <th key={b}>{label(b)}</th>
+                        ))}
+                        <th>Tổng</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {x.rows.map((r: Row) => (
+                        <tr key={r.module_id}>
+                          <th>{r.module_id}</th>
+                          {S.BloomLevel.enum.map((b: string) => (
+                            <td key={b}>
+                              {r.actual[b] ?? 0} / {r.planned[b] ?? 0}
+                              <small className="block">
+                                {r.approved[b] ?? 0} đã duyệt
+                              </small>
+                            </td>
+                          ))}
+                          <td>
+                            {r.total_actual} / {r.total_planned}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+              </>
+            )
+          }
+        </Load>
       </section>
       {write && (
-        <section>
+        <section className="generate">
+          <h2>Thiết lập sinh câu hỏi</h2>
           <label>
             Nguồn
             <select onChange={(e) => change(e.target.value)}>
@@ -84,14 +142,13 @@ export default function Author() {
             </select>
           </label>
           <Editor
-            key={mode}
             type="GenerateCellRequest"
             options={{
               module_id: state.syllabus?.modules?.map((x: Row) => x.id),
               bloom_level: S.BloomLevel.enum,
               question_type: S.QuestionType.enum,
             }}
-            initial={{ source_mode: mode }}
+            fixed={{ source_mode: mode }}
             omit={["source_mode"]}
             path={path + "/generate-cell"}
             method="POST"

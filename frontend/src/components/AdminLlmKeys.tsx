@@ -69,7 +69,7 @@ export default function AdminLlmKeys() {
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h1 className="mb-0 flex items-center gap-2">
-              <KeyRound className="text-indigo-600" />
+              <KeyRound className="text-teal-700" />
               Cấu hình quay vòng Gemini API Key
             </h1>
             <div className="flex flex-wrap gap-1">
@@ -157,7 +157,7 @@ export default function AdminLlmKeys() {
                 />
               </label>
               <label>
-                Trần backoff tối đa (giây)
+                Thời gian chờ tối đa (giây)
                 <input
                   type="number"
                   min={10}
@@ -213,7 +213,7 @@ export default function AdminLlmKeys() {
 
           <section>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h2 className="mb-0">Danh sách API Key trong Pool</h2>
+              <h2 className="mb-0">Danh sách khóa API</h2>
               <div className="flex flex-wrap">
                 <button
                   type="button"

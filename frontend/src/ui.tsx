@@ -144,6 +144,7 @@ const names: Record<string, string> = {
   query: "Nội dung truy xuất",
   top_k: "Số đoạn tối đa",
   bloom_level: "Mức Bloom",
+  bloom: "Mức Bloom",
   question_type: "Dạng câu",
   count: "Số câu",
   score_per_question: "Điểm mỗi câu",
@@ -524,7 +525,12 @@ export function Fields({
                     type="button"
                     onClick={() => change([...a, item.title ? {} : ""])}
                   >
-                    Thêm {label(k)}
+                    Thêm{" "}
+                    {k === "modules"
+                      ? "module"
+                      : k === "clos"
+                        ? "chuẩn đầu ra"
+                        : label(k).toLocaleLowerCase("vi")}
                   </button>
                 </>
               )}
@@ -623,6 +629,7 @@ export function Fields({
 export function Editor({
   type,
   initial = {},
+  fixed = {},
   path,
   method = "PUT",
   done,
@@ -633,6 +640,7 @@ export function Editor({
 }: {
   type: string;
   initial?: Row;
+  fixed?: Row;
   path: string;
   method?: string;
   done?: (v: any) => void;
@@ -653,7 +661,7 @@ export function Editor({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        const payload = { ...v };
+        const payload = { ...v, ...fixed };
         if (type === "CouncilMinutesUpdateRequest" && !v.is_manual_override)
           for (const k of Object.keys(payload))
             if (k.startsWith("diem_tb_")) delete payload[k];

@@ -1,3 +1,4 @@
+import { FileText, UploadCloud } from "lucide-react";
 import { useState } from "react";
 import { Editor, Info, Load, useApp, useRead, type Row } from "../ui";
 import { Upload } from "./MatrixView";
@@ -16,11 +17,15 @@ export default function Materials() {
   return (
     <>
       <section>
-        {write && (
-          <button className="primary" onClick={() => toggle(true)}>
-            Thêm tài liệu · tối đa 30 MB/tệp
-          </button>
-        )}
+        <div className="heading">
+          <h2>Thư viện học phần</h2>
+          {write && (
+            <button className="primary" onClick={() => toggle(true)}>
+              <UploadCloud />
+              Thêm tài liệu · tối đa 30 MB/tệp
+            </button>
+          )}
+        </div>
         {upload && (
           <Upload
             multiple
@@ -30,15 +35,23 @@ export default function Materials() {
         )}
         <Load q={q}>
           {(list) =>
-            list.length
-              ? list.map((x: Row) => (
-                  <button key={x.id} onClick={() => set(x.id)}>
-                    {x.file_name}
-                    <span className="chip">{x.embedding_status}</span>
-                    {x.total_chunks} đoạn
-                  </button>
-                ))
-              : "Chưa tải tài liệu"
+            list.length ? (
+              list.map((x: Row) => (
+                <button
+                  className="fileRow"
+                  aria-pressed={x.id === id}
+                  key={x.id}
+                  onClick={() => set(x.id)}
+                >
+                  <FileText />
+                  <span>{x.file_name}</span>
+                  <span className="chip">{x.embedding_status}</span>
+                  {x.total_chunks} đoạn
+                </button>
+              ))
+            ) : (
+              <p className="muted">Chưa có tài liệu để tra cứu.</p>
+            )
           }
         </Load>
       </section>

@@ -13,14 +13,14 @@ export default function Syllabus() {
       <Load q={q}>
         {(v) => (
           <>
-            <section>
-              {v.is_confirmed ? "Đã xác nhận" : "Chờ xác nhận"}
+            <section className="shortcuts">
+              <strong>{v.is_confirmed ? "Đã xác nhận" : "Chờ xác nhận"}</strong>
               {["policy", "matrix", "bank"].map((s, i) => (
                 <Link key={s} to={base + "/" + s}>
                   {["Chính sách thi", "Ma trận", "Ngân hàng"][i]}
                 </Link>
               ))}
-              <Info value={v.warnings} />
+              {v.warnings?.length > 0 && <Info value={v.warnings} />}
             </section>
             <Editor
               type="Syllabus"
@@ -48,8 +48,12 @@ export default function Syllabus() {
       </Load>
     );
   return (
-    <section>
+    <section className="intake">
       <h1>Tạo học phần từ đề cương</h1>
+      <p>
+        Chọn tệp PDF, DOCX hoặc dùng đề cương mẫu. Bạn có thể kiểm tra thông tin
+        trước khi xác nhận.
+      </p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -107,14 +111,17 @@ export default function Syllabus() {
             <input type="file" name="file" accept=".docx,.pdf" required />
           </label>
         )}
-        <label>
-          BM-01
-          <input type="file" name="bm01_file" accept=".docx" />
-        </label>
-        <label>
-          Ngân hàng có sẵn
-          <input type="file" name="bank_file" />
-        </label>
+        <fieldset className="fields">
+          <legend>Tệp đính kèm (không bắt buộc)</legend>
+          <label>
+            BM-01
+            <input type="file" name="bm01_file" accept=".docx" />
+          </label>
+          <label>
+            Ngân hàng có sẵn
+            <input type="file" name="bank_file" />
+          </label>
+        </fieldset>
         <label>
           <input type="checkbox" name="sync_bank_if_empty" value="true" />
           Đồng bộ nếu ngân hàng trống
