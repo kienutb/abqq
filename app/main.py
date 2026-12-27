@@ -42,6 +42,20 @@ async def lifespan(app: FastAPI):
     # Khởi tạo bảng dữ liệu (cho môi trường dev)
     init_db()
     logger.info("Khởi tạo cấu trúc Database thành công.")
+
+    # Nạp danh sách Gemini API key đã mã hóa và cấu hình quay vòng từ DB vào pool runtime
+    try:
+        from app.core.database import SessionLocal
+        from app.services.llm_keys.service import sync_pool_from_db
+
+        db_init = SessionLocal()
+        try:
+            sync_pool_from_db(db_init)
+        finally:
+            db_init.close()
+    except Exception as exc:
+        logger.warning("Không thể đồng bộ GeminiKeyPool từ DB khi khởi động: %s", str(exc)[:150])
+
     warmup_gemini_client()
 
     yield

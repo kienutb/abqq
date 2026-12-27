@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.llm_client import get_key_pool
 
 router = APIRouter(tags=["Health & System"])
 settings = get_settings()
@@ -34,6 +35,7 @@ def detailed_health_check(db: Session = Depends(get_db)) -> Dict[str, Any]:
         db_status = f"unhealthy: {str(e)}"
 
     faiss_available = importlib.util.find_spec("faiss") is not None
+    pool_status = get_key_pool().get_status_summary()
 
     return {
         "status": "healthy" if db_status == "healthy" else "degraded",
@@ -42,7 +44,10 @@ def detailed_health_check(db: Session = Depends(get_db)) -> Dict[str, Any]:
         "environment": settings.APP_ENV,
         "components": {
             "database": db_status,
-            "gemini_api_configured": bool(settings.GEMINI_API_KEY),
+            "gemini_api_configured": pool_status["total_active_keys"] > 0,
+            "gemini_keys_total": pool_status["total_active_keys"],
+            "gemini_keys_healthy": pool_status["healthy_keys"],
+            "gemini_rotation_strategy": pool_status["strategy"],
             "faiss_available": faiss_available,
         },
     }

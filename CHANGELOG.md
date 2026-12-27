@@ -2,6 +2,10 @@
 
 ## Chưa phát hành
 
+- **Quay vòng nhiều Gemini API Key & Giao diện Quản trị Admin (`/admin/llm-keys`):**
+  - Xây dựng bộ điều phối `GeminiKeyPool` thread-safe trong `app/core/llm_client.py` (hỗ trợ `round_robin` / `failover`, cooldown exponential khi `429`, đánh dấu `invalid` khi `401/403`, ưu tiên xoay key khỏe trên cùng model trước khi hạ cấp model, key affinity cho Gemini File API `extractors.py` và embedding `embeddings.py`).
+  - Thêm mã hóa Fernet tại nghỉ (`app/core/crypto.py`), bảng `gemini_api_keys` & `system_settings` kèm Alembic migration `0003_gemini_api_keys`, mở rộng `SecretMaskingFilter` che toàn bộ danh sách key trong pool, và nâng cấp `/api/v1/health` báo cáo số key sẵn sàng.
+  - Bổ sung bộ API quản trị `ADMIN` (`/api/v1/admin/llm-keys/**`: thêm đơn, nhập hàng loạt, sửa/bật-tắt/xoay key, kiểm tra kết nối trực tiếp, reset cooldown, cấu hình chiến lược) và giao diện quản trị React tại `/admin/llm-keys` (`frontend/src/components/AdminLlmKeys.tsx`), kèm 7 pytest (`tests/test_llm_key_rotation.py`) + 1 Vitest.
 - **Wave 4 — Tích hợp React SPA v2 & Nghiệm thu (`chore/multi-machine`):**
   - Review chéo read-only (`0 BLOCKER`, `0 HIGH`) và merge nhánh `feat/codex/ui-v2` (`8d1e488`, 13 màn hình React/Tailwind/Router/TanStack Query/Vitest 13/13 PASS) kèm hoàn thiện modal sửa user (`initial={u}`), danh sách 7 đề cương mẫu và chip CLO khi chuyển module.
   - Chuyển `app/main.py` phục vụ trực tiếp `frontend/dist` (SPA fallback loại trừ `/api`, `/docs`, `/redoc`, `/openapi.json`, `/health`; đăng ký đầy đủ `RequestValidationError` & `StarletteHTTPException` trả `ApiErrorEnvelope`) và xóa hoàn toàn `static/index.html`.

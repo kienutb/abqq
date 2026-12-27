@@ -16,7 +16,7 @@ import {
   useQueryClient,
   useIsMutating,
 } from "@tanstack/react-query";
-import { BookOpen, LayoutDashboard, LogOut, Users } from "lucide-react";
+import { BookOpen, KeyRound, LayoutDashboard, LogOut, Users } from "lucide-react";
 import {
   Context,
   Editor,
@@ -39,6 +39,7 @@ import ExportView from "./components/ExportView";
 
 import Bank from "./components/Bank";
 import Drawer from "./components/AgentChatDrawer";
+import AdminLlmKeys from "./components/AdminLlmKeys";
 import "./style.css";
 const pages: Record<string, string> = {
   syllabus: "Đề cương",
@@ -209,7 +210,15 @@ function Admin() {
     <Load q={users}>
       {(list) => (
         <>
-          <h1>Người dùng và phân công</h1>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h1 className="mb-0">Người dùng và phân công</h1>
+            <div className="flex flex-wrap gap-1">
+              <Link to="/admin/users" className="active">
+                Tài khoản &amp; phân công
+              </Link>
+              <Link to="/admin/llm-keys">API Key Gemini</Link>
+            </div>
+          </div>
           <section>
             <button onClick={() => set({})}>Tạo tài khoản</button>
             {list.map((x: Row) => (
@@ -381,18 +390,29 @@ function Shell() {
                       ? "DB " +
                         (h.database === "healthy" ? "ổn" : "lỗi") +
                         " · Gemini " +
-                        (h.gemini_api_configured
-                          ? "đã cấu hình"
-                          : "chưa cấu hình") +
+                        (h.gemini_keys_total > 0
+                          ? h.gemini_keys_healthy +
+                            "/" +
+                            h.gemini_keys_total +
+                            " key"
+                          : h.gemini_api_configured
+                            ? "đã cấu hình"
+                            : "chưa cấu hình") +
                         " · FAISS " +
                         (h.faiss_available ? "có" : "không")
                       : "Chưa có trạng thái hệ thống"}
                   </small>
                   {admin && (
-                    <Link to="/admin/users">
-                      <Users size={16} />
-                      Quản trị
-                    </Link>
+                    <>
+                      <Link to="/admin/users">
+                        <Users size={16} />
+                        Quản trị
+                      </Link>
+                      <Link to="/admin/llm-keys">
+                        <KeyRound size={16} />
+                        API Key
+                      </Link>
+                    </>
                   )}
                   <details className="ml-auto">
                     <summary className="cursor-pointer">
@@ -420,6 +440,12 @@ function Shell() {
                     <Route
                       path="/admin/users"
                       element={admin ? <Admin /> : <Navigate to="/" replace />}
+                    />
+                    <Route
+                      path="/admin/llm-keys"
+                      element={
+                        admin ? <AdminLlmKeys /> : <Navigate to="/" replace />
+                      }
                     />
                     <Route
                       path="/courses/new"

@@ -48,7 +48,7 @@ class BloomEvaluator:
     """Bộ thẩm định mức độ nhận thức Bloom thực tế của câu hỏi."""
 
     def __init__(self, client=None):
-        self.client = client if client is not None else get_gemini_client()
+        self.client = client
         chain = get_model_chain_for_role("critic_evaluator")
         self.model_name = chain[0] if chain else "gemini-3.5-flash-lite"
 

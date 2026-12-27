@@ -37,5 +37,6 @@
 ## 3. Ghi chú vận hành nhanh trên Windows
 
 - Khởi động hệ thống trọn bộ (Backend FastAPI + React SPA `frontend/dist` trên cổng `9000`): chạy `.\run.bat`.
-- Chạy kiểm thử toàn hệ thống offline: chạy `.\test.bat` (Python `173/173` + React `tsc && vite build`) và `npm.cmd --prefix frontend test` (`13/13` Vitest).
+- Cấu hình nhiều Gemini API key để quay vòng tự động: điền `GEMINI_API_KEYS=key1,key2,...` trong `.env` **hoặc** đăng nhập quyền `admin` vào trang **API Key** (`/admin/llm-keys`) để thêm đơn/nhập hàng loạt (mã hóa Fernet trong SQLite), kiểm tra kết nối và chọn chiến lược `round_robin` / `failover`.
+- Chạy kiểm thử toàn hệ thống offline: chạy `.\test.bat` (React `tsc && vite build` + `14/14` Vitest + `180/180` Python pytest).
 - Nhớ đồng bộ hoặc dọn worktree `D:\coding\aqbb\.worktrees\codex-ui` sau khi chốt phát hành nếu không cần chỉnh sửa UI song song nữa.

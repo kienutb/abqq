@@ -16,6 +16,7 @@ from app.api.routes import (
     exam_policy,
     export,
     health,
+    llm_keys,
     material,
     matrix,
     modules,
@@ -34,6 +35,7 @@ api_router.include_router(auth.router)
 _AUTH_DEPS = [Depends(get_current_user)]
 
 api_router.include_router(users.router, dependencies=_AUTH_DEPS)
+api_router.include_router(llm_keys.router, dependencies=_AUTH_DEPS)
 api_router.include_router(dashboard.router, dependencies=_AUTH_DEPS)
 api_router.include_router(syllabus.router, dependencies=_AUTH_DEPS)
 api_router.include_router(exam_policy.router, dependencies=_AUTH_DEPS)

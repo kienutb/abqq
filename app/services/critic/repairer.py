@@ -103,8 +103,7 @@ class AutoRepairer:
             logger.info("Cân chỉnh xác định tổng điểm rubric cho %s (0 token LLM).", question.id)
             return self._repair_offline_mock(question, report)
 
-        active_client = self.client if self.client is not None else get_gemini_client()
-        if not active_client and not resolve_api_key():
+        if self.client is None and not resolve_api_key():
             return self._repair_offline_mock(question, report)
 
         bloom_key = str(question.bloom).lower()
@@ -168,7 +167,7 @@ class AutoRepairer:
                     response_mime_type="application/json",
                     response_schema=RepairLLMOutput,
                 ),
-                client=active_client,
+                client=self.client,
             )
             cleaned = re.sub(r"^```(?:json)?\s*", "", (resp.text or "").strip(), flags=re.IGNORECASE)
             cleaned = re.sub(r"\s*```$", "", cleaned).strip()

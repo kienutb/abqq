@@ -3,7 +3,11 @@
 import asyncio
 from typing import List, Optional, Tuple
 
-from app.core.llm_client import get_gemini_client, get_role_config, resolve_api_key
+from app.core.llm_client import (
+    embed_content_with_fallback,
+    get_role_config,
+    resolve_api_key,
+)
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -49,41 +53,36 @@ def embed_texts_sync(
     if not api_key:
         return None
 
-    client = get_gemini_client(api_key=api_key, timeout_ms=30000)
-    if client is None:
-        return None
-
     from google.genai import types
 
     models_chain, dim = get_embedding_model_chain()
     cleaned_texts = [(t or "").strip() or " " for t in texts]
 
-    for model_name in models_chain:
-        try:
-            all_vectors: List[List[float]] = []
-            for start in range(0, len(cleaned_texts), max(1, batch_size)):
-                batch = cleaned_texts[start : start + max(1, batch_size)]
-                cfg_kwargs = {"output_dimensionality": dim}
-                if task_type:
-                    cfg_kwargs["task_type"] = task_type
-                resp = client.models.embed_content(
-                    model=model_name,
-                    contents=batch,
-                    config=types.EmbedContentConfig(**cfg_kwargs),
-                )
-                embeddings = getattr(resp, "embeddings", None) or []
-                if len(embeddings) != len(batch):
-                    raise ValueError(f"Số vector trả về ({len(embeddings)}) không khớp batch ({len(batch)}).")
-                for emb in embeddings:
-                    vals = list(getattr(emb, "values", None) or [])
-                    if not vals:
-                        raise ValueError("Vector embedding rỗng.")
-                    all_vectors.append([float(x) for x in vals])
-            return all_vectors
-        except Exception as exc:
-            logger.warning("Gemini embedding với model '%s' thất bại: %s", model_name, str(exc)[:200])
-
-    return None
+    try:
+        all_vectors: List[List[float]] = []
+        for start in range(0, len(cleaned_texts), max(1, batch_size)):
+            batch = cleaned_texts[start : start + max(1, batch_size)]
+            cfg_kwargs = {"output_dimensionality": dim}
+            if task_type:
+                cfg_kwargs["task_type"] = task_type
+            resp, _used_model = embed_content_with_fallback(
+                contents=batch,
+                models_chain=models_chain,
+                config=types.EmbedContentConfig(**cfg_kwargs),
+                timeout_ms=30000,
+            )
+            embeddings = getattr(resp, "embeddings", None) or []
+            if len(embeddings) != len(batch):
+                raise ValueError(f"Số vector trả về ({len(embeddings)}) không khớp batch ({len(batch)}).")
+            for emb in embeddings:
+                vals = list(getattr(emb, "values", None) or [])
+                if not vals:
+                    raise ValueError("Vector embedding rỗng.")
+                all_vectors.append([float(x) for x in vals])
+        return all_vectors
+    except Exception as exc:
+        logger.warning("Gemini embedding thất bại trên toàn bộ pool/model: %s", str(exc)[:200])
+        return None
 
 
 async def embed_texts_async(

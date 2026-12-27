@@ -38,6 +38,10 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = Field(default="sqlite:///./data/aqbb.db")
     GEMINI_API_KEY: Optional[str] = Field(default=None)
+    GEMINI_API_KEYS: Optional[str] = Field(default=None)
+    GEMINI_KEY_ROTATION_STRATEGY: str = Field(default="round_robin")
+    GEMINI_KEY_COOLDOWN_SEC: int = Field(default=60)
+    GEMINI_KEY_MAX_COOLDOWN_SEC: int = Field(default=600)
     GEMINI_MODEL: str = Field(default="gemini-helium")
     GEMINI_FAST_MODEL: str = Field(default="gemini-3.5-flash-lite")
     GEMINI_FALLBACK_MODELS: str = Field(
@@ -63,6 +67,17 @@ class Settings(BaseSettings):
     @property
     def gemini_fallback_list(self) -> List[str]:
         return [m.strip() for m in self.GEMINI_FALLBACK_MODELS.split(",") if m.strip()]
+
+    @property
+    def gemini_api_key_list(self) -> List[str]:
+        raw_parts: List[str] = []
+        for raw in (self.GEMINI_API_KEYS, self.GEMINI_API_KEY):
+            if raw:
+                for token in raw.replace(";", ",").replace("\n", ",").split(","):
+                    cleaned = token.strip()
+                    if cleaned and cleaned not in raw_parts:
+                        raw_parts.append(cleaned)
+        return raw_parts
 
 
 class AppConfig:

@@ -2,7 +2,7 @@
 
 import asyncio
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 import docx
 import pypdf
 from app.core.llm_client import (
@@ -10,6 +10,7 @@ from app.core.llm_client import (
     generate_content_with_fallback,
     get_gemini_client,
     resolve_api_key,
+    run_with_key_pool,
 )
 from app.core.logging import get_logger
 
@@ -101,26 +102,43 @@ def extract_text_from_pdf(file_path: Path) -> Tuple[str, List[str], bool]:
         return "", [f"Lỗi khi xử lý tệp PDF: {str(e)}"], False
 
 
-def _extract_pdf_via_gemini_file_api_sync(file_path: Path, api_key: str) -> Tuple[str, List[str]]:
-    """Trích xuất nội dung PDF (kể cả PDF scan và bảng phức tạp) qua Gemini File API đồng bộ."""
-    warnings: List[str] = []
-    client = get_gemini_client(api_key=api_key, timeout_ms=60000)
-    if client is None:
-        return "", ["Không thể khởi tạo Gemini Client cho File API."]
+def _extract_pdf_via_gemini_file_api_sync(file_path: Path, api_key: Optional[str] = None) -> Tuple[str, List[str]]:
+    """Trích xuất nội dung PDF (kể cả PDF scan và bảng phức tạp) qua Gemini File API đồng bộ.
 
-    uploaded = None
+    Đảm bảo key affinity: upload -> generate_content -> delete chạy trên cùng 1 API key;
+    nếu key chạm 429/401/403 thì tự động quay vòng sang key khỏe kế tiếp trong GeminiKeyPool.
+    """
+    warnings: List[str] = []
+
+    def _run_on_client(client, bound_key: str) -> Tuple[str, str]:
+        uploaded = None
+        try:
+            uploaded = client.files.upload(file=str(file_path))
+            gen_cfg = build_generation_config("syllabus_parser", temperature=0.1)
+            resp, used_model = generate_content_with_fallback(
+                role="syllabus_parser",
+                contents=[uploaded, _PDF_FILE_API_PROMPT],
+                config=gen_cfg,
+                client=client,
+                api_key=bound_key,
+                timeout_ms=60000,
+            )
+            extracted = (getattr(resp, "text", None) or "").strip()
+            return extracted, used_model
+        finally:
+            if uploaded is not None and getattr(uploaded, "name", None):
+                try:
+                    client.files.delete(name=uploaded.name)
+                except Exception as del_exc:
+                    logger.warning("Không thể xóa tệp tạm trên Gemini File API (%s): %s", uploaded.name, str(del_exc))
+
     try:
-        uploaded = client.files.upload(file=str(file_path))
-        gen_cfg = build_generation_config("syllabus_parser", temperature=0.1)
-        resp, used_model = generate_content_with_fallback(
-            role="syllabus_parser",
-            contents=[uploaded, _PDF_FILE_API_PROMPT],
-            config=gen_cfg,
-            client=client,
-            api_key=api_key,
+        extracted, used_model = run_with_key_pool(
+            _run_on_client,
             timeout_ms=60000,
+            api_key=api_key,
+            operation_name="pdf_file_api",
         )
-        extracted = (getattr(resp, "text", None) or "").strip()
         if not extracted:
             warnings.append(f"Gemini File API ({used_model}) trả về nội dung rỗng cho tệp PDF.")
         else:
@@ -129,12 +147,6 @@ def _extract_pdf_via_gemini_file_api_sync(file_path: Path, api_key: str) -> Tupl
     except Exception as exc:
         logger.warning("Gemini File API trích xuất PDF thất bại: %s", str(exc))
         return "", [f"Gemini File API không trích xuất được PDF: {str(exc)}"]
-    finally:
-        if uploaded is not None and getattr(uploaded, "name", None):
-            try:
-                client.files.delete(name=uploaded.name)
-            except Exception as del_exc:
-                logger.warning("Không thể xóa tệp tạm trên Gemini File API (%s): %s", uploaded.name, str(del_exc))
 
 
 def extract_document_text(file_path: Path, extension: str) -> Tuple[str, List[str], bool]:
@@ -164,13 +176,13 @@ async def extract_document_text_async(
         return "", [f"Định dạng tệp không được hỗ trợ: {ext}"], False
 
     local_text, local_warnings, is_scanned = await asyncio.to_thread(extract_text_from_pdf, file_path)
-    api_key = resolve_api_key() if use_gemini_file_api else None
+    has_api_key = bool(resolve_api_key()) if use_gemini_file_api else False
 
-    if api_key:
+    if has_api_key:
         gem_text, gem_warnings = await asyncio.to_thread(
             _extract_pdf_via_gemini_file_api_sync,
             file_path,
-            api_key,
+            None,
         )
         if gem_text and len(gem_text.strip()) >= 50:
             merged_warnings = list(gem_warnings)

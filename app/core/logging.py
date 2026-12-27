@@ -26,21 +26,52 @@ SENSITIVE_PATTERNS = [
 ]
 
 
+def _split_secret_values(raw: Optional[str]) -> list[str]:
+    """Tách danh sách khóa bí mật từ chuỗi đơn hoặc nhiều khóa ngăn cách bằng dấu phẩy/chấm phẩy/xuống dòng."""
+    if not raw:
+        return []
+    out: list[str] = []
+    for token in raw.replace(";", ",").replace("\n", ",").split(","):
+        cleaned = token.strip()
+        if len(cleaned) >= 8 and cleaned not in out:
+            out.append(cleaned)
+    return out
+
+
+_EXTRA_RUNTIME_SECRETS: set[str] = set()
+
+
+def register_runtime_secrets(secrets_iter: list[str]) -> None:
+    """Đăng ký bổ sung các API key đang nạp từ DB/pool để bộ lọc log luôn che sạch."""
+    for val in secrets_iter:
+        cleaned = (val or "").strip()
+        if len(cleaned) >= 8:
+            _EXTRA_RUNTIME_SECRETS.add(cleaned)
+
+
 def _get_runtime_secrets() -> list[str]:
     """Thu thập giá trị bí mật đang cấu hình ở runtime để che giấu tuyệt đối nếu lọt vào log."""
     secrets_list: list[str] = []
-    for env_name in ("GEMINI_API_KEY", "SECRET_KEY"):
-        val = (os.environ.get(env_name) or "").strip()
-        if len(val) >= 8:
+    for env_name in ("GEMINI_API_KEY", "GEMINI_API_KEYS", "SECRET_KEY"):
+        for val in _split_secret_values(os.environ.get(env_name)):
+            if val not in secrets_list:
+                secrets_list.append(val)
+    for env_name, env_val in os.environ.items():
+        if env_name.startswith("GEMINI_API_KEY_"):
+            for val in _split_secret_values(env_val):
+                if val not in secrets_list:
+                    secrets_list.append(val)
+    for val in list(_EXTRA_RUNTIME_SECRETS):
+        if val not in secrets_list:
             secrets_list.append(val)
     try:
         from app.core.config import get_settings
 
         settings = get_settings()
-        for attr in ("GEMINI_API_KEY", "SECRET_KEY"):
-            val = (getattr(settings, attr, None) or "").strip()
-            if len(val) >= 8 and val not in secrets_list:
-                secrets_list.append(val)
+        for attr in ("GEMINI_API_KEY", "GEMINI_API_KEYS", "SECRET_KEY"):
+            for val in _split_secret_values(getattr(settings, attr, None)):
+                if val not in secrets_list:
+                    secrets_list.append(val)
     except Exception:
         pass
     return secrets_list

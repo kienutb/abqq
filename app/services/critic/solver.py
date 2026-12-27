@@ -84,8 +84,7 @@ class IndependentSolver:
 
     async def solve_and_verify(self, question: Question) -> SubCriterionResult:
         """Giải câu hỏi và đối chiếu với đáp án gốc (trắc nghiệm) hoặc thẩm định rubric (tự luận/vấn đáp)."""
-        active_client = self.client if self.client is not None else get_gemini_client()
-        if not active_client and not resolve_api_key():
+        if self.client is None and not resolve_api_key():
             return SubCriterionResult(
                 pass_=False,
                 ly_do="Không thể thực thi thẩm định độc lập do thiếu cấu hình GEMINI_API_KEY (fail-closed).",
@@ -108,7 +107,7 @@ class IndependentSolver:
                         response_mime_type="application/json",
                         response_schema=EssaySolverLLMOutput,
                     ),
-                    client=active_client,
+                    client=self.client,
                 )
                 data = _parse_json_safe(resp.text)
                 is_ok = bool(data.get("dat_yeu_cau", False))
@@ -146,7 +145,7 @@ class IndependentSolver:
                     response_mime_type="application/json",
                     response_schema=SolverLLMOutput,
                 ),
-                client=active_client,
+                client=self.client,
             )
             data = _parse_json_safe(resp.text)
             solver_ans = str(data.get("dap_an_giai_duoc", "")).strip().upper()

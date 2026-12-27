@@ -166,10 +166,11 @@ class QuestionGeneratorEngine:
     """Engine sinh câu hỏi tự động bằng Gemini API (không tự bịa dữ liệu mock)."""
 
     def __init__(self, api_key: Optional[str] = None):
-        self.api_key = resolve_api_key(api_key) if api_key is None else (api_key.strip() or None)
+        self._explicit_api_key = api_key.strip() if api_key is not None else None
+        self.api_key = resolve_api_key(api_key) if api_key is None else (self._explicit_api_key or None)
         chain = get_model_chain_for_role("question_generator")
         self.model_name = chain[0] if chain else "gemini-helium"
-        self.client = get_gemini_client(api_key=self.api_key, timeout_ms=25000) if self.api_key else None
+        self.client = get_gemini_client(api_key=self._explicit_api_key, timeout_ms=25000) if self._explicit_api_key else None
 
     async def _call_gemini_with_retry(
         self,
@@ -179,12 +180,13 @@ class QuestionGeneratorEngine:
         max_retries: int = 2,
         use_cache: bool = True,
     ) -> str:
-        """Gọi Gemini API có semaphore, LRU+TTL cache và fallback model. Ném 503 LLM_UNAVAILABLE nếu thất bại."""
-        effective_key = self.api_key if self.api_key is not None else resolve_api_key()
-        active_client = self.client if self.client is not None else (
-            get_gemini_client(api_key=effective_key, timeout_ms=25000) if effective_key else None
-        )
-        if active_client is None and not effective_key:
+        """Gọi Gemini API có semaphore, LRU+TTL cache, quay vòng đa key và fallback model. Ném 503 LLM_UNAVAILABLE nếu thất bại."""
+        if self._explicit_api_key is not None:
+            effective_key = self._explicit_api_key or None
+        else:
+            effective_key = resolve_api_key()
+
+        if self.client is None and not effective_key:
             raise AQBBException(
                 code="LLM_UNAVAILABLE",
                 message="Chưa cấu hình GEMINI_API_KEY nên không thể sinh câu hỏi.",
@@ -217,8 +219,8 @@ class QuestionGeneratorEngine:
                         role="question_generator",
                         contents=prompt,
                         config=gen_cfg,
-                        client=active_client,
-                        api_key=effective_key,
+                        client=self.client,
+                        api_key=self._explicit_api_key if self._explicit_api_key else None,
                         model_override=model_name,
                         timeout_ms=25000,
                     )

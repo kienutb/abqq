@@ -172,6 +172,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/llm-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Llm Keys Overview Endpoint
+         * @description Xem danh sách API key (đã che bí mật), trạng thái sức khỏe runtime và cấu hình quay vòng (ADMIN).
+         */
+        get: operations["get_llm_keys_overview_endpoint_api_v1_admin_llm_keys_get"];
+        put?: never;
+        /**
+         * Create Llm Key Endpoint
+         * @description Thêm mới 1 Gemini API key đã mã hóa Fernet vào pool (ADMIN).
+         */
+        post: operations["create_llm_key_endpoint_api_v1_admin_llm_keys_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/llm-keys/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk Create Llm Keys Endpoint
+         * @description Nhập hàng loạt nhiều Gemini API key cùng lúc (ADMIN).
+         */
+        post: operations["bulk_create_llm_keys_endpoint_api_v1_admin_llm_keys_bulk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/llm-keys/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Llm Key Pool Settings Endpoint
+         * @description Cập nhật chiến lược quay vòng (round_robin / failover) và tham số cooldown (ADMIN).
+         */
+        put: operations["update_llm_key_pool_settings_endpoint_api_v1_admin_llm_keys_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/llm-keys/reset-all-cooldowns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset All Llm Key Cooldowns Endpoint
+         * @description Đặt lại trạng thái cooldown/invalid cho toàn bộ API key trong pool (ADMIN).
+         */
+        post: operations["reset_all_llm_key_cooldowns_endpoint_api_v1_admin_llm_keys_reset_all_cooldowns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/llm-keys/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Llm Key Endpoint
+         * @description Cập nhật thông tin, bật/tắt hoặc thay thế giá trị của 1 Gemini API key (ADMIN).
+         */
+        put: operations["update_llm_key_endpoint_api_v1_admin_llm_keys__key_id__put"];
+        post?: never;
+        /**
+         * Delete Llm Key Endpoint
+         * @description Xóa 1 Gemini API key khỏi DB và gỡ khỏi pool (ADMIN).
+         */
+        delete: operations["delete_llm_key_endpoint_api_v1_admin_llm_keys__key_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/llm-keys/{key_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Llm Key Endpoint
+         * @description Kiểm tra trực tiếp khả năng kết nối Gemini của 1 API key cụ thể (ADMIN).
+         */
+        post: operations["test_llm_key_endpoint_api_v1_admin_llm_keys__key_id__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/llm-keys/{key_id}/reset-cooldown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Single Llm Key Cooldown Endpoint
+         * @description Đặt lại trạng thái cooldown/invalid cho 1 API key cụ thể (ADMIN).
+         */
+        post: operations["reset_single_llm_key_cooldown_endpoint_api_v1_admin_llm_keys__key_id__reset_cooldown_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/stats": {
         parameters: {
             query?: never;
@@ -3024,6 +3172,259 @@ export interface components {
             missing_items?: string[];
         };
         /**
+         * GeminiCooldownResetResponse
+         * @description Kết quả đặt lại trạng thái cooldown/invalid.
+         */
+        GeminiCooldownResetResponse: {
+            /** Reset Count */
+            reset_count: number;
+            /** Message */
+            message: string;
+        };
+        /**
+         * GeminiKeyBulkCreateRequest
+         * @description Nhập hàng loạt nhiều Gemini API key (mỗi dòng 1 key hoặc phân tách bằng dấu phẩy).
+         */
+        GeminiKeyBulkCreateRequest: {
+            /**
+             * Raw Keys
+             * @description Danh sách API key, mỗi dòng 1 key (có thể kèm 'Nhãn: AIza...')
+             */
+            raw_keys: string;
+            /**
+             * Label Prefix
+             * @default Gemini Key
+             */
+            label_prefix: string;
+            /**
+             * Starting Priority
+             * @default 100
+             */
+            starting_priority: number;
+        };
+        /**
+         * GeminiKeyBulkCreateResponse
+         * @description Kết quả nhập hàng loạt API key.
+         */
+        GeminiKeyBulkCreateResponse: {
+            /** Added Count */
+            added_count: number;
+            /** Skipped Duplicate Count */
+            skipped_duplicate_count: number;
+            /** Invalid Count */
+            invalid_count: number;
+            /** Items */
+            items?: components["schemas"]["GeminiKeyItem"][];
+        };
+        /**
+         * GeminiKeyCreateRequest
+         * @description Tạo mới 1 Gemini API key (Admin).
+         */
+        GeminiKeyCreateRequest: {
+            /** Label */
+            label: string;
+            /** Api Key */
+            api_key: string;
+            /**
+             * Priority
+             * @default 100
+             */
+            priority: number;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Notes */
+            notes?: string | null;
+        };
+        /**
+         * GeminiKeyItem
+         * @description Thông tin hiển thị an toàn của 1 API key trong pool (không bao giờ trả về plaintext key).
+         */
+        GeminiKeyItem: {
+            /**
+             * Id
+             * @description ID bản ghi DB (null nếu đến từ biến môi trường)
+             */
+            id?: number | null;
+            /**
+             * Slot Id
+             * @description Định danh slot trong pool (db:<id> hoặc env:<idx>)
+             */
+            slot_id: string;
+            /**
+             * Source
+             * @description Nguồn cấu hình: 'db' (Admin quản lý) hoặc 'env' (.env)
+             * @enum {string}
+             */
+            source: "db" | "env";
+            /**
+             * Label
+             * @description Tên gợi nhớ của API key
+             */
+            label: string;
+            /**
+             * Masked Preview
+             * @description Bản rút gọn đã che (ví dụ AIza••••••1234)
+             */
+            masked_preview: string;
+            /**
+             * Priority
+             * @description Thứ tự ưu tiên (số nhỏ ưu tiên trước)
+             * @default 100
+             */
+            priority: number;
+            /**
+             * Is Active
+             * @description Trạng thái bật/tắt sử dụng
+             * @default true
+             */
+            is_active: boolean;
+            /**
+             * Notes
+             * @description Ghi chú nội bộ
+             */
+            notes?: string | null;
+            /** Created By */
+            created_by?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /**
+             * Runtime Status
+             * @default healthy
+             * @enum {string}
+             */
+            runtime_status: "healthy" | "cooldown" | "invalid" | "disabled";
+            /**
+             * Cooldown Remaining Sec
+             * @default 0
+             */
+            cooldown_remaining_sec: number;
+            /**
+             * Total Requests
+             * @default 0
+             */
+            total_requests: number;
+            /**
+             * Total Success
+             * @default 0
+             */
+            total_success: number;
+            /**
+             * Total Errors
+             * @default 0
+             */
+            total_errors: number;
+            /**
+             * Total 429
+             * @default 0
+             */
+            total_429: number;
+            /** Last Error */
+            last_error?: string | null;
+            /** Last Used At */
+            last_used_at?: string | null;
+        };
+        /**
+         * GeminiKeyPoolOverview
+         * @description Tổng quan trạng thái pool đa API key và cấu hình quay vòng.
+         */
+        GeminiKeyPoolOverview: {
+            /**
+             * Strategy
+             * @default round_robin
+             * @enum {string}
+             */
+            strategy: "round_robin" | "failover";
+            /**
+             * Cooldown Sec
+             * @default 60
+             */
+            cooldown_sec: number;
+            /**
+             * Max Cooldown Sec
+             * @default 600
+             */
+            max_cooldown_sec: number;
+            /**
+             * Env Key Count
+             * @default 0
+             */
+            env_key_count: number;
+            /**
+             * Total Active Keys
+             * @default 0
+             */
+            total_active_keys: number;
+            /**
+             * Healthy Keys
+             * @default 0
+             */
+            healthy_keys: number;
+            /** Keys */
+            keys?: components["schemas"]["GeminiKeyItem"][];
+        };
+        /**
+         * GeminiKeyTestResponse
+         * @description Kết quả kiểm tra kết nối trực tiếp của 1 API key.
+         */
+        GeminiKeyTestResponse: {
+            /** Ok */
+            ok: boolean;
+            /** Key Id */
+            key_id: number;
+            /** Label */
+            label: string;
+            /** Model */
+            model?: string | null;
+            /**
+             * Latency Ms
+             * @default 0
+             */
+            latency_ms: number;
+            /** Message */
+            message: string;
+        };
+        /**
+         * GeminiKeyUpdateRequest
+         * @description Cập nhật thông tin hoặc xoay giá trị 1 Gemini API key trong DB.
+         */
+        GeminiKeyUpdateRequest: {
+            /** Label */
+            label?: string | null;
+            /** Api Key */
+            api_key?: string | null;
+            /** Priority */
+            priority?: number | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /**
+         * GeminiPoolSettingsUpdateRequest
+         * @description Cập nhật chiến lược quay vòng và tham số cooldown.
+         */
+        GeminiPoolSettingsUpdateRequest: {
+            /**
+             * Strategy
+             * @default round_robin
+             * @enum {string}
+             */
+            strategy: "round_robin" | "failover";
+            /**
+             * Cooldown Sec
+             * @default 60
+             */
+            cooldown_sec: number;
+            /**
+             * Max Cooldown Sec
+             * @default 600
+             */
+            max_cooldown_sec: number;
+        };
+        /**
          * GenerateBankRequest
          * @description Yêu cầu sinh toàn bộ ngân hàng câu hỏi.
          */
@@ -4758,6 +5159,275 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CourseMember"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_llm_keys_overview_endpoint_api_v1_admin_llm_keys_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeminiKeyPoolOverview"];
+                };
+            };
+        };
+    };
+    create_llm_key_endpoint_api_v1_admin_llm_keys_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeminiKeyCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeminiKeyItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bulk_create_llm_keys_endpoint_api_v1_admin_llm_keys_bulk_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeminiKeyBulkCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeminiKeyBulkCreateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_llm_key_pool_settings_endpoint_api_v1_admin_llm_keys_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeminiPoolSettingsUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeminiKeyPoolOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_all_llm_key_cooldowns_endpoint_api_v1_admin_llm_keys_reset_all_cooldowns_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeminiCooldownResetResponse"];
+                };
+            };
+        };
+    };
+    update_llm_key_endpoint_api_v1_admin_llm_keys__key_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeminiKeyUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeminiKeyItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_llm_key_endpoint_api_v1_admin_llm_keys__key_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_llm_key_endpoint_api_v1_admin_llm_keys__key_id__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeminiKeyTestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_single_llm_key_cooldown_endpoint_api_v1_admin_llm_keys__key_id__reset_cooldown_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeminiCooldownResetResponse"];
                 };
             };
             /** @description Validation Error */

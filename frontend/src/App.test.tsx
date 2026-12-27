@@ -354,3 +354,67 @@ it("lỗi 500 không lộ nội dung kỹ thuật", async () => {
     correlation: "req-12",
   });
 });
+it("chặn trang API Key với giảng viên và cho phép Admin cấu hình quay vòng", async () => {
+  open("/admin/llm-keys");
+  await screen.findByText("Tổng quan học phần");
+  expect(location.pathname).toBe("/");
+
+  cleanup();
+  let updatedSettings = "";
+  server.use(
+    admin,
+    http.get("*/admin/llm-keys", () =>
+      json({
+        strategy: "round_robin",
+        cooldown_sec: 60,
+        max_cooldown_sec: 600,
+        env_key_count: 1,
+        total_active_keys: 2,
+        healthy_keys: 2,
+        keys: [
+          {
+            id: 1,
+            slot_id: "db:1",
+            source: "db",
+            label: "Key Chính",
+            masked_preview: "AIza••••••1234",
+            priority: 10,
+            is_active: true,
+            runtime_status: "healthy",
+            cooldown_remaining_sec: 0,
+            total_requests: 5,
+            total_success: 5,
+            total_errors: 0,
+            total_429: 0,
+          },
+        ],
+      }),
+    ),
+    http.put("*/admin/llm-keys/settings", async ({ request }) => {
+      updatedSettings = await request.text();
+      return json({
+        strategy: "failover",
+        cooldown_sec: 60,
+        max_cooldown_sec: 600,
+        env_key_count: 1,
+        total_active_keys: 2,
+        healthy_keys: 2,
+        keys: [],
+      });
+    }),
+  );
+  open("/admin/llm-keys");
+  await screen.findByText("Cấu hình quay vòng Gemini API Key");
+  screen.getByText("Key Chính");
+  screen.getByText("AIza••••••1234");
+  fireEvent.change(screen.getByLabelText("Chiến lược quay vòng"), {
+    target: { value: "failover" },
+  });
+  fireEvent.click(screen.getByText("Lưu cấu hình quay vòng"));
+  await screen.findByText("Thao tác thành công");
+  expect(JSON.parse(updatedSettings)).toEqual({
+    strategy: "failover",
+    cooldown_sec: 60,
+    max_cooldown_sec: 600,
+  });
+});
