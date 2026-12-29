@@ -1,21 +1,25 @@
 """SQLAlchemy models for Course and Syllabus."""
 
-from sqlalchemy import Column, Integer, String, Text, JSON, ForeignKey
+from sqlalchemy import Column, Integer, String, Text, JSON, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.core.database import Base
 from app.models.base import TimestampMixin
 
 
 class CourseModel(Base, TimestampMixin):
-    """Thông tin học phần."""
+    """Thông tin học phần / phiên bản ngân hàng câu hỏi."""
     __tablename__ = "courses"
+    __table_args__ = (
+        UniqueConstraint("ma_hoc_phan", "bank_version", name="uq_courses_ma_hoc_phan_bank_version"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
-    ma_hoc_phan = Column(String(50), unique=True, index=True, nullable=False)
+    ma_hoc_phan = Column(String(50), index=True, nullable=False)
     ten_hoc_phan = Column(String(255), nullable=False)
     so_tin_chi = Column(Integer, nullable=False)
     doi_tuong = Column(String(100), nullable=True)
     bank_version = Column(Integer, default=1, nullable=False)  # Phiên bản ngân hàng (SPEC N23)
+    version_label = Column(String(120), nullable=True)  # Nhãn phiên bản tùy chọn (vd: HK1 2026-2027)
     bloom_distribution = Column(JSON, nullable=True)  # Phân bổ Bloom tùy chỉnh theo học phần (N6)
 
     # Relationships
@@ -28,6 +32,8 @@ class CourseModel(Base, TimestampMixin):
     acceptance_reviews = relationship("CouncilReviewBM02Model", back_populates="course", cascade="all, delete-orphan")
     acceptance_minutes = relationship("CouncilMinutesBM03Model", back_populates="course", uselist=False, cascade="all, delete-orphan")
     revision_report = relationship("RevisionReportBM04Model", back_populates="course", uselist=False, cascade="all, delete-orphan")
+    revision_snapshots = relationship("RevisionSnapshotModel", back_populates="course", cascade="all, delete-orphan")
+    revision_targets = relationship("RevisionTargetModel", back_populates="course", cascade="all, delete-orphan")
 
 
 class SyllabusModel(Base, TimestampMixin):

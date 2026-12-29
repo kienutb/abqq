@@ -1143,14 +1143,52 @@ def recalibrate_matrices_from_bank(course_id: int, db: Session, user_id: str = "
         except Exception:
             config = None
     if config:
-        scale = dict(config.quy_mo_ngan_hang or {})
-        if config.hinh_thuc == "tu_luan":
-            scale["tu_luan"] = total_bank_count
-        elif config.hinh_thuc == "van_dap":
-            scale["van_dap"] = total_bank_count
+        tn_cnt = sum(1 for q in questions if q.loai == "trac_nghiem")
+        tl_cnt = sum(1 for q in questions if q.loai == "tu_luan")
+        vd_cnt = sum(1 for q in questions if q.loai == "van_dap")
+        thang = float(config.thang_diem or 10.0)
+
+        if tn_cnt > 0 and tl_cnt > 0:
+            config.hinh_thuc = "tn_ket_hop_tl"
+            prev_tn = (config.trac_nghiem or {}).get("so_cau_moi_de", 20)
+            prev_tl = (config.tu_luan or {}).get("so_cau_moi_de", 2)
+            tn_exam = max(1, min(int(prev_tn), tn_cnt, 200))
+            tl_exam = max(1, min(int(prev_tl), tl_cnt, 20))
+            config.trac_nghiem = {"so_cau_moi_de": tn_exam, "diem_tong": round(thang * 0.4, 2)}
+            config.tu_luan = {"so_cau_moi_de": tl_exam, "diem_moi_cau": round((thang * 0.6) / tl_exam, 2)}
+            config.van_dap = None
+            scale = {"trac_nghiem": tn_cnt, "tu_luan": tl_cnt, "van_dap": 0, "tong_cau": total_bank_count}
+        elif tn_cnt > 0:
+            config.hinh_thuc = "trac_nghiem"
+            prev_tn = (config.trac_nghiem or {}).get("so_cau_moi_de", 40)
+            tn_exam = max(1, min(int(prev_tn), tn_cnt, 200))
+            config.trac_nghiem = {"so_cau_moi_de": tn_exam, "diem_tong": thang}
+            config.tu_luan = None
+            config.van_dap = None
+            scale = {"trac_nghiem": tn_cnt, "tu_luan": 0, "van_dap": 0, "tong_cau": total_bank_count}
+        elif tl_cnt > 0:
+            config.hinh_thuc = "tu_luan"
+            prev_tl = (config.tu_luan or {}).get("so_cau_moi_de", 5)
+            tl_exam = max(1, min(int(prev_tl), tl_cnt, 20))
+            config.tu_luan = {"so_cau_moi_de": tl_exam, "diem_moi_cau": round(thang / tl_exam, 2)}
+            config.trac_nghiem = None
+            config.van_dap = None
+            scale = {"trac_nghiem": 0, "tu_luan": tl_cnt, "van_dap": 0, "tong_cau": total_bank_count}
+        elif vd_cnt > 0:
+            config.hinh_thuc = "van_dap"
+            prev_vd = (config.van_dap or {}).get("so_cau_moi_phieu", 2)
+            vd_exam = max(1, min(int(prev_vd), vd_cnt, 10))
+            config.van_dap = {
+                "chuan_bi_phut": int((config.van_dap or {}).get("chuan_bi_phut", 15)),
+                "tra_loi_phut": int((config.van_dap or {}).get("tra_loi_phut", 10)),
+                "so_cau_moi_phieu": vd_exam,
+            }
+            config.trac_nghiem = None
+            config.tu_luan = None
+            scale = {"trac_nghiem": 0, "tu_luan": 0, "van_dap": vd_cnt, "tong_cau": total_bank_count}
         else:
-            scale["trac_nghiem"] = total_bank_count
-        scale["tong_cau"] = total_bank_count
+            scale = dict(config.quy_mo_ngan_hang or {})
+            scale["tong_cau"] = total_bank_count
         config.quy_mo_ngan_hang = scale
         db.add(config)
 

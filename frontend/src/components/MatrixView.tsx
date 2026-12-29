@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from "react";
+import { Download, Sparkles } from "lucide-react";
 import {
   Editor,
   Load,
@@ -10,6 +11,38 @@ import {
   label,
   type Row,
 } from "../ui";
+import { FormImportModal } from "./FormImportControls";
+
+function recalcMatrix(matrix: Row): Row {
+  const bloomKeys: string[] = S.BloomLevel.enum;
+  const rows: Row[] = (matrix?.rows || []).map((r: Row) => {
+    const tong = bloomKeys.reduce(
+      (s, b) => s + Math.max(0, Number(r.bloom?.[b] ?? 0) || 0),
+      0,
+    );
+    return { ...r, tong };
+  });
+  const tongCau = rows.reduce((s, r) => s + r.tong, 0);
+  const tongCot: Record<string, number> = {};
+  for (const b of bloomKeys) {
+    tongCot[b] = rows.reduce(
+      (s, r) => s + Math.max(0, Number(r.bloom?.[b] ?? 0) || 0),
+      0,
+    );
+  }
+  const withPct = rows.map((r) => ({
+    ...r,
+    ti_le: tongCau > 0 ? Math.round((r.tong / tongCau) * 1000) / 10 : 0,
+  }));
+  return {
+    ...matrix,
+    rows: withPct,
+    tong_cot: tongCot,
+    tong_cau: tongCau,
+    ti_le_tong: tongCau > 0 ? 100 : 0,
+  };
+}
+
 export function Upload({
   path,
   flag,
@@ -147,16 +180,40 @@ export default function Matrix() {
       return next;
     });
   }
-  const { base, write, review, state } = useApp(),
+  const { base, write, review, state, openAssistant } = useApp(),
     path = base + "/matrix",
     q = useRead(path),
     m = useSend(),
     [modal, set] = useState(""),
     [sync, toggle] = useState(true),
+    [draft, setDraft] = useState<Row | null>(null),
     close = () => set("");
+
+  function updateDraftCell(
+    matrixKey: "exam_matrix" | "bank_matrix",
+    moduleId: string,
+    bloomLevel: string,
+    newVal: number,
+  ) {
+    setDraft((prev) => {
+      if (!prev) return prev;
+      const safeVal = Math.max(0, Number.isFinite(newVal) ? Math.floor(newVal) : 0);
+      const nextMat = recalcMatrix({
+        ...prev[matrixKey],
+        rows: (prev[matrixKey]?.rows || []).map((r: Row) =>
+          r.module_id === moduleId
+            ? { ...r, bloom: { ...r.bloom, [bloomLevel]: safeVal } }
+            : r,
+        ),
+      });
+      return { ...prev, [matrixKey]: nextMat };
+    });
+  }
+
   return (
     <Load q={q}>
       {(v) => {
+        const displayData = draft || v;
         const status =
             v.bank_matrix?.status || v.exam_matrix?.status || "draft",
           edit = write && status === "draft",
@@ -205,6 +262,7 @@ export default function Matrix() {
                   <button
                     className="primary"
                     disabled={
+                      !!draft ||
                       changes.size > 0 ||
                       m.isPending ||
                       !v.bank_matrix ||
@@ -222,12 +280,97 @@ export default function Matrix() {
                   <button onClick={() => set("reject")}>Từ chối</button>
                 </>
               )}
+              {v.exam_matrix && (
+                <button
+                  type="button"
+                  disabled={m.isPending}
+                  onClick={() =>
+                    m.mutate({
+                      path: base + "/export/bm01",
+                      method: "GET",
+                      file: "BM-NHCHT-01.docx",
+                    })
+                  }
+                >
+                  <Download size={15} />
+                  Xuất Hồ sơ BM-NHCHT-01 (.docx)
+                </button>
+              )}
             </fieldset>
+
+            {draft && (
+              <div className="draftBanner" role="status">
+                <div>
+                  <strong>
+                    Bản nháp từ tệp {draft.filename} (chưa lưu vào CSDL)
+                  </strong>
+                  <p>
+                    Chế độ trích xuất: {draft.extraction_mode}. Hãy kiểm tra và
+                    chỉnh sửa các ô bên dưới trước khi bấm{" "}
+                    <strong>Lưu ma trận</strong>.
+                  </p>
+                  {Array.isArray(draft.warnings) &&
+                    draft.warnings.length > 0 && (
+                      <ul className="mt-1 list-disc pl-5 text-sm">
+                        {draft.warnings.map((w: string, i: number) => (
+                          <li key={i}>{w}</li>
+                        ))}
+                      </ul>
+                    )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={m.isPending}
+                    onClick={() =>
+                      m.mutate(
+                        {
+                          path: path + "/save",
+                          method: "PUT",
+                          data: {
+                            exam_rows: draft.exam_matrix?.rows || [],
+                            bank_rows: draft.bank_matrix?.rows || [],
+                            approve: false,
+                          },
+                        },
+                        { onSuccess: () => setDraft(null) },
+                      )
+                    }
+                  >
+                    {m.isPending ? "Đang lưu…" : "Lưu ma trận"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openAssistant?.({
+                        text:
+                          "Kiểm tra giúp tôi ma trận BM-01 vừa nhập từ tệp " +
+                          draft.filename +
+                          " (đảm bảo cân đối Bloom và Đề ≤ Ngân hàng).",
+                        mode: "matrix",
+                      })
+                    }
+                  >
+                    <Sparkles size={15} />
+                    Nhờ AI hỗ trợ
+                  </button>
+                  <button
+                    type="button"
+                    disabled={m.isPending}
+                    onClick={() => setDraft(null)}
+                  >
+                    Hủy bản nhập
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 gap-1">
-              {["exam_matrix", "bank_matrix"].map((k, i) => (
+              {(["exam_matrix", "bank_matrix"] as const).map((k, i) => (
                 <section key={k}>
                   <h2>{i ? "Mục 6 · Ngân hàng" : "Mục 5 · Đề thi"}</h2>
-                  {!v[k] ? (
+                  {!displayData[k] ? (
                     "Chưa tạo ma trận"
                   ) : (
                     <table>
@@ -242,7 +385,7 @@ export default function Matrix() {
                         </tr>
                       </thead>
                       <tbody>
-                        {v[k].rows.map((r: Row) => (
+                        {displayData[k].rows.map((r: Row) => (
                           <tr key={r.module_id}>
                             <td>
                               {state.syllabus?.modules?.find(
@@ -255,17 +398,35 @@ export default function Matrix() {
                               <td
                                 key={b}
                                 className={
-                                  v.exam_matrix?.rows.find(
+                                  displayData.exam_matrix?.rows.find(
                                     (x: Row) => x.module_id === r.module_id,
                                   )?.bloom[b] >
-                                  v.bank_matrix?.rows.find(
+                                  displayData.bank_matrix?.rows.find(
                                     (x: Row) => x.module_id === r.module_id,
                                   )?.bloom[b]
                                     ? "bg-red-100"
                                     : ""
                                 }
                               >
-                                {edit ? (
+                                {draft ? (
+                                  <input
+                                    className="w-16"
+                                    type="number"
+                                    min="0"
+                                    aria-label={
+                                      k + " " + r.module_id + " " + b
+                                    }
+                                    value={r.bloom[b] ?? 0}
+                                    onChange={(e) =>
+                                      updateDraftCell(
+                                        k,
+                                        r.module_id,
+                                        b,
+                                        Number(e.target.value),
+                                      )
+                                    }
+                                  />
+                                ) : edit ? (
                                   <Cell
                                     track={track}
                                     value={r.bloom[b] ?? 0}
@@ -288,10 +449,10 @@ export default function Matrix() {
                         <tr>
                           <th>Tổng</th>
                           {S.BloomLevel.enum.map((b: string) => (
-                            <td key={b}>{v[k].tong_cot?.[b]}</td>
+                            <td key={b}>{displayData[k].tong_cot?.[b]}</td>
                           ))}
-                          <td>{v[k].tong_cau}</td>
-                          <td>{v[k].ti_le_tong}</td>
+                          <td>{displayData[k].tong_cau}</td>
+                          <td>{displayData[k].ti_le_tong}</td>
                         </tr>
                       </tbody>
                     </table>
@@ -300,10 +461,21 @@ export default function Matrix() {
               ))}
             </div>
             {modal === "upload" && (
-              <Upload
-                path={path + "/upload-bm01"}
-                flag="sync_bank_if_empty"
+              <FormImportModal
+                title="Nhập biểu mẫu BM-01 (.docx, .pdf)"
+                path={path + "/parse-bm01"}
+                accept=".docx,.pdf"
+                showSyncBank={true}
                 close={close}
+                onParsed={(res) =>
+                  setDraft({
+                    filename: res.filename,
+                    extraction_mode: res.extraction_mode,
+                    warnings: res.warnings || [],
+                    exam_matrix: recalcMatrix(res.exam_matrix),
+                    bank_matrix: recalcMatrix(res.bank_matrix),
+                  })
+                }
               />
             )}
             {modal === "reject" && (

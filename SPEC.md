@@ -10,7 +10,7 @@ Xây ứng dụng web giúp giảng viên tạo Ngân hàng câu hỏi thi (NHCH
 2. **Ma trận và duyệt người dùng:** Matrix Calculator (code thuần) rồi giảng viên/hội đồng chỉnh số câu, % module, mức Bloom và nhập thông tin giảng viên, hội đồng.
 3. **Sinh câu hỏi:** Question Generator theo từng ô ma trận (module × Bloom), chạy song song.
 4. **Thẩm định và tự sửa:** Critic Engine (đáp án hợp lý, chống trùng, chuẩn hóa Bloom) và Auto-Repair, lặp tối đa 3 vòng. Câu vẫn không đạt thì gắn cờ `flagged` cho giảng viên xử lý.
-5. **Đóng gói và lưu trữ:** Document Exporter (BM-01 và Word câu hỏi) và Bank Manager (lưu nhiều học phần trong `data/banks/<mã_học_phần>/`).
+5. **Đóng gói và lưu trữ:** Document Exporter (BM-01 và Word câu hỏi) và Bank Manager (quản lý theo Ngân hàng câu hỏi thi, hỗ trợ nhiều phiên bản ngân hàng cùng `ma_hoc_phan`, lưu riêng tại `data/banks/<mã_học_phần>_NH<id>/`).
 
 Luồng đúng của vòng lặp: Generator → Critic → (chưa đạt) → Auto-Repair → Critic. Đạt cả 3 tiêu chí thì chuyển trạng thái `approved`.
 

@@ -47,6 +47,16 @@
 - Chạy kiểm thử toàn hệ thống offline: chạy `.\test.bat` (React `tsc && vite build` + `14/14` Vitest + `181/181` Python pytest).
 - Worktree tạm `D:\coding\aqbb\.worktrees\codex-ui` đã được dọn sạch sau khi merge hoàn tất.
 
+- Sơ đồ [kiến trúc, khởi động Windows và quy trình nghiệp vụ](aqbb-flow.html) trên nhánh main.
+
+---
+
+## 4. Cập nhật mới nhất (29/12/2026)
+
+- Đã hợp nhất toàn bộ phần việc trên máy nhà sau `31ffa52` (`0004_course_multi_version` → `0006_revision_targets`, Form Importer BM-02..04, Revision Snapshots & Targets, `docs/aqbb-flow.html`) lên `main`.
+- Đã vá an toàn `PRAGMA foreign_keys=OFF/ON` trong `alembic/versions/0004_course_multi_version.py`, cô lập thư mục xuất `data/banks/<mã_học_phần>_NH<id>/`, và chuyển Dashboard/topbar/sidebar/admin sang ngữ nghĩa **Ngân hàng câu hỏi thi** kèm `version_label`.
+- Schema hiện tại trên `data/aqbb.db`: **`0006_revision_targets (head)`** (`23` bảng, giữ nguyên 4 bản ghi ngân hàng, 3 tài khoản demo và 2 Gemini API key).
+
 ## Phối hợp Codex và Antigravity · Trợ lý theo công đoạn
 
 Codex giữ quyền sửa worktree D:\coding\aqbb\.worktrees\codex-ui trên nhánh feat/codex/stage-assistants, nền 31ffa52. Thay đổi hiện ở working tree. Bản main chưa có tính năng này. test.bat đạt 187 bài Python và build, Vitest đạt 22 bài. Chưa đánh giá chất lượng trả lời Gemini thật.
@@ -117,3 +127,7 @@ Kiểm tra ô ma trận theo loại ma trận, module và mức Bloom cho set_ce
 AG đề xuất ba ca thử xác nhận cùng đề xuất, xác nhận hai đề xuất khác nhau sửa cùng câu, và thử lại khi SQLite đang bận. Codex tái hiện cả ba trên SQLite tạm chế độ WAL. Bổ sung hai ca xác nhận cùng lúc với hủy và hoàn tác trùng. Kiểm thử dùng hai kết nối và hai luồng đồng bộ ở cùng thời điểm đọc hoặc ghi, sau đó kiểm tra trạng thái cuối qua phiên mới.
 
 Backend kiểm tra phiên bản ngân hàng và trạng thái chờ trong cùng câu lệnh ghi trước khi chạy công cụ. Hủy và hoàn tác cũng kiểm tra trạng thái khi ghi. Hoàn tác kiểm tra thêm quy tắc đề xuất mới nhất. Không thay đổi schema. Lỗi khóa ghi khi bắt đầu thao tác trả 409 BANK_BUSY. Nếu điều kiện ghi không còn đúng, trả 409 PROPOSAL_CONFLICT. Thử lại sau khi tải lại dữ liệu. Kiểm thử dịch vụ không bao gồm hai trình duyệt chạy LangGraph đồng thời. Chrome một phiên đã kiểm tra BM-04 từ xác nhận, tải lại, hoàn tác đến lưu ghi chú mục khác.
+
+### Tích hợp với main fac48d5
+
+Trang Chỉnh sửa dùng chung trợ lý Giải trình BM-04. Đã cập nhật kiểm thử tiêu đề tổng quan ngân hàng câu hỏi thi. Build thành công, 37 Vitest và 217 pytest offline đạt. Chưa gọi Gemini thật.

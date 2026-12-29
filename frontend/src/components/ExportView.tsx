@@ -1,25 +1,115 @@
-import { Download, ClipboardCheck } from "lucide-react";
+import { useState } from "react";
+import { Download, ClipboardCheck, FileText, FileSpreadsheet } from "lucide-react";
 import { Info, Load, useApp, useRead, useSend, type Row } from "../ui";
+
 export default function ExportView() {
   const { base, admin, roles, write } = useApp(),
     path = base + "/export/",
-    q = useRead(path + "modules-bloom-summary"),
+    [onlyApproved, setOnlyApproved] = useState(true),
+    [includeExplanation, setIncludeExplanation] = useState(false),
+    summaryQuery = path + "modules-bloom-summary?only_approved=" + String(onlyApproved),
+    q = useRead(summaryQuery),
     r = useRead(base + "/acceptance/reviews"),
     verify = useSend(),
     download = useSend();
-  const link = (url: string, title: string, file: string) => (
+
+  const questionsUrl =
+    path +
+    "questions?" +
+    new URLSearchParams({
+      only_approved: String(onlyApproved),
+      include_explanation: String(includeExplanation),
+    }).toString();
+
+  const zipBloomUrl =
+    path + "modules-bloom-zip?only_approved=" + String(onlyApproved);
+
+  const link = (
+    url: string,
+    title: string,
+    file: string,
+    primary = false,
+  ) => (
     <button
-      key={url}
-      className={url.endsWith("acceptance-bundle") ? "primary" : ""}
+      key={url + title}
+      type="button"
+      className={primary ? "primary" : ""}
       disabled={download.isPending}
       onClick={() => download.mutate({ path: url, method: "GET", file })}
     >
-      <Download />
+      <Download size={16} />
       {title}
     </button>
   );
+
   return (
     <>
+      <section>
+        <div className="heading checkExport">
+          <div>
+            <h2>Xuất nhanh Hồ sơ BM-NHCHT-01 &amp; Danh sách câu hỏi</h2>
+            <p>
+              Tải ngay biểu mẫu ma trận BM-NHCHT-01 (.docx) và danh sách câu hỏi
+              kèm đáp án theo đúng mẫu Word của Trường (tác giả: Phan Trung
+              Kiên).
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 mb-3">
+          <label className="my-0 inline-flex items-center gap-2 text-sm">
+            Phạm vi câu hỏi:
+            <select
+              aria-label="Phạm vi câu hỏi xuất"
+              value={onlyApproved ? "approved" : "all"}
+              onChange={(e) => setOnlyApproved(e.target.value === "approved")}
+            >
+              <option value="approved">Chỉ câu đã duyệt (chuẩn nghiệm thu)</option>
+              <option value="all">Tất cả câu đang dùng (gồm bản nháp)</option>
+            </select>
+          </label>
+          <label className="inline text-sm">
+            <input
+              type="checkbox"
+              checked={includeExplanation}
+              onChange={(e) => setIncludeExplanation(e.target.checked)}
+            />{" "}
+            Kèm giải thích đáp án (trắc nghiệm)
+          </label>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="primary"
+            disabled={download.isPending}
+            onClick={() =>
+              download.mutate({
+                path: path + "bm01",
+                method: "GET",
+                file: "BM-NHCHT-01.docx",
+              })
+            }
+          >
+            <FileSpreadsheet size={16} />
+            Xuất Hồ sơ BM-NHCHT-01 (.docx)
+          </button>
+          <button
+            type="button"
+            className="primary"
+            disabled={download.isPending}
+            onClick={() =>
+              download.mutate({
+                path: questionsUrl,
+                method: "GET",
+                file: "DanhSachCauHoi_DapAn.docx",
+              })
+            }
+          >
+            <FileText size={16} />
+            Xuất Danh sách câu hỏi và đáp án (.docx)
+          </button>
+        </div>
+      </section>
+
       <section>
         <div className="heading checkExport">
           <div>
@@ -63,53 +153,59 @@ export default function ExportView() {
           </>
         )}
       </section>
+
       <section>
         <h2>Hồ sơ nghiệm thu</h2>
-        {["bm01", "bm03", "bm04"].map((k, i) =>
-          link(
-            path + k,
-            "BM-" +
-              k.slice(2) +
-              " · " +
-              ["Ma trận", "Biên bản", "Giải trình"][i],
-            k + ".docx",
-          ),
-        )}
-        <Load q={r}>
-          {(list) =>
-            list.map((x: Row) =>
-              link(
-                path + "bm02/" + x.id,
-                "BM-02 · " + x.reviewer_name,
-                "BM02-" + x.id + ".docx",
-              ),
-            )
-          }
-        </Load>
-        {link(
-          path + "acceptance-bundle",
-          "Tải trọn bộ hồ sơ nghiệm thu",
-          "HoSo.zip",
-        )}
-        {(admin || (write && roles.includes("chu_tri"))) &&
-          link(
-            base + "/backup/export",
-            "Sao lưu JSON · SHA-256",
-            "backup.json",
+        <div className="flex flex-wrap gap-2">
+          {["bm01", "bm03", "bm04"].map((k, i) =>
+            link(
+              path + k,
+              "BM-" +
+                k.slice(2) +
+                " · " +
+                ["Ma trận", "Biên bản", "Giải trình"][i],
+              k + ".docx",
+            ),
           )}
+          <Load q={r}>
+            {(list) =>
+              list.map((x: Row) =>
+                link(
+                  path + "bm02/" + x.id,
+                  "BM-02 · " + x.reviewer_name,
+                  "BM02-" + x.id + ".docx",
+                ),
+              )
+            }
+          </Load>
+          {link(
+            onlyApproved
+              ? path + "acceptance-bundle"
+              : path + "acceptance-bundle?only_approved=false",
+            "Tải trọn bộ hồ sơ nghiệm thu",
+            "HoSo.zip",
+            true,
+          )}
+          {(admin || (write && roles.includes("chu_tri"))) &&
+            link(
+              base + "/backup/export",
+              "Sao lưu JSON · SHA-256",
+              "backup.json",
+            )}
+        </div>
       </section>
+
       <section>
         <h2>Ngân hàng câu hỏi</h2>
         <p>
-          Cột “Loại câu” để trống theo quy ước Trường. Tác giả trong thuộc tính
-          Word · Phan Trung Kiên.
+          Cột “Loại câu” để trống theo quy ước Trường. Nếu học phần có cả trắc
+          nghiệm và tự luận/vấn đáp, hệ thống tự động đóng gói 2 tệp Word trong
+          tệp ZIP. Tác giả trong thuộc tính Word · Phan Trung Kiên.
         </p>
-        {link(path + "questions", "Tải câu hỏi Word", "CauHoi.docx")}
-        {link(
-          path + "modules-bloom-zip",
-          "Tải ZIP theo module và Bloom",
-          "Modules.zip",
-        )}
+        <div className="flex flex-wrap gap-2 mb-3">
+          {link(questionsUrl, "Tải câu hỏi Word", "CauHoi.docx")}
+          {link(zipBloomUrl, "Tải ZIP theo module và Bloom", "Modules.zip")}
+        </div>
         <Load q={q}>
           {(v) => (
             <table>
@@ -135,6 +231,7 @@ export default function ExportView() {
                             new URLSearchParams({
                               module_id: x.module_id,
                               bloom_level: x.bloom_level,
+                              only_approved: String(onlyApproved),
                             }),
                           "Tải xuống",
                           x.filename,

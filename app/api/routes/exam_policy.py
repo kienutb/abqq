@@ -93,6 +93,53 @@ def propose_policy_endpoint(
     }
 
 
+def _sanitize_legacy_subconfigs(record: ExamConfigModel):
+    """Kẹp biên an toàn các giá trị cũ/lệch chuẩn trong DB để không gây lỗi 500 khi mở trang Chính sách thi."""
+    legacy_warnings = []
+
+    thoi_gian = record.thoi_gian_lam_bai_phut
+    if thoi_gian is not None:
+        if thoi_gian < 10 or thoi_gian > 300:
+            clamped_t = max(10, min(int(thoi_gian), 300))
+            legacy_warnings.append(
+                f"Thời gian làm bài trong dữ liệu ({thoi_gian} phút) vượt biên 10–300 phút; tạm hiển thị {clamped_t} phút."
+            )
+            thoi_gian = clamped_t
+
+    tn = dict(record.trac_nghiem) if isinstance(record.trac_nghiem, dict) else None
+    if tn is not None and "so_cau_moi_de" in tn:
+        raw_n = tn["so_cau_moi_de"]
+        if isinstance(raw_n, (int, float)) and (raw_n < 1 or raw_n > 200):
+            clamped = max(1, min(int(raw_n), 200))
+            legacy_warnings.append(
+                f"Cấu hình trắc nghiệm trong dữ liệu có {int(raw_n)} câu/đề (giới hạn 1–200); tạm hiển thị {clamped}."
+            )
+            tn["so_cau_moi_de"] = clamped
+
+    tl = dict(record.tu_luan) if isinstance(record.tu_luan, dict) else None
+    if tl is not None and "so_cau_moi_de" in tl:
+        raw_n = tl["so_cau_moi_de"]
+        if isinstance(raw_n, (int, float)) and (raw_n < 1 or raw_n > 20):
+            clamped = max(1, min(int(raw_n), 20))
+            legacy_warnings.append(
+                f"Cấu hình tự luận trong dữ liệu có {int(raw_n)} câu/đề (vượt giới hạn 20 câu tự luận); "
+                f"tạm hiển thị {clamped} — hãy chuyển sang Trắc nghiệm nếu đề thi là trắc nghiệm rồi bấm Lưu chính sách."
+            )
+            tl["so_cau_moi_de"] = clamped
+
+    vd = dict(record.van_dap) if isinstance(record.van_dap, dict) else None
+    if vd is not None and "so_cau_moi_phieu" in vd:
+        raw_n = vd["so_cau_moi_phieu"]
+        if isinstance(raw_n, (int, float)) and (raw_n < 1 or raw_n > 10):
+            clamped = max(1, min(int(raw_n), 10))
+            legacy_warnings.append(
+                f"Cấu hình vấn đáp trong dữ liệu có {int(raw_n)} câu/phiếu (giới hạn 1–10); tạm hiển thị {clamped}."
+            )
+            vd["so_cau_moi_phieu"] = clamped
+
+    return thoi_gian, tn, tl, vd, legacy_warnings
+
+
 @router.get("", status_code=status.HTTP_200_OK, response_model=ExamConfig)
 def get_policy_endpoint(
     course_id: int,
@@ -110,20 +157,22 @@ def get_policy_endpoint(
         proposed, _ = propose_exam_policy(syllabus)
         return proposed
 
+    thoi_gian, tn, tl, vd, legacy_warnings = _sanitize_legacy_subconfigs(record)
+
     cfg = ExamConfig(
         hinh_thuc=record.hinh_thuc,
-        thoi_gian_lam_bai_phut=record.thoi_gian_lam_bai_phut,
+        thoi_gian_lam_bai_phut=thoi_gian,
         thang_diem=record.thang_diem,
-        trac_nghiem=MCQExamConfig.model_validate(record.trac_nghiem) if record.trac_nghiem else None,
-        tu_luan=EssayExamConfig.model_validate(record.tu_luan) if record.tu_luan else None,
-        van_dap=OralExamConfig.model_validate(record.van_dap) if record.van_dap else None,
+        trac_nghiem=MCQExamConfig.model_validate(tn) if tn else None,
+        tu_luan=EssayExamConfig.model_validate(tl) if tl else None,
+        van_dap=OralExamConfig.model_validate(vd) if vd else None,
         quy_mo_ngan_hang=BankScaleConfig.model_validate(record.quy_mo_ngan_hang),
         tai_lieu_duoc_su_dung=record.tai_lieu_duoc_su_dung,
         nguon=record.nguon or {},
         ly_do_ngoai_le=record.ly_do_ngoai_le,
         is_confirmed=bool(record.is_confirmed),
     )
-    cfg.warnings = collect_policy_warnings(cfg, course.so_tin_chi)
+    cfg.warnings = collect_policy_warnings(cfg, course.so_tin_chi) + legacy_warnings
     return cfg
 
 

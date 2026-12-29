@@ -584,6 +584,11 @@ def finalize_minutes(
     )
     model.trang_thai = "finalized"
 
+    # Chốt bản chụp dữ liệu gốc trước chỉnh sửa ngay khi hoàn tất biên bản nghiệm thu BM-03
+    from app.services.acceptance.revision_snapshots import ensure_pre_revision_baseline
+
+    ensure_pre_revision_baseline(course_id, current_user.username, db, commit=False)
+
     db.add(
         AuditLogModel(
             course_id=course_id,
@@ -689,6 +694,10 @@ def init_revision_report_from_reviews(
             message="Báo cáo chỉnh sửa BM-04 đã được Chủ tịch Hội đồng phê duyệt, không thể khởi tạo lại.",
             status_code=409,
         )
+
+    from app.services.acceptance.revision_snapshots import ensure_pre_revision_baseline
+
+    ensure_pre_revision_baseline(course_id, current_user.username, db, commit=False)
 
     valid_codes: Set[str] = {
         str(r[0]).upper()
@@ -919,6 +928,10 @@ def update_revision_report(
             status_code=409,
         )
 
+    from app.services.acceptance.revision_snapshots import ensure_pre_revision_baseline
+
+    ensure_pre_revision_baseline(course_id, current_user.username, db, commit=False)
+
     valid_codes: Set[str] = {
         str(r[0]).upper()
         for r in db.query(QuestionModel.ma).filter_by(course_id=course_id).all()
@@ -982,6 +995,10 @@ def link_proposal_to_revision_item(
             message="Báo cáo chỉnh sửa BM-04 đã được phê duyệt, không thể cập nhật liên kết.",
             status_code=409,
         )
+
+    from app.services.acceptance.revision_snapshots import ensure_pre_revision_baseline
+
+    ensure_pre_revision_baseline(course_id, current_user.username, db, commit=False)
 
     prop = db.query(EditProposalModel).filter_by(id=proposal_id, course_id=course_id).first()
     if not prop:

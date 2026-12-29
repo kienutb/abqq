@@ -17,6 +17,15 @@ _HINH_THUC_MAP = {
 }
 
 
+def get_bank_export_dir(data_dir: str | Path, course_id: int, course_code: Optional[str]) -> Path:
+    """Trả về thư mục xuất tệp cô lập theo mã học phần và ID ngân hàng câu hỏi."""
+    raw = (course_code or f"HP_{course_id}").strip()
+    safe_code = re.sub(r'[\\/*?:"<>|\s]+', "_", raw) or f"HP_{course_id}"
+    out_dir = Path(data_dir) / "banks" / f"{safe_code}_NH{course_id}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    return out_dir
+
+
 def resolve_template_path(filename: str) -> Path:
     """Tìm đường dẫn template ưu tiên thư mục làm việc hiện tại, fallback sang gốc dự án."""
     rel = Path("templates") / filename

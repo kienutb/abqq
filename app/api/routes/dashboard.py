@@ -69,6 +69,9 @@ def get_dashboard_stats(
     total_questions = 0
     total_approved = 0
     accessible_ids = [c.id for c in courses]
+    version_counts: Dict[str, int] = {}
+    for c in courses:
+        version_counts[c.ma_hoc_phan] = version_counts.get(c.ma_hoc_phan, 0) + 1
 
     for c in courses:
         q_count = db.query(QuestionModel).filter_by(course_id=c.id).count()
@@ -163,6 +166,8 @@ def get_dashboard_stats(
                 "ten_hoc_phan": c.ten_hoc_phan,
                 "so_tin_chi": c.so_tin_chi,
                 "bank_version": c.bank_version,
+                "version_label": c.version_label,
+                "version_count": version_counts.get(c.ma_hoc_phan, 1),
                 "hinh_thuc_thi": hinh_thuc_label,
                 "thoi_gian_phut": thoi_gian,
                 "so_cau_moi_de": so_cau_moi_de,
@@ -264,6 +269,30 @@ def get_course_full_state(
     if current_user.role == "admin" and not my_course_roles:
         my_course_roles = ["admin"]
 
+    sibling_query = (
+        db.query(CourseModel)
+        .filter_by(ma_hoc_phan=course.ma_hoc_phan)
+        .order_by(CourseModel.bank_version.desc(), CourseModel.id.desc())
+    )
+    if current_user.role != "admin":
+        member_cids = {
+            row[0]
+            for row in db.query(CourseMemberModel.course_id)
+            .filter_by(user_id=current_user.id)
+            .all()
+        }
+        sibling_query = sibling_query.filter(CourseModel.id.in_(member_cids)) if member_cids else sibling_query.filter(False)
+    sibling_versions = [
+        {
+            "id": sc.id,
+            "bank_version": sc.bank_version,
+            "version_label": sc.version_label,
+            "hinh_thuc_thi": _format_exam_format_vn(sc.exam_config.hinh_thuc if sc.exam_config else None),
+            "updated_at": sc.updated_at.strftime("%d/%m/%Y %H:%M") if sc.updated_at else "",
+        }
+        for sc in sibling_query.all()
+    ]
+
     return {
         "status": "success",
         "course": {
@@ -272,8 +301,10 @@ def get_course_full_state(
             "ten_hoc_phan": course.ten_hoc_phan,
             "so_tin_chi": course.so_tin_chi,
             "bank_version": course.bank_version,
+            "version_label": course.version_label,
             "doi_tuong": course.doi_tuong,
         },
+        "sibling_versions": sibling_versions,
         "syllabus": syllabus_data,
         "exam_policy": exam_policy_data,
         "matrices": {

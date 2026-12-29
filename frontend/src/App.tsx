@@ -36,6 +36,7 @@ import {
   FolderOpen,
   PenLine,
   ClipboardCheck,
+  Wrench,
   FileDown,
   History,
   Layers,
@@ -63,6 +64,7 @@ import Materials from "./components/MaterialView";
 import Author from "./components/QuestionAuthoringView";
 
 import Council from "./components/Council";
+import RevisionView from "./components/RevisionView";
 import ExportView from "./components/ExportView";
 
 import Bank from "./components/Bank";
@@ -78,6 +80,7 @@ const pages: Record<string, string> = {
   critic: "Thẩm định",
   bank: "Ngân hàng",
   council: "Nghiệm thu",
+  revision: "Chỉnh sửa",
   export: "Xuất bản",
   audit: "Nhật ký",
 };
@@ -90,6 +93,7 @@ const pageIcons = [
   ListChecks,
   Library,
   ClipboardCheck,
+  Wrench,
   FileDown,
   History,
 ];
@@ -235,15 +239,21 @@ function Dashboard() {
       .replace(/đ/g, "d");
   const list = courses.filter(
     (c: Row) =>
-      normalize(c.ma_hoc_phan + " " + c.ten_hoc_phan).includes(
-        normalize(query.trim()),
-      ) &&
+      normalize(
+        c.ma_hoc_phan +
+          " " +
+          c.ten_hoc_phan +
+          " " +
+          (c.version_label || "") +
+          " v" +
+          (c.bank_version || 1),
+      ).includes(normalize(query.trim())) &&
       (!filter || c.hinh_thuc_thi === filter),
   );
   return (
     <>
       <div className="heading">
-        <h1>Tổng quan học phần</h1>
+        <h1>Tổng quan ngân hàng câu hỏi thi</h1>
         <div>
           {admin && (
             <button onClick={() => show(true)}>
@@ -254,13 +264,16 @@ function Dashboard() {
           {write && (
             <Link className="primary" to="/courses/new">
               <Plus />
-              Tạo học phần
+              Tạo Ngân hàng câu hỏi
             </Link>
           )}
         </div>
       </div>
       {restore && (
-        <Modal title="Khôi phục bản sao JSON" close={() => show(false)}>
+        <Modal
+          title="Khôi phục bản sao ngân hàng (JSON)"
+          close={() => show(false)}
+        >
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -279,11 +292,11 @@ function Dashboard() {
             }}
           >
             <label>
-              Chọn bản sao học phần
+              Chọn bản sao ngân hàng câu hỏi
               <input name="file" type="file" required accept=".json" />
             </label>
             <button disabled={m.isPending} className="primary">
-              Khôi phục học phần
+              Khôi phục ngân hàng
             </button>
             {m.error?.message}
           </form>
@@ -306,14 +319,14 @@ function Dashboard() {
       <section className="catalog">
         <div className="catalogTop">
           <h2>
-            Học phần của bạn <small>{list.length}</small>
+            Ngân hàng câu hỏi của bạn <small>{list.length}</small>
           </h2>
           <div className="search">
             <Search />
             <input
               type="search"
-              aria-label="Tìm học phần"
-              placeholder="Tìm tên hoặc mã học phần"
+              aria-label="Tìm ngân hàng câu hỏi"
+              placeholder="Tìm tên ngân hàng, nhãn phiên bản hoặc mã học phần"
               value={query}
               onChange={(e) => search(e.target.value)}
             />
@@ -337,7 +350,9 @@ function Dashboard() {
           <div className="empty">
             <Library />
             <h2>
-              {courses.length ? "Không tìm thấy học phần" : "Chưa có học phần"}
+              {courses.length
+                ? "Không tìm thấy ngân hàng câu hỏi"
+                : "Chưa có ngân hàng câu hỏi"}
             </h2>
             {courses.length ? (
               <button
@@ -349,7 +364,7 @@ function Dashboard() {
                 Xóa bộ lọc
               </button>
             ) : write ? (
-              "Tạo học phần từ đề cương để bắt đầu."
+              "Tạo Ngân hàng câu hỏi từ đề cương để bắt đầu."
             ) : (
               "Liên hệ quản trị viên để được phân công."
             )}
@@ -357,7 +372,7 @@ function Dashboard() {
         ) : (
           <div className="courseList">
             <div className="row head">
-              <span>Học phần</span>
+              <span>Ngân hàng câu hỏi</span>
               <span>Hình thức thi</span>
               <span>Câu hỏi</span>
               <span>Tiến độ</span>
@@ -370,9 +385,11 @@ function Dashboard() {
                 >
                   <BookMarked />
                   <span>
-                    {c.ten_hoc_phan}
+                    {c.version_label
+                      ? c.ten_hoc_phan + " · " + c.version_label
+                      : c.ten_hoc_phan}
                     <small>
-                      {c.ma_hoc_phan} · {c.so_tin_chi} tín chỉ · v
+                      #{c.id} · {c.ma_hoc_phan} · {c.so_tin_chi} TC · v
                       {c.bank_version}
                     </small>
                   </span>
@@ -394,7 +411,7 @@ function Dashboard() {
                   {admin && (
                     <button
                       className="danger"
-                      aria-label={"Xóa " + c.ma_hoc_phan}
+                      aria-label={"Xóa #" + c.id + " " + c.ma_hoc_phan}
                       onClick={() => {
                         edit("");
                         set(c);
@@ -404,7 +421,7 @@ function Dashboard() {
                     </button>
                   )}
                   <Link
-                    aria-label={"Mở " + c.ma_hoc_phan}
+                    aria-label={"Mở #" + c.id + " " + c.ma_hoc_phan}
                     to={"/courses/" + c.id + "/syllabus"}
                   >
                     <ChevronRight />
@@ -417,9 +434,14 @@ function Dashboard() {
       </section>
       {del && (
         <Modal
-          title="Xóa học phần và toàn bộ dữ liệu liên quan"
+          title="Xóa ngân hàng câu hỏi và toàn bộ dữ liệu liên quan"
           close={() => set(undefined)}
         >
+          <p className="mb-3 text-sm">
+            {del.ten_hoc_phan} (#{del.id} · {del.ma_hoc_phan} · v
+            {del.bank_version}
+            {del.version_label ? " · " + del.version_label : ""})
+          </p>
           <label>
             Nhập {del.ma_hoc_phan} để xác nhận
             <input value={code} onChange={(e) => edit(e.target.value)} />
@@ -481,13 +503,14 @@ function Admin() {
             ))}
           </section>
           <select
-            aria-label="Phân công học phần"
+            aria-label="Phân công ngân hàng câu hỏi"
             onChange={(e) => pick(e.target.value)}
           >
-            <option value="">Chọn học phần</option>
+            <option value="">Chọn ngân hàng câu hỏi</option>
             {courses.map((c: Row) => (
               <option key={c.id} value={c.id}>
-                {c.ten_hoc_phan}
+                #{c.id} · {c.ma_hoc_phan} · {c.ten_hoc_phan} · v{c.bank_version}
+                {c.version_label ? " (" + c.version_label + ")" : ""}
               </option>
             ))}
           </select>
@@ -529,6 +552,7 @@ function Admin() {
 function Course() {
   const { courseId: id, page = "syllabus" } = useParams(),
     q = useRead("/dashboard/courses/" + id + "/state"),
+    nav = useNavigate(),
     ctx = useApp(),
     base = "/courses/" + id;
 
@@ -584,10 +608,35 @@ function Course() {
           }}
         >
           <div className="workspace">
-            <nav aria-label="Quy trình học phần">
+            <nav aria-label="Quy trình ngân hàng câu hỏi">
               <div className="current">
-                <small>{state.course?.ma_hoc_phan}</small>
+                <small>
+                  #{state.course?.id} · {state.course?.ma_hoc_phan} · v
+                  {state.course?.bank_version || 1}
+                </small>
                 <strong>{state.course?.ten_hoc_phan}</strong>
+                {state.course?.version_label && (
+                  <small>{state.course.version_label}</small>
+                )}
+                {Array.isArray(state.sibling_versions) &&
+                  state.sibling_versions.length > 1 && (
+                    <select
+                      aria-label="Chuyển phiên bản ngân hàng"
+                      className="mt-2 w-full text-xs"
+                      value={String(state.course?.id || id)}
+                      onChange={(e) =>
+                        nav("/courses/" + e.target.value + "/" + page)
+                      }
+                    >
+                      {state.sibling_versions.map((sv: Row) => (
+                        <option key={sv.id} value={String(sv.id)}>
+                          v{sv.bank_version}
+                          {sv.version_label ? " · " + sv.version_label : ""} (
+                          {sv.hinh_thuc_thi})
+                        </option>
+                      ))}
+                    </select>
+                  )}
               </div>
               {Object.entries(pages).map(([p, t], i) => {
                 const Icon = pageIcons[i];
@@ -611,6 +660,7 @@ function Course() {
               {page === "critic" && <Bank />}
               {page === "bank" && <Bank />}
               {page === "council" && <Council />}
+              {page === "revision" && <RevisionView />}
               {page === "export" && <ExportView />}
               {page === "audit" && <Bank />}
               {page === "policy" && <Policy />}
@@ -656,7 +706,7 @@ function Shell() {
                     </NavLink>
                     <select
                       className="sm:max-w-xs"
-                      aria-label="Học phần"
+                      aria-label="Ngân hàng câu hỏi"
                       value={loc.pathname.match(/^\/courses\/(\d+)/)?.[1] || ""}
                       onChange={(e) =>
                         nav(
@@ -666,11 +716,12 @@ function Shell() {
                         )
                       }
                     >
-                      <option value="">Chọn học phần</option>
+                      <option value="">Chọn ngân hàng câu hỏi</option>
                       {data.courses.map((c: Row) => (
                         <option key={c.id} value={c.id}>
-                          {c.ma_hoc_phan} · {c.ten_hoc_phan} · {c.so_tin_chi} TC
-                          · v{c.bank_version}
+                          #{c.id} · {c.ma_hoc_phan} · {c.ten_hoc_phan} · v
+                          {c.bank_version}
+                          {c.version_label ? " (" + c.version_label + ")" : ""}
                         </option>
                       ))}
                     </select>

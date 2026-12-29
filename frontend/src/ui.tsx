@@ -187,7 +187,7 @@ const names: Record<string, string> = {
   cells: "Theo ô",
   planned: "Kế hoạch",
   actual: "Thực tế",
-  course_id: "Học phần",
+  course_id: "Ngân hàng câu hỏi",
   pass: "Đạt",
   ly_do: "Lý do",
   giang_vien_bien_soan: "Giảng viên biên soạn",
@@ -235,8 +235,9 @@ const names: Record<string, string> = {
   role: "Vai trò",
   is_active: "Đang hoạt động",
   user_id: "Người dùng",
-  course_role: "Vai trò học phần",
+  course_role: "Vai trò ngân hàng",
   members: "Phân công",
+  version_label: "Nhãn phiên bản",
   ma_hoc_phan: "Mã học phần",
   ten_hoc_phan: "Tên học phần",
   so_tin_chi: "Số tín chỉ",
@@ -266,7 +267,7 @@ const names: Record<string, string> = {
   tu_luan: "Tự luận",
   van_dap: "Vấn đáp",
   tn_ket_hop_tl: "Trắc nghiệm kết hợp tự luận",
-  total_courses: "Học phần",
+  total_courses: "Ngân hàng câu hỏi",
   total_questions: "Câu hỏi",
   total_approved_questions: "Câu đã duyệt",
   total_matrices: "Ma trận",
@@ -637,6 +638,7 @@ export function Editor({
   omit,
   submit = "Lưu",
   disabled = false,
+  onChange,
 }: {
   type: string;
   initial?: Row;
@@ -648,6 +650,7 @@ export function Editor({
   omit?: string[];
   submit?: string;
   disabled?: boolean;
+  onChange?: (value: Row) => void;
 }) {
   const [v, set] = useState<Row>(() =>
       Object.fromEntries(
@@ -657,6 +660,10 @@ export function Editor({
       ),
     ),
     m = useSend();
+  function update(next: Row) {
+    set(next);
+    onChange?.(next);
+  }
   return (
     <form
       onSubmit={(e) => {
@@ -669,7 +676,13 @@ export function Editor({
       }}
     >
       <fieldset disabled={disabled || m.isPending}>
-        <Fields type={type} value={v} set={set} options={options} omit={omit} />
+        <Fields
+          type={type}
+          value={v}
+          set={update}
+          options={options}
+          omit={omit}
+        />
         {!disabled && (
           <button className="primary">
             {m.isPending ? "Đang lưu…" : submit}

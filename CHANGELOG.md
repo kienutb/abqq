@@ -2,6 +2,13 @@
 
 ## Chưa phát hành
 
+- **Hợp nhất bản máy nhà (`0004`–`0006`) + Quản lý theo Ngân hàng câu hỏi thi & cô lập xuất file:**
+  - Áp dụng chuỗi migration `0004_course_multi_version` (vá an toàn `PRAGMA foreign_keys=OFF/ON` khi recreate bảng SQLite), `0005_revision_snapshots` và `0006_revision_targets`: hỗ trợ đa phiên bản ngân hàng cùng `ma_hoc_phan` (`UNIQUE(ma_hoc_phan, bank_version)`, `version_label`), `sibling_versions` và `RevisionSnapshot`/`RevisionTarget`.
+  - Bổ sung bộ import biểu mẫu nghiệm thu không ghi đè (`BM-02/03/04` + AI điền sẵn: `form_importer.py`, `FormImportControls.tsx`) và luồng chỉnh sửa sau nghiệm thu kèm baseline/checkpoint (`revision_snapshots.py`, `revision_questions.py`, `RevisionView.tsx`, `RevisionQuestionsSection.tsx`).
+  - Cô lập thư mục xuất Word/ZIP theo từng phiên bản ngân hàng (`data/banks/<mã_học_phần>_NH<id>/` qua `get_bank_export_dir`) và cập nhật `SPEC.md`.
+  - Chuyển toàn bộ Dashboard, thanh điều hướng trên, sidebar workspace, phân công admin và tìm kiếm không dấu sang ngữ nghĩa **Ngân hàng câu hỏi thi** (hiển thị & tìm được theo `version_label`, `#id`, `ma_hoc_phan`, `ten_hoc_phan`); đồng bộ `docs/openapi.json` (`121` paths / `133` schemas).
+  - Bổ sung sơ đồ [docs/aqbb-flow.html](docs/aqbb-flow.html) và bộ kiểm thử mới (`test_course_versions_and_intake.py`, `test_form_importers.py`, `test_revision_snapshots.py`, mở rộng `App.test.tsx`).
+
 - Bảo vệ thao tác xác nhận, hủy và hoàn tác đề xuất khi nhiều người cùng thao tác. Trả lỗi 409 khi tranh chấp ghi, tránh tăng phiên bản hoặc ghi nhật ký thành công hai lần.
 
 - Ngăn đề xuất cũ ghi đè trường câu hỏi hoặc ô ma trận đã thay đổi sau khi xem trước, kể cả ô đích khi chuyển câu giữa hai ô. Giữ trạng thái mở của góp ý sau hoàn tác, bảo toàn giải trình thủ công và tránh tạo dòng trùng khi đồng bộ BM-04.

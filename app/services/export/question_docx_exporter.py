@@ -12,7 +12,7 @@ from app.core.errors import AQBBException, EntityNotFoundException
 from app.core.logging import get_logger
 from app.models.course import CourseModel
 from app.models.question import QuestionModel
-from app.services.export.metadata import apply_docx_metadata, resolve_template_path
+from app.services.export.metadata import apply_docx_metadata, get_bank_export_dir, resolve_template_path
 
 logger = get_logger(__name__)
 settings = get_settings()
@@ -48,7 +48,11 @@ def _format_vn_score(val: float, force_decimal: bool = True) -> str:
     return f"{rounded:.2f} điểm".rstrip("0").rstrip(".").replace(".", ",")
 
 
-def _populate_mcq_table_rows(table, questions: List[QuestionModel]) -> None:
+def _populate_mcq_table_rows(
+    table,
+    questions: List[QuestionModel],
+    include_explanation: bool = False,
+) -> None:
     """Điền danh sách câu hỏi trắc nghiệm vào bảng theo mẫu Mau_TracNghiem.docx (SPEC N15 & Q-001)."""
     _clear_template_data_rows(table)
     default_loai_cau = _get_default_mcq_loai_cau()
@@ -63,11 +67,20 @@ def _populate_mcq_table_rows(table, questions: List[QuestionModel]) -> None:
         options_text = ""
         if q.phuong_an:
             if isinstance(q.phuong_an, list):
-                options_text = "\n" + "\n".join(f"{opt.get('key')}. {opt.get('text')}" for opt in q.phuong_an)
+                formatted_opts = []
+                for opt in q.phuong_an:
+                    if isinstance(opt, dict):
+                        formatted_opts.append(f"{opt.get('key', '')}. {opt.get('text', '')}")
+                    else:
+                        formatted_opts.append(str(opt))
+                options_text = "\n" + "\n".join(formatted_opts)
             elif isinstance(q.phuong_an, dict):
                 options_text = "\n" + "\n".join(f"{k}. {v}" for k, v in q.phuong_an.items())
         cells[2].text = f"{q.noi_dung}{options_text}"
-        cells[3].text = q.dap_an_dung or ""
+        answer_text = q.dap_an_dung or ""
+        if include_explanation and isinstance(q.giai_thich, str) and q.giai_thich.strip():
+            answer_text = f"{answer_text}\nGiải thích: {q.giai_thich.strip()}".strip()
+        cells[3].text = answer_text
         # Q-001: cột 'Loại câu' mặc định trống "" (chỉ điền khi người dùng nhập tường minh)
         cells[4].text = q.loai_cau.strip() if isinstance(q.loai_cau, str) and q.loai_cau.strip() else default_loai_cau
         cells[5].text = ", ".join(q.co_dinh) if q.co_dinh else ""
@@ -138,6 +151,7 @@ def export_mcq_docx(
     course_id: int,
     questions: List[QuestionModel],
     output_path: Optional[str] = None,
+    include_explanation: bool = False,
 ) -> str:
     """Xuất danh sách câu hỏi trắc nghiệm theo mẫu Mau_TracNghiem.docx (SPEC N15 & Q-001)."""
     course = questions[0].course if questions else None
@@ -151,11 +165,10 @@ def export_mcq_docx(
     if not doc.tables:
         raise AQBBException(code="INVALID_TEMPLATE", message="Mẫu trắc nghiệm không chứa bảng dữ liệu.")
 
-    _populate_mcq_table_rows(doc.tables[0], questions)
+    _populate_mcq_table_rows(doc.tables[0], questions, include_explanation=include_explanation)
 
     if not output_path:
-        out_dir = Path(settings.DATA_DIR) / "banks" / course_code
-        out_dir.mkdir(parents=True, exist_ok=True)
+        out_dir = get_bank_export_dir(settings.DATA_DIR, course_id, course_code)
         output_path = str(out_dir / f"Mau_TracNghiem_{course_code}.docx")
 
     doc.save(output_path)
@@ -184,8 +197,7 @@ def export_essay_docx(
     _populate_essay_table_rows(doc.tables[0], questions)
 
     if not output_path:
-        out_dir = Path(settings.DATA_DIR) / "banks" / course_code
-        out_dir.mkdir(parents=True, exist_ok=True)
+        out_dir = get_bank_export_dir(settings.DATA_DIR, course_id, course_code)
         output_path = str(out_dir / f"Mau_TuLuan_{course_code}.docx")
 
     doc.save(output_path)
@@ -283,7 +295,7 @@ def export_module_bloom_docx(
     mcq_qs = [q for q in questions if q.loai == "trac_nghiem"]
     essay_qs = [q for q in questions if q.loai in {"tu_luan", "van_dap"}]
 
-    out_dir = Path(settings.DATA_DIR) / "banks" / c_code / "by_module_bloom"
+    out_dir = get_bank_export_dir(settings.DATA_DIR, course_id, c_code) / "by_module_bloom"
     out_dir.mkdir(parents=True, exist_ok=True)
     safe_bloom = bloom_level.lower()
 
@@ -329,8 +341,7 @@ def export_all_modules_bloom_zip(
         raise EntityNotFoundException("Học phần", str(course_id))
 
     c_code = course.ma_hoc_phan
-    out_dir = Path(settings.DATA_DIR) / "banks" / c_code
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = get_bank_export_dir(settings.DATA_DIR, course.id, c_code)
     temp_docs_dir = out_dir / "by_module_bloom"
     temp_docs_dir.mkdir(parents=True, exist_ok=True)
 

@@ -1,7 +1,7 @@
 """SQLAlchemy models for Acceptance workflow (BM-02, BM-03, BM-04) and Agent Chat persistence."""
 
 from datetime import datetime
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.core.database import Base
 from app.models.base import TimestampMixin
@@ -99,3 +99,38 @@ class AgentChatMessageModel(Base):
     msg_type = Column(String(50), default="answer", nullable=False)
     proposal_id = Column(String(50), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class RevisionSnapshotModel(Base):
+    """Bản chụp dữ liệu trước chỉnh sửa (pre_revision) và các đợt chỉnh sửa sau nghiệm thu (revision_checkpoint)."""
+    __tablename__ = "revision_snapshots"
+
+    id = Column(Integer, primary_key=True, index=True)
+    course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True)
+    snapshot_type = Column(String(32), nullable=False, index=True)  # pre_revision | revision_checkpoint
+    revision_number = Column(Integer, default=0, nullable=False)  # 0 cho pre_revision; 1, 2... cho checkpoint
+    label = Column(String(255), nullable=False)
+    summary = Column(Text, default="", nullable=False)
+    snapshot_data = Column(JSON, nullable=False)
+    diff_from_baseline = Column(JSON, nullable=True)
+    created_by = Column(String(100), default="system", nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    course = relationship("CourseModel", back_populates="revision_snapshots")
+
+
+class RevisionTargetModel(Base):
+    """Danh sách câu hỏi được giảng viên tự chọn thêm vào Bước Chỉnh sửa sau nghiệm thu."""
+    __tablename__ = "revision_targets"
+    __table_args__ = (
+        UniqueConstraint("course_id", "question_ma", name="uq_revision_targets_course_question"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True)
+    question_ma = Column(String(100), nullable=False, index=True)
+    reason = Column(Text, default="", nullable=False)
+    added_by = Column(String(100), default="system", nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    course = relationship("CourseModel", back_populates="revision_targets")

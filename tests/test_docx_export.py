@@ -507,3 +507,44 @@ def test_api_modules_bloom_endpoints(client: TestClient, db_session: Session):
     assert len(resp_zip.content) > 2000
 
 
+def test_api_export_questions_include_draft_explanation_and_list_str_options(
+    client: TestClient, db_session: Session
+):
+    """Xuất câu hỏi gồm bản nháp, kèm giải thích đáp án, chịu được phuong_an dạng list[str] và ghi audit."""
+    import io
+    course_id = _setup_export_test_course(db_session)
+    draft_q = QuestionModel(
+        ma="C1-1-999",
+        course_id=course_id,
+        module_id="M1",
+        clo_ids=["CLO1"],
+        bloom="nho",
+        loai="trac_nghiem",
+        noi_dung="Câu hỏi bản nháp có giải thích?",
+        phuong_an=["A. Phương án 1", "B. Phương án 2", "C. Phương án 3", "D. Phương án 4"],
+        dap_an_dung="B",
+        giai_thich="Vì phương án B đúng theo giáo trình.",
+        status="draft",
+    )
+    db_session.add(draft_q)
+    db_session.commit()
+
+    resp = client.get(
+        f"/api/v1/courses/{course_id}/export/questions?only_approved=false&include_explanation=true"
+    )
+    assert resp.status_code == 200
+    assert "Mau_TracNghiem_CS101.docx" in resp.headers.get("content-disposition", "")
+
+    doc = docx.Document(io.BytesIO(resp.content))
+    assert doc.core_properties.author == "Phan Trung Kiên"
+    table_text = "\n".join(c.text for row in doc.tables[0].rows for c in row.cells)
+    assert "C1-1-999" in table_text
+    assert "A. Phương án 1" in table_text
+    assert "Giải thích: Vì phương án B đúng theo giáo trình." in table_text
+
+    audit = db_session.query(AuditLogModel).filter_by(course_id=course_id, action="export_questions").first()
+    assert audit is not None
+    assert audit.after_state["only_approved"] is False
+    assert audit.after_state["include_explanation"] is True
+
+

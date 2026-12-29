@@ -24,6 +24,15 @@ Nhánh tích hợp `chore/multi-machine` (đã merge `feat/codex/ui-v2` tại `8
 - [x] **Hard Gate 2 — Docker Build & Container Smoke Test (PASS):** Build thành công multi-stage image `aqbb:v2` (`776MB`, `node:22-alpine` + `python:3.13-slim`, kèm bản vá `embeddings.py`); kiểm chứng container trên cổng `9000` (`GET /api/v1/health` `200 OK` với `database: healthy`, `faiss_available: true`; `GET /health` `200 OK`; SPA `/` và `/courses/1/council` `200 OK`; `GET /api/v1/nonexistent-docker-smoke` trả `404 NOT_FOUND` đúng `ApiErrorEnvelope`) và dọn sạch container.
 - [x] **Hồi quy toàn hệ thống sau bản vá (`test.bat`):** `tsc && vite build` PASS, **14/14** Vitest PASS, **181/181** Python pytest PASS.
 
+- Sơ đồ [kiến trúc, khởi động Windows và quy trình nghiệp vụ](docs/aqbb-flow.html) trên nhánh main.
+
+## Hợp nhất bản máy nhà + Dashboard Ngân hàng câu hỏi thi (29/12/2026)
+- [x] Đồng bộ 46 tệp tính năng từ máy nhà (`0004_course_multi_version`, `0005_revision_snapshots`, `0006_revision_targets`, Form Importer BM-02..04, Revision Snapshots & Targets, `docs/aqbb-flow.html`).
+- [x] Vá `0004_course_multi_version.py` tắt/bật `PRAGMA foreign_keys` quanh `batch_alter_table` trên SQLite (tránh CASCADE mất dữ liệu bảng con) và xử lý cả index `ix_courses_ma_hoc_phan` non-unique.
+- [x] Cô lập thư mục xuất Word/ZIP theo `data/banks/<mã_học_phần>_NH<id>/` (`get_bank_export_dir`).
+- [x] Chuyển Dashboard, topbar, sidebar workspace, admin phân công và tìm kiếm không dấu sang **Ngân hàng câu hỏi thi** (hiển thị & tìm theo `version_label`, `#id`, `ma_hoc_phan`).
+- [x] Đồng bộ `docs/openapi.json` (`121` paths, `133` schemas), `frontend/src/types/index.ts`, `frontend/src/schema.json` và `SPEC.md`.
+
 ## Trợ lý theo công đoạn · feat/codex/stage-assistants
 
 - [x] Codex triển khai 11 vai trò tư vấn và kết nối hai luồng EditProposal cho Ma trận và Ngân hàng.
@@ -41,3 +50,4 @@ Nhánh tích hợp `chore/multi-machine` (đã merge `feat/codex/ui-v2` tại `8
 - [x] Xử lý lỗi phản hồi muộn khi đổi bước. Chrome xác nhận lỗi 503 chỉ hiện tại Đề cương và giữ nháp BM-03. coordinate-ag.bat đạt 194/194 pytest, 25/25 Vitest, build và kiểm tra diff. AG đã phản hồi, chưa chạy Gemini thật.
 - [x] Kiểm thử Chrome và API xác nhận, tải lại, hoàn tác BM-04, đồng bộ góp ý thủ công và chặn đề xuất cũ cho trường câu hỏi, ô ma trận. coordinate-ag.bat đạt 197 pytest, 25 Vitest, build, kiểm tra diff và nhận phản hồi AG CLI.
 - [x] AG đề xuất ca thử tranh chấp ghi. Codex tái hiện và sửa lỗi, bổ sung 5 ca cho hai kết nối SQLite, kiểm tra lại Chrome BM-04. coordinate-ag.bat đạt 202 pytest, 25 Vitest, build và kiểm tra diff. AG đã phản hồi. Chưa kiểm thử Gemini thật.
+- [x] Tích hợp main fac48d5 và trợ lý BM-04 cho trang Chỉnh sửa. test.bat đạt 37 Vitest và 217 pytest.

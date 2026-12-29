@@ -25,7 +25,7 @@ logger = get_logger(__name__)
 
 BACKUP_SCHEMA_VERSION = "2.0.0"
 
-_COURSE_FIELDS = {"ten_hoc_phan", "so_tin_chi", "doi_tuong", "bank_version", "bloom_distribution"}
+_COURSE_FIELDS = {"ten_hoc_phan", "so_tin_chi", "doi_tuong", "bank_version", "version_label", "bloom_distribution"}
 _SYLLABUS_FIELDS = {"clos", "raw_text", "is_confirmed", "hinh_thuc_thi", "thoi_gian_thi_phut", "warnings", "parser_version"}
 _EXAM_CONFIG_FIELDS = {
     "hinh_thuc", "thoi_gian_lam_bai_phut", "thang_diem", "trac_nghiem",
@@ -438,14 +438,16 @@ def restore_course_backup(
     try:
         # 1. Tìm hoặc tạo mới CourseModel theo whitelist
         course_fields = _filter_whitelist(course_info, _COURSE_FIELDS, CourseModel)
-        course = db.query(CourseModel).filter_by(ma_hoc_phan=ma_hp).first()
+        target_ver = int(course_fields.get("bank_version") or 1)
+        course = db.query(CourseModel).filter_by(ma_hoc_phan=ma_hp, bank_version=target_ver).first()
         if not course:
             course = CourseModel(
                 ma_hoc_phan=ma_hp,
                 ten_hoc_phan=course_fields.get("ten_hoc_phan", ""),
                 so_tin_chi=int(course_fields.get("so_tin_chi") or 3),
                 doi_tuong=course_fields.get("doi_tuong"),
-                bank_version=int(course_fields.get("bank_version") or 1),
+                bank_version=target_ver,
+                version_label=course_fields.get("version_label"),
             )
             if hasattr(course, "bloom_distribution") and "bloom_distribution" in course_fields:
                 setattr(course, "bloom_distribution", course_fields["bloom_distribution"])

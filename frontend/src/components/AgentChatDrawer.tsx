@@ -488,7 +488,9 @@ export default function Drawer() {
   const [params] = useSearchParams();
   const sub = params.get("tab") || "council";
   const stage =
-    page === "council" &&
+    page === "revision"
+      ? "revision-report"
+      : page === "council" &&
     ["reviews", "minutes", "revision-report"].includes(sub)
       ? sub
       : page;

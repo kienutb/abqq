@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Download } from "lucide-react";
 import {
   Editor,
   Info,
@@ -236,6 +237,41 @@ export default function Bank() {
                 </button>
               ))}
             <button onClick={() => show(!dup)}>Kiểm tra trùng lặp</button>
+            {!critic && (
+              <>
+                <button
+                  type="button"
+                  disabled={m.isPending}
+                  onClick={() =>
+                    m.mutate({
+                      path: base + "/export/bm01",
+                      method: "GET",
+                      file: "BM-NHCHT-01.docx",
+                    })
+                  }
+                >
+                  <Download size={15} />
+                  Xuất Hồ sơ BM-NHCHT-01 (.docx)
+                </button>
+                <button
+                  type="button"
+                  disabled={m.isPending}
+                  onClick={() =>
+                    m.mutate({
+                      path:
+                        base +
+                        "/export/questions?only_approved=" +
+                        String((summary.data?.col_totals?.tong ?? 0) > 0),
+                      method: "GET",
+                      file: "DanhSachCauHoi_DapAn.docx",
+                    })
+                  }
+                >
+                  <Download size={15} />
+                  Xuất Danh sách câu hỏi và đáp án (.docx)
+                </button>
+              </>
+            )}
             {selected.length > 0 && (
               <button onClick={() => select([])}>
                 Bỏ chọn {selected.length} câu

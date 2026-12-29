@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Sparkles } from "lucide-react";
+import { Sparkles, UploadCloud } from "lucide-react";
 import { Editor, Info, Load, useApp, useRead, useSend, type Row } from "../ui";
+import { FormAiAssistModal, FormImportModal } from "./FormImportControls";
 
 const tabs: Row = {
   council: "Thông tin hội đồng",
@@ -25,7 +26,7 @@ const statusBadgeMap: Record<string, { label: string; cls: string }> = {
   },
 };
 
-function RevisionReportSection({
+export function RevisionReportSection({
   data,
   path,
   write,
@@ -46,10 +47,17 @@ function RevisionReportSection({
   const [linkProposalMap, setLinkProposalMap] = useState<
     Record<number, string>
   >({});
+  const [importOpen, setImportOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [draftMeta, setDraftMeta] = useState<{
+    source: string;
+    notes: string[];
+  } | null>(null);
 
   useEffect(() => {
     setRows(data?.items || []);
     setNgayKy(data?.ngay_ky || "");
+    setDraftMeta(null);
   }, [data?.updated_at, data?.items?.length]);
 
   const approved = data?.trang_thai_duyet === "approved";
@@ -79,10 +87,45 @@ function RevisionReportSection({
             mục · Đồng bộ góp ý mới vẫn giữ nguyên giải trình bạn đã nhập.
           </small>
         </div>
-        {write &&
-          !approved &&
-          action("Khởi tạo từ góp ý BM-02 và BM-03", "init-from-reviews")}
+        {write && !approved && (
+          <div className="flex flex-wrap gap-2">
+            {action("Khởi tạo từ góp ý BM-02 và BM-03", "init-from-reviews")}
+            <button type="button" onClick={() => setImportOpen(true)}>
+              <UploadCloud size={15} />
+              Tải tệp BM-04 có sẵn
+            </button>
+            <button type="button" onClick={() => setAiOpen(true)}>
+              <Sparkles size={15} />
+              AI hỗ trợ giải trình
+            </button>
+          </div>
+        )}
       </div>
+
+      {draftMeta && (
+        <div className="draftBanner" role="status">
+          <div>
+            <strong>{draftMeta.source} (chưa lưu)</strong>
+            {draftMeta.notes.length > 0 && (
+              <ul className="mt-1 list-disc pl-5 text-sm">
+                {draftMeta.notes.map((n, i) => (
+                  <li key={i}>{n}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setRows(data?.items || []);
+              setNgayKy(data?.ngay_ky || "");
+              setDraftMeta(null);
+            }}
+          >
+            Khôi phục bản đã lưu
+          </button>
+        </div>
+      )}
 
       <form
         onSubmit={(e) => {
@@ -357,6 +400,43 @@ function RevisionReportSection({
 
       {chair && data && !approved && action("Duyệt báo cáo đã lưu", "approve")}
       {approved && <span className="chip">Đã duyệt</span>}
+
+      {importOpen && (
+        <FormImportModal
+          title="Tải tệp BM-04 (.docx, .pdf)"
+          path={path + "/parse-file"}
+          close={() => setImportOpen(false)}
+          onParsed={(res) => {
+            setRows(res.data?.items || []);
+            setNgayKy(res.data?.ngay_ky || "");
+            setDraftMeta({
+              source:
+                "Bản nháp từ tệp " +
+                res.filename +
+                " (" +
+                res.extraction_mode +
+                ")",
+              notes: res.warnings || [],
+            });
+          }}
+        />
+      )}
+      {aiOpen && (
+        <FormAiAssistModal
+          formType="bm04"
+          courseBase={base}
+          currentData={{ items: rows, ngay_ky: ngayKy || null }}
+          close={() => setAiOpen(false)}
+          onSuggested={(res) => {
+            if (Array.isArray(res.data?.items)) setRows(res.data.items);
+            if (res.data?.ngay_ky) setNgayKy(res.data.ngay_ky);
+            setDraftMeta({
+              source: "Gợi ý chỉnh sửa từ AI",
+              notes: res.notes || [],
+            });
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -369,7 +449,52 @@ export default function Council() {
     q = useRead(path),
     m = useSend(),
     chair = admin || (review && roles.includes("chu_tich")),
-    secretary = chair || (review && roles.includes("thu_ky"));
+    secretary = chair || (review && roles.includes("thu_ky")),
+    canManageReviews = review || write,
+    canEditMinutesBase = secretary || write,
+    [importTarget, setImportTarget] = useState<{
+      formType: "bm02" | "bm03";
+      reviewId?: number | "new";
+      multiple?: boolean;
+      path: string;
+      title: string;
+    } | null>(null),
+    [aiTarget, setAiTarget] = useState<{
+      formType: "bm02" | "bm03";
+      reviewId?: number | "new" | string;
+      currentData: Row;
+    } | null>(null),
+    [pendingReviews, setPendingReviews] = useState<
+      Array<{
+        uid: string;
+        ver: number;
+        filename: string;
+        data: Row;
+        source: string;
+        notes: string[];
+      }>
+    >([]),
+    [pendingLive, setPendingLive] = useState<Record<string, Row>>({}),
+    [savingAllPending, setSavingAllPending] = useState(false),
+    [newReviewDraft, setNewReviewDraft] = useState<{
+      ver: number;
+      data: Row;
+      source: string;
+      notes: string[];
+    } | null>(null),
+    [newReviewOpen, setNewReviewOpen] = useState(false),
+    [newReviewLive, setNewReviewLive] = useState<Row>({}),
+    [reviewDrafts, setReviewDrafts] = useState<
+      Record<number, { ver: number; data: Row; source: string; notes: string[] }>
+    >({}),
+    [reviewLive, setReviewLive] = useState<Record<number, Row>>({}),
+    [minutesDraft, setMinutesDraft] = useState<{
+      ver: number;
+      data: Row;
+      source: string;
+      notes: string[];
+    } | null>(null),
+    [minutesLive, setMinutesLive] = useState<Row>({});
   const action = (name: string, suffix: string) => (
     <button
       disabled={m.isPending}
@@ -396,24 +521,294 @@ export default function Council() {
         {(data) => {
           if (tab === "council")
             return (
-              <Editor
-                type="CouncilInfo"
-                initial={data || {}}
-                disabled={!write}
-                path={path}
-              />
+              <>
+                <section className="mb-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="mb-1">Nhập hồ sơ nghiệm thu có sẵn</h2>
+                      <small>
+                        Tải lên phiếu nhận xét BM-02 (1 hoặc nhiều bản) và biên
+                        bản họp BM-03 để hệ thống trích xuất sẵn vào biểu mẫu,
+                        kiểm tra rồi mới lưu.
+                      </small>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {canManageReviews && (
+                        <>
+                          <button
+                            type="button"
+                            className="primary"
+                            onClick={() => {
+                              set({ tab: "reviews" });
+                              setImportTarget({
+                                formType: "bm02",
+                                reviewId: "new",
+                                multiple: true,
+                                path: base + "/acceptance/reviews/parse-file",
+                                title:
+                                  "Tải tệp BM-02 (1 hoặc nhiều bản .docx, .pdf)",
+                              });
+                            }}
+                          >
+                            <UploadCloud size={15} />
+                            Tải tệp BM-02 (1 hoặc nhiều bản)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              set({ tab: "minutes" });
+                              setImportTarget({
+                                formType: "bm03",
+                                path: base + "/acceptance/minutes/parse-file",
+                                title: "Tải tệp BM-03 (.docx, .pdf)",
+                              });
+                            }}
+                          >
+                            <UploadCloud size={15} />
+                            Tải tệp BM-03 có sẵn
+                          </button>
+                        </>
+                      )}
+                      <Link className="btnLink" to={base + "/revision"}>
+                        Chuyển sang Bước Chỉnh sửa →
+                      </Link>
+                    </div>
+                  </div>
+                </section>
+                <Editor
+                  type="CouncilInfo"
+                  initial={data || {}}
+                  disabled={!write}
+                  path={path}
+                />
+              </>
             );
           if (tab === "reviews")
             return (
               <>
-                {review && (
-                  <details>
+                {canManageReviews && (
+                  <div className="mb-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() =>
+                        setImportTarget({
+                          formType: "bm02",
+                          reviewId: "new",
+                          multiple: true,
+                          path: path + "/parse-file",
+                          title: "Tải tệp BM-02 (1 hoặc nhiều bản .docx, .pdf)",
+                        })
+                      }
+                    >
+                      <UploadCloud size={15} />
+                      Tải tệp BM-02 (1 hoặc nhiều bản)
+                    </button>
+                  </div>
+                )}
+
+                {pendingReviews.length > 0 && (
+                  <section>
+                    <div className="draftBanner" role="status">
+                      <div>
+                        <strong>
+                          Đang chờ lưu {pendingReviews.length} phiếu nhận xét
+                          BM-02 (chưa lưu vào CSDL)
+                        </strong>
+                        <p>
+                          Kiểm tra và chỉnh sửa từng phiếu bên dưới rồi bấm{" "}
+                          <strong>Lưu nháp</strong> từng phiếu hoặc{" "}
+                          <strong>
+                            Lưu tất cả {pendingReviews.length} phiếu nháp
+                          </strong>
+                          .
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className="primary"
+                          disabled={savingAllPending || m.isPending}
+                          onClick={async () => {
+                            setSavingAllPending(true);
+                            try {
+                              for (const item of pendingReviews) {
+                                const payload =
+                                  pendingLive[item.uid] || item.data || {};
+                                await m.mutateAsync({
+                                  path,
+                                  method: "POST",
+                                  data: payload,
+                                });
+                              }
+                              setPendingReviews([]);
+                              setPendingLive({});
+                            } finally {
+                              setSavingAllPending(false);
+                            }
+                          }}
+                        >
+                          {savingAllPending
+                            ? "Đang lưu…"
+                            : `Lưu tất cả ${pendingReviews.length} phiếu nháp`}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingAllPending}
+                          onClick={() => {
+                            setPendingReviews([]);
+                            setPendingLive({});
+                          }}
+                        >
+                          Hủy tất cả
+                        </button>
+                      </div>
+                    </div>
+                    {pendingReviews.map((item, idx) => (
+                      <section key={item.uid} className="mb-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                          <div>
+                            <h2 className="mb-0">
+                              Bản nháp #{idx + 1} ·{" "}
+                              {item.data?.reviewer_name || item.filename}
+                            </h2>
+                            <small>{item.source}</small>
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAiTarget({
+                                  formType: "bm02",
+                                  reviewId: item.uid,
+                                  currentData:
+                                    pendingLive[item.uid] || item.data,
+                                })
+                              }
+                            >
+                              <Sparkles size={15} />
+                              AI hỗ trợ chỉnh sửa
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPendingReviews((prev) =>
+                                  prev.filter((p) => p.uid !== item.uid),
+                                );
+                                setPendingLive((prev) => {
+                                  const next = { ...prev };
+                                  delete next[item.uid];
+                                  return next;
+                                });
+                              }}
+                            >
+                              Bỏ phiếu này
+                            </button>
+                          </div>
+                        </div>
+                        <Editor
+                          key={item.uid + "-" + item.ver}
+                          type="CouncilReviewCreateRequest"
+                          initial={item.data}
+                          path={path}
+                          method="POST"
+                          submit="Lưu nháp"
+                          onChange={(val) =>
+                            setPendingLive((prev) => ({
+                              ...prev,
+                              [item.uid]: val,
+                            }))
+                          }
+                          done={() => {
+                            setPendingReviews((prev) =>
+                              prev.filter((p) => p.uid !== item.uid),
+                            );
+                            setPendingLive((prev) => {
+                              const next = { ...prev };
+                              delete next[item.uid];
+                              return next;
+                            });
+                          }}
+                        />
+                      </section>
+                    ))}
+                  </section>
+                )}
+
+                {canManageReviews && (
+                  <details
+                    open={newReviewOpen}
+                    onToggle={(e) =>
+                      setNewReviewOpen((e.currentTarget as HTMLDetailsElement).open)
+                    }
+                  >
                     <summary>Tạo phiếu nhận xét</summary>
+                    <div className="mb-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setImportTarget({
+                            formType: "bm02",
+                            reviewId: "new",
+                            multiple: true,
+                            path: path + "/parse-file",
+                            title: "Tải tệp BM-02 (1 hoặc nhiều bản .docx, .pdf)",
+                          })
+                        }
+                      >
+                        <UploadCloud size={15} />
+                        Tải tệp BM-02 có sẵn
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAiTarget({
+                            formType: "bm02",
+                            reviewId: "new",
+                            currentData: newReviewLive,
+                          })
+                        }
+                      >
+                        <Sparkles size={15} />
+                        AI hỗ trợ chỉnh sửa
+                      </button>
+                    </div>
+                    {newReviewDraft && (
+                      <div className="draftBanner" role="status">
+                        <div>
+                          <strong>{newReviewDraft.source} (chưa lưu)</strong>
+                          {newReviewDraft.notes.length > 0 && (
+                            <ul className="mt-1 list-disc pl-5 text-sm">
+                              {newReviewDraft.notes.map((n, i) => (
+                                <li key={i}>{n}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNewReviewDraft(null);
+                            setNewReviewLive({});
+                          }}
+                        >
+                          Xóa bản nhập
+                        </button>
+                      </div>
+                    )}
                     <Editor
+                      key={"new-" + (newReviewDraft?.ver ?? 0)}
                       type="CouncilReviewCreateRequest"
+                      initial={newReviewDraft?.data || {}}
                       path={path}
                       method="POST"
                       submit="Lưu nháp"
+                      onChange={setNewReviewLive}
+                      done={() => {
+                        setNewReviewDraft(null);
+                        setNewReviewLive({});
+                        setNewReviewOpen(false);
+                      }}
                     />
                   </details>
                 )}
@@ -421,21 +816,90 @@ export default function Council() {
                 {data.map((x: Row) => {
                   const can =
                     x.trang_thai === "draft" &&
-                    (admin || (review && x.reviewer_user_id === user.id));
+                    (admin ||
+                      (canManageReviews && x.reviewer_user_id === user.id));
+                  const rd = reviewDrafts[x.id];
                   return (
                     <section key={x.id}>
                       <h2>
-                        {x.reviewer_name} · Tổng điểm {x.tong_diem}
+                        {x.reviewer_name} · Tổng điểm{" "}
+                        {rd?.data?.tong_diem ?? x.tong_diem}
                       </h2>
                       <span className="chip">
                         {x.trang_thai === "submitted" ? "Đã nộp" : "Nháp"}
                       </span>
                       {can ? (
                         <>
+                          <div className="my-2 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setImportTarget({
+                                  formType: "bm02",
+                                  reviewId: x.id,
+                                  path: path + "/parse-file",
+                                  title: "Tải tệp BM-02 (.docx, .pdf)",
+                                })
+                              }
+                            >
+                              <UploadCloud size={15} />
+                              Tải tệp BM-02
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAiTarget({
+                                  formType: "bm02",
+                                  reviewId: x.id,
+                                  currentData: reviewLive[x.id] || rd?.data || x,
+                                })
+                              }
+                            >
+                              <Sparkles size={15} />
+                              AI hỗ trợ chỉnh sửa
+                            </button>
+                          </div>
+                          {rd && (
+                            <div className="draftBanner" role="status">
+                              <div>
+                                <strong>{rd.source} (chưa lưu)</strong>
+                                {rd.notes.length > 0 && (
+                                  <ul className="mt-1 list-disc pl-5 text-sm">
+                                    {rd.notes.map((n, i) => (
+                                      <li key={i}>{n}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setReviewDrafts((prev) => {
+                                    const next = { ...prev };
+                                    delete next[x.id];
+                                    return next;
+                                  })
+                                }
+                              >
+                                Khôi phục bản đã lưu
+                              </button>
+                            </div>
+                          )}
                           <Editor
+                            key={x.id + "-" + (rd?.ver ?? 0)}
                             type="CouncilReviewCreateRequest"
                             path={path + "/" + x.id}
-                            initial={x}
+                            initial={rd?.data || x}
+                            onChange={(val) =>
+                              setReviewLive((prev) => ({ ...prev, [x.id]: val }))
+                            }
+                            done={() =>
+                              setReviewDrafts((prev) => {
+                                const next = { ...prev };
+                                delete next[x.id];
+                                return next;
+                              })
+                            }
                           />
                           {action("Nộp bản đã lưu", x.id + "/submit")}
                         </>
@@ -448,19 +912,87 @@ export default function Council() {
               </>
             );
           if (tab === "minutes") {
-            const edit = secretary && data?.trang_thai !== "finalized";
+            const edit = canEditMinutesBase && data?.trang_thai !== "finalized";
             return (
               <section>
-                <h2>Tổng điểm trung bình · {data?.tong_diem_tb ?? "—"}</h2>
+                <h2>
+                  Tổng điểm trung bình ·{" "}
+                  {minutesDraft?.data?.tong_diem_tb ??
+                    data?.tong_diem_tb ??
+                    "—"}
+                </h2>
                 <p>Số phiếu đã dùng · {data?.source_review_count ?? "—"}</p>
-                {edit &&
-                  action("Tính trung bình từ phiếu đã nộp", "compute-averages")}
+                {edit && (
+                  <div className="my-2 flex flex-wrap gap-2">
+                    {action("Tính trung bình từ phiếu đã nộp", "compute-averages")}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setImportTarget({
+                          formType: "bm03",
+                          path: path + "/parse-file",
+                          title: "Tải tệp BM-03 (.docx, .pdf)",
+                        })
+                      }
+                    >
+                      <UploadCloud size={15} />
+                      Tải tệp BM-03 có sẵn
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAiTarget({
+                          formType: "bm03",
+                          currentData:
+                            Object.keys(minutesLive).length > 0
+                              ? minutesLive
+                              : minutesDraft?.data || data || {},
+                        })
+                      }
+                    >
+                      <Sparkles size={15} />
+                      AI hỗ trợ chỉnh sửa
+                    </button>
+                  </div>
+                )}
+                {minutesDraft && (
+                  <div className="draftBanner" role="status">
+                    <div>
+                      <strong>{minutesDraft.source} (chưa lưu)</strong>
+                      {minutesDraft.notes.length > 0 && (
+                        <ul className="mt-1 list-disc pl-5 text-sm">
+                          {minutesDraft.notes.map((n, i) => (
+                            <li key={i}>{n}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMinutesDraft(null);
+                        setMinutesLive({});
+                      }}
+                    >
+                      Khôi phục bản đã lưu
+                    </button>
+                  </div>
+                )}
                 <Editor
-                  key={data?.updated_at || "new"}
+                  key={
+                    (data?.updated_at || "new") +
+                    "-" +
+                    (minutesDraft?.ver ?? 0)
+                  }
                   path={path}
                   type="CouncilMinutesUpdateRequest"
-                  initial={data || {}}
+                  initial={minutesDraft?.data || data || {}}
                   disabled={!edit}
+                  onChange={setMinutesLive}
+                  done={() => {
+                    setMinutesDraft(null);
+                    setMinutesLive({});
+                  }}
                 />
                 {chair &&
                   edit &&
@@ -481,6 +1013,134 @@ export default function Council() {
           );
         }}
       </Load>
+
+      {importTarget && (
+        <FormImportModal
+          title={importTarget.title}
+          path={importTarget.path}
+          multiple={importTarget.multiple}
+          close={() => setImportTarget(null)}
+          onParsedMany={(results) => {
+            if (importTarget.formType === "bm02" && results.length > 1) {
+              const now = Date.now();
+              const items = results.map((res, idx) => ({
+                uid: `bm02-${now}-${idx}`,
+                ver: 1,
+                filename: res.filename,
+                data: res.data || {},
+                source: `Tệp ${res.filename} (${res.extraction_mode})`,
+                notes: res.warnings || [],
+              }));
+              setPendingReviews((prev) => [...prev, ...items]);
+              setPendingLive((prev) => {
+                const next = { ...prev };
+                for (const it of items) next[it.uid] = it.data;
+                return next;
+              });
+            }
+          }}
+          onParsed={(res) => {
+            const meta = {
+              source:
+                "Bản nháp từ tệp " +
+                res.filename +
+                " (" +
+                res.extraction_mode +
+                ")",
+              notes: res.warnings || [],
+            };
+            if (importTarget.formType === "bm02") {
+              if (importTarget.reviewId === "new") {
+                setNewReviewOpen(true);
+                setNewReviewDraft((prev) => ({
+                  ver: (prev?.ver ?? 0) + 1,
+                  data: res.data || {},
+                  ...meta,
+                }));
+                setNewReviewLive(res.data || {});
+              } else if (typeof importTarget.reviewId === "number") {
+                const rid = importTarget.reviewId;
+                setReviewDrafts((prev) => ({
+                  ...prev,
+                  [rid]: {
+                    ver: (prev[rid]?.ver ?? 0) + 1,
+                    data: res.data || {},
+                    ...meta,
+                  },
+                }));
+                setReviewLive((prev) => ({ ...prev, [rid]: res.data || {} }));
+              }
+            } else {
+              setMinutesDraft((prev) => ({
+                ver: (prev?.ver ?? 0) + 1,
+                data: res.data || {},
+                ...meta,
+              }));
+              setMinutesLive(res.data || {});
+            }
+          }}
+        />
+      )}
+
+      {aiTarget && (
+        <FormAiAssistModal
+          formType={aiTarget.formType}
+          courseBase={base}
+          currentData={aiTarget.currentData}
+          close={() => setAiTarget(null)}
+          onSuggested={(res) => {
+            const meta = {
+              source: "Gợi ý chỉnh sửa từ AI",
+              notes: res.notes || [],
+            };
+            if (aiTarget.formType === "bm02") {
+              if (aiTarget.reviewId === "new") {
+                setNewReviewOpen(true);
+                setNewReviewDraft((prev) => ({
+                  ver: (prev?.ver ?? 0) + 1,
+                  data: res.data || {},
+                  ...meta,
+                }));
+                setNewReviewLive(res.data || {});
+              } else if (typeof aiTarget.reviewId === "string") {
+                const uid = aiTarget.reviewId;
+                setPendingReviews((prev) =>
+                  prev.map((it) =>
+                    it.uid === uid
+                      ? {
+                          ...it,
+                          ver: it.ver + 1,
+                          data: res.data || {},
+                          source: meta.source,
+                          notes: meta.notes,
+                        }
+                      : it,
+                  ),
+                );
+                setPendingLive((prev) => ({ ...prev, [uid]: res.data || {} }));
+              } else if (typeof aiTarget.reviewId === "number") {
+                const rid = aiTarget.reviewId;
+                setReviewDrafts((prev) => ({
+                  ...prev,
+                  [rid]: {
+                    ver: (prev[rid]?.ver ?? 0) + 1,
+                    data: res.data || {},
+                    ...meta,
+                  },
+                }));
+                setReviewLive((prev) => ({ ...prev, [rid]: res.data || {} }));
+              }
+            } else {
+              setMinutesDraft((prev) => ({
+                ver: (prev?.ver ?? 0) + 1,
+                data: res.data || {},
+                ...meta,
+              }));
+              setMinutesLive(res.data || {});
+            }
+          }}
+        />
+      )}
     </>
   );
 }

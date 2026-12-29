@@ -985,6 +985,36 @@
               "title": "Allow Overwrite"
             },
             "description": "Cho phép ghi đè nếu trùng ma_hoc_phan"
+          },
+          {
+            "name": "create_new_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Tạo phiên bản ngân hàng mới nếu trùng mã học phần",
+              "default": true,
+              "title": "Create New Version"
+            },
+            "description": "Tạo phiên bản ngân hàng mới nếu trùng mã học phần"
+          },
+          {
+            "name": "version_label",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nhãn phiên bản ngân hàng câu hỏi (tùy chọn)",
+              "title": "Version Label"
+            },
+            "description": "Nhãn phiên bản ngân hàng câu hỏi (tùy chọn)"
           }
         ],
         "responses": {
@@ -2299,6 +2329,61 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Upload Bm01 Matrix Endpoint Api V1 Courses  Course Id  Matrix Upload Bm01 Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/matrix/parse-bm01": {
+      "post": {
+        "tags": [
+          "Matrix Engine"
+        ],
+        "summary": "Parse Bm01 Preview Endpoint",
+        "description": "Đọc tạm tệp BM-NHCHT-01 (.docx/.pdf) để điền vào bảng chỉnh sửa (CHƯA lưu CSDL).",
+        "operationId": "parse_bm01_preview_endpoint_api_v1_courses__course_id__matrix_parse_bm01_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_parse_bm01_preview_endpoint_api_v1_courses__course_id__matrix_parse_bm01_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Parse Bm01 Preview Endpoint Api V1 Courses  Course Id  Matrix Parse Bm01 Post"
                 }
               }
             }
@@ -4497,6 +4582,18 @@
               "title": "Only Approved"
             },
             "description": "Chỉ xuất câu hỏi đã duyệt (approved)"
+          },
+          {
+            "name": "include_explanation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Kèm giải thích đáp án (trắc nghiệm)",
+              "default": false,
+              "title": "Include Explanation"
+            },
+            "description": "Kèm giải thích đáp án (trắc nghiệm)"
           }
         ],
         "responses": {
@@ -5635,7 +5732,7 @@
           "Acceptance (BM-02/03/04)"
         ],
         "summary": "Create Bm02 Review Endpoint",
-        "description": "Tạo mới phiếu nhận xét BM-NHCHT-02 (tổng điểm tính bằng code Python).",
+        "description": "Tạo mới phiếu nhận xét BM-NHCHT-02 (cho phép giảng viên nhập/tải bản mềm từ hội đồng; tổng điểm tính bằng Python).",
         "operationId": "create_bm02_review_endpoint_api_v1_courses__course_id__acceptance_reviews_post",
         "parameters": [
           {
@@ -5688,7 +5785,7 @@
           "Acceptance (BM-02/03/04)"
         ],
         "summary": "Update Bm02 Review Endpoint",
-        "description": "Cập nhật phiếu nhận xét BM-NHCHT-02.",
+        "description": "Cập nhật phiếu nhận xét BM-NHCHT-02 (chỉ tác giả phiếu hoặc admin).",
         "operationId": "update_bm02_review_endpoint_api_v1_courses__course_id__acceptance_reviews__review_id__put",
         "parameters": [
           {
@@ -5750,7 +5847,7 @@
           "Acceptance (BM-02/03/04)"
         ],
         "summary": "Submit Bm02 Review Endpoint",
-        "description": "Nộp chính thức phiếu nhận xét BM-NHCHT-02.",
+        "description": "Nộp chính thức phiếu nhận xét BM-NHCHT-02 (chỉ tác giả phiếu hoặc admin).",
         "operationId": "submit_bm02_review_endpoint_api_v1_courses__course_id__acceptance_reviews__review_id__submit_post",
         "parameters": [
           {
@@ -5851,7 +5948,7 @@
           "Acceptance (BM-02/03/04)"
         ],
         "summary": "Update Bm03 Minutes Endpoint",
-        "description": "Cập nhật biên bản họp hội đồng BM-NHCHT-03.",
+        "description": "Cập nhật nháp biên bản họp hội đồng BM-NHCHT-03 (quyền chốt vẫn thuộc Chủ tịch/Admin).",
         "operationId": "update_bm03_minutes_endpoint_api_v1_courses__course_id__acceptance_minutes_put",
         "parameters": [
           {
@@ -5947,7 +6044,7 @@
           "Acceptance (BM-02/03/04)"
         ],
         "summary": "Finalize Bm03 Minutes Endpoint",
-        "description": "Chốt biên bản họp hội đồng BM-NHCHT-03.",
+        "description": "Chốt biên bản họp hội đồng BM-NHCHT-03 (chỉ Chủ tịch Hội đồng hoặc Quản trị viên).",
         "operationId": "finalize_bm03_minutes_endpoint_api_v1_courses__course_id__acceptance_minutes_finalize_post",
         "parameters": [
           {
@@ -6225,6 +6322,755 @@
         }
       }
     },
+    "/api/v1/courses/{course_id}/acceptance/reviews/parse-file": {
+      "post": {
+        "tags": [
+          "Acceptance (BM-02/03/04)"
+        ],
+        "summary": "Parse Bm02 File Endpoint",
+        "description": "Trích xuất tạm dữ liệu BM-NHCHT-02 từ tệp tải lên để điền vào form (CHƯA lưu CSDL).",
+        "operationId": "parse_bm02_file_endpoint_api_v1_courses__course_id__acceptance_reviews_parse_file_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_parse_bm02_file_endpoint_api_v1_courses__course_id__acceptance_reviews_parse_file_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormParsePreviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/acceptance/minutes/parse-file": {
+      "post": {
+        "tags": [
+          "Acceptance (BM-02/03/04)"
+        ],
+        "summary": "Parse Bm03 File Endpoint",
+        "description": "Trích xuất tạm dữ liệu BM-NHCHT-03 từ tệp tải lên để điền vào form (CHƯA lưu CSDL).",
+        "operationId": "parse_bm03_file_endpoint_api_v1_courses__course_id__acceptance_minutes_parse_file_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_parse_bm03_file_endpoint_api_v1_courses__course_id__acceptance_minutes_parse_file_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormParsePreviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/acceptance/revision-report/parse-file": {
+      "post": {
+        "tags": [
+          "Acceptance (BM-02/03/04)"
+        ],
+        "summary": "Parse Bm04 File Endpoint",
+        "description": "Trích xuất tạm dữ liệu BM-NHCHT-04 từ tệp tải lên để điền vào form (CHƯA lưu CSDL).",
+        "operationId": "parse_bm04_file_endpoint_api_v1_courses__course_id__acceptance_revision_report_parse_file_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_parse_bm04_file_endpoint_api_v1_courses__course_id__acceptance_revision_report_parse_file_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormParsePreviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/acceptance/ai-assist": {
+      "post": {
+        "tags": [
+          "Acceptance (BM-02/03/04)"
+        ],
+        "summary": "Ai Assist Acceptance Form Endpoint",
+        "description": "Dùng AI hỗ trợ rà soát, chỉnh sửa, hoàn thiện nội dung biểu mẫu BM-02/03/04 trước khi lưu.",
+        "operationId": "ai_assist_acceptance_form_endpoint_api_v1_courses__course_id__acceptance_ai_assist_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormAiAssistRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormAiAssistResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/acceptance/snapshots": {
+      "get": {
+        "tags": [
+          "Acceptance (BM-02/03/04)"
+        ],
+        "summary": "Get Revision Snapshots Overview Endpoint",
+        "description": "Lấy bản chụp trước chỉnh sửa, danh sách đợt chỉnh sửa đã lưu và diff trực tiếp hiện tại.",
+        "operationId": "get_revision_snapshots_overview_endpoint_api_v1_courses__course_id__acceptance_snapshots_get",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionOverviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/acceptance/snapshots/baseline": {
+      "post": {
+        "tags": [
+          "Acceptance (BM-02/03/04)"
+        ],
+        "summary": "Capture Pre Revision Baseline Endpoint",
+        "description": "Chốt bản dữ liệu gốc trước chỉnh sửa (idempotent — tuyệt đối không ghi đè bản gốc đã chốt).",
+        "operationId": "capture_pre_revision_baseline_endpoint_api_v1_courses__course_id__acceptance_snapshots_baseline_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RevisionCheckpointCreateRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Req"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionSnapshotSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/acceptance/snapshots/checkpoint": {
+      "post": {
+        "tags": [
+          "Acceptance (BM-02/03/04)"
+        ],
+        "summary": "Save Revision Checkpoint Endpoint",
+        "description": "Lưu lại một đợt chỉnh sửa sau nghiệm thu kèm bản chụp đầy đủ và diff so với trước chỉnh sửa.",
+        "operationId": "save_revision_checkpoint_endpoint_api_v1_courses__course_id__acceptance_snapshots_checkpoint_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RevisionCheckpointCreateRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Req"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionSnapshotSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/acceptance/snapshots/{snapshot_id}": {
+      "get": {
+        "tags": [
+          "Acceptance (BM-02/03/04)"
+        ],
+        "summary": "Get Revision Snapshot Detail Endpoint",
+        "description": "Xem hoặc tải xuống đầy đủ JSON của một bản lưu trước/sau chỉnh sửa.",
+        "operationId": "get_revision_snapshot_detail_endpoint_api_v1_courses__course_id__acceptance_snapshots__snapshot_id__get",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "snapshot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Snapshot Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionSnapshotDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/acceptance/snapshots/{snapshot_id}/restore": {
+      "post": {
+        "tags": [
+          "Acceptance (BM-02/03/04)"
+        ],
+        "summary": "Restore Revision Snapshot Endpoint",
+        "description": "Khôi phục câu hỏi, ma trận, chính sách thi và BM-04 về bản lưu (tự sao lưu trước khi khôi phục).",
+        "operationId": "restore_revision_snapshot_endpoint_api_v1_courses__course_id__acceptance_snapshots__snapshot_id__restore_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "snapshot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Snapshot Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionRestoreResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/acceptance/revision-questions": {
+      "get": {
+        "tags": [
+          "Acceptance (BM-02/03/04)"
+        ],
+        "summary": "List Revision Questions Endpoint",
+        "description": "Lấy danh sách câu hỏi cần chỉnh sửa (tổng hợp từ BM-02/03/04, flagged và câu tự chọn).",
+        "operationId": "list_revision_questions_endpoint_api_v1_courses__course_id__acceptance_revision_questions_get",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionQuestionsListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Acceptance (BM-02/03/04)"
+        ],
+        "summary": "Add Revision Questions Endpoint",
+        "description": "Thêm 1 hoặc nhiều câu hỏi tự chọn vào danh sách cần chỉnh sửa.",
+        "operationId": "add_revision_questions_endpoint_api_v1_courses__course_id__acceptance_revision_questions_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddRevisionQuestionsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionQuestionsListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/acceptance/revision-questions/{question_ma}": {
+      "delete": {
+        "tags": [
+          "Acceptance (BM-02/03/04)"
+        ],
+        "summary": "Remove Revision Question Endpoint",
+        "description": "Bỏ câu hỏi tự chọn khỏi danh sách cần chỉnh sửa (không xóa câu trong ngân hàng).",
+        "operationId": "remove_revision_question_endpoint_api_v1_courses__course_id__acceptance_revision_questions__question_ma__delete",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "question_ma",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Question Ma"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionQuestionsListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/acceptance/revision-questions/{question_ma}/ai-suggest": {
+      "post": {
+        "tags": [
+          "Acceptance (BM-02/03/04)"
+        ],
+        "summary": "Ai Suggest Question Revision Endpoint",
+        "description": "Dùng AI gợi ý chỉnh sửa 1 câu hỏi theo ý kiến Hội đồng (chưa ghi CSDL).",
+        "operationId": "ai_suggest_question_revision_endpoint_api_v1_courses__course_id__acceptance_revision_questions__question_ma__ai_suggest_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "question_ma",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Question Ma"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionAiSuggestRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionAiSuggestResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/acceptance/revision-questions/{question_ma}/unlock": {
+      "post": {
+        "tags": [
+          "Acceptance (BM-02/03/04)"
+        ],
+        "summary": "Unlock Revision Question Endpoint",
+        "description": "Mở khóa câu hỏi thuộc diện chỉnh sửa sau nghiệm thu (bắt buộc nhập lý do mở khóa).",
+        "operationId": "unlock_revision_question_endpoint_api_v1_courses__course_id__acceptance_revision_questions__question_ma__unlock_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "question_ma",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Question Ma"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionUnlockRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionUnlockResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/courses/{course_id}/audit-logs": {
       "get": {
         "tags": [
@@ -6310,6 +7156,30 @@
   },
   "components": {
     "schemas": {
+      "AddRevisionQuestionsRequest": {
+        "properties": {
+          "question_mas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Question Mas"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_mas"
+        ],
+        "title": "AddRevisionQuestionsRequest",
+        "description": "Thêm 1 hoặc nhiều câu hỏi vào danh sách cần chỉnh sửa."
+      },
       "ApplyProposalRequest": {
         "properties": {
           "confirm_large_batch": {
@@ -6568,6 +7438,100 @@
         "title": "BloomLevel",
         "description": "Sáu mức độ nhận thức theo Bloom (SPEC N2)."
       },
+      "Body_parse_bm01_preview_endpoint_api_v1_courses__course_id__matrix_parse_bm01_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "File biểu mẫu BM-NHCHT-01 (.docx hoặc .pdf)"
+          },
+          "sync_bank_if_empty": {
+            "type": "boolean",
+            "title": "Sync Bank If Empty",
+            "description": "Tự động gợi ý ma trận ngân hàng theo tỉ lệ đề thi nếu Mục 6 chưa có số liệu",
+            "default": true
+          },
+          "use_ai": {
+            "type": "boolean",
+            "title": "Use Ai",
+            "description": "Dùng AI hỗ trợ trích xuất khi tệp là PDF hoặc không khớp mẫu DOCX chuẩn",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_parse_bm01_preview_endpoint_api_v1_courses__course_id__matrix_parse_bm01_post"
+      },
+      "Body_parse_bm02_file_endpoint_api_v1_courses__course_id__acceptance_reviews_parse_file_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Tệp phiếu nhận xét BM-NHCHT-02 (.docx hoặc .pdf)"
+          },
+          "use_ai": {
+            "type": "boolean",
+            "title": "Use Ai",
+            "description": "Dùng AI hỗ trợ trích xuất thông tin",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_parse_bm02_file_endpoint_api_v1_courses__course_id__acceptance_reviews_parse_file_post"
+      },
+      "Body_parse_bm03_file_endpoint_api_v1_courses__course_id__acceptance_minutes_parse_file_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Tệp biên bản họp BM-NHCHT-03 (.docx hoặc .pdf)"
+          },
+          "use_ai": {
+            "type": "boolean",
+            "title": "Use Ai",
+            "description": "Dùng AI hỗ trợ trích xuất thông tin",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_parse_bm03_file_endpoint_api_v1_courses__course_id__acceptance_minutes_parse_file_post"
+      },
+      "Body_parse_bm04_file_endpoint_api_v1_courses__course_id__acceptance_revision_report_parse_file_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Tệp báo cáo giải trình BM-NHCHT-04 (.docx hoặc .pdf)"
+          },
+          "use_ai": {
+            "type": "boolean",
+            "title": "Use Ai",
+            "description": "Dùng AI hỗ trợ trích xuất thông tin",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_parse_bm04_file_endpoint_api_v1_courses__course_id__acceptance_revision_report_parse_file_post"
+      },
       "Body_upload_bm01_matrix_endpoint_api_v1_courses__course_id__matrix_upload_bm01_post": {
         "properties": {
           "file": {
@@ -6679,8 +7643,26 @@
           "allow_overwrite": {
             "type": "boolean",
             "title": "Allow Overwrite",
-            "description": "Cho phép ghi đè học phần nếu trùng ma_hoc_phan (mặc định False trả 409)",
+            "description": "Cho phép ghi đè học phần mới nhất nếu trùng ma_hoc_phan",
             "default": false
+          },
+          "create_new_version": {
+            "type": "boolean",
+            "title": "Create New Version",
+            "description": "Tự động tạo phiên bản ngân hàng câu hỏi mới (v2, v3...) nếu trùng mã học phần đã có",
+            "default": true
+          },
+          "version_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Label",
+            "description": "Nhãn mô tả phiên bản ngân hàng câu hỏi (tùy chọn)"
           }
         },
         "type": "object",
@@ -8204,6 +9186,109 @@
         ],
         "title": "ExportVerifyResponse",
         "description": "Phản hồi hậu kiểm xuất bản (SPEC N13)."
+      },
+      "FormAiAssistRequest": {
+        "properties": {
+          "form_type": {
+            "type": "string",
+            "enum": [
+              "bm02",
+              "bm03",
+              "bm04"
+            ],
+            "title": "Form Type"
+          },
+          "current_data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Current Data"
+          },
+          "instruction": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 2,
+            "title": "Instruction"
+          }
+        },
+        "type": "object",
+        "required": [
+          "form_type",
+          "instruction"
+        ],
+        "title": "FormAiAssistRequest",
+        "description": "Yêu cầu AI hỗ trợ chỉnh sửa/hoàn thiện dữ liệu biểu mẫu BM-02/03/04 trước khi lưu."
+      },
+      "FormAiAssistResponse": {
+        "properties": {
+          "form_type": {
+            "type": "string",
+            "title": "Form Type"
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          },
+          "ai_used": {
+            "type": "boolean",
+            "title": "Ai Used",
+            "default": true
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "form_type"
+        ],
+        "title": "FormAiAssistResponse",
+        "description": "Phản hồi gợi ý chỉnh sửa biểu mẫu BM-02/03/04 từ AI (chưa lưu vào CSDL)."
+      },
+      "FormParsePreviewResponse": {
+        "properties": {
+          "form_type": {
+            "type": "string",
+            "title": "Form Type"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "extraction_mode": {
+            "type": "string",
+            "title": "Extraction Mode"
+          },
+          "ai_used": {
+            "type": "boolean",
+            "title": "Ai Used",
+            "default": false
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "form_type",
+          "filename",
+          "extraction_mode"
+        ],
+        "title": "FormParsePreviewResponse",
+        "description": "Kết quả trích xuất tạm từ tệp biểu mẫu BM-02/03/04 tải lên (chưa lưu vào CSDL)."
       },
       "GeminiCooldownResetResponse": {
         "properties": {
@@ -10027,6 +11112,72 @@
         "title": "Question",
         "description": "Mô hình câu hỏi thi chuẩn hóa trong AQBB."
       },
+      "QuestionAiSuggestRequest": {
+        "properties": {
+          "instruction": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 2,
+            "title": "Instruction"
+          },
+          "council_comments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Council Comments"
+          },
+          "current_draft": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Draft"
+          }
+        },
+        "type": "object",
+        "required": [
+          "instruction"
+        ],
+        "title": "QuestionAiSuggestRequest",
+        "description": "Yêu cầu AI gợi ý chỉnh sửa một câu hỏi (không tự ghi CSDL)."
+      },
+      "QuestionAiSuggestResponse": {
+        "properties": {
+          "question_ma": {
+            "type": "string",
+            "title": "Question Ma"
+          },
+          "suggested": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Suggested"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "ai_used": {
+            "type": "boolean",
+            "title": "Ai Used",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_ma"
+        ],
+        "title": "QuestionAiSuggestResponse",
+        "description": "Gợi ý chỉnh sửa câu hỏi từ AI (chưa lưu CSDL)."
+      },
       "QuestionDiff": {
         "properties": {
           "ma": {
@@ -10404,6 +11555,31 @@
         ],
         "title": "RevisionApprovalStatusBM04"
       },
+      "RevisionCheckpointCreateRequest": {
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Summary",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "RevisionCheckpointCreateRequest",
+        "description": "Payload lưu đợt chỉnh sửa hoặc chốt bản gốc trước chỉnh sửa."
+      },
       "RevisionItemBM04": {
         "properties": {
           "tt": {
@@ -10457,6 +11633,272 @@
         ],
         "title": "RevisionItemBM04",
         "description": "Một mục góp ý và giải trình trong BM-NHCHT-04 (hỗ trợ liên kết câu hỏi & EditProposal)."
+      },
+      "RevisionOverviewResponse": {
+        "properties": {
+          "pre_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RevisionSnapshotSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checkpoints": {
+            "items": {
+              "$ref": "#/components/schemas/RevisionSnapshotSummary"
+            },
+            "type": "array",
+            "title": "Checkpoints"
+          },
+          "live_diff": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Diff"
+          },
+          "current_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Current Counts"
+          }
+        },
+        "type": "object",
+        "title": "RevisionOverviewResponse",
+        "description": "Tổng quan dữ liệu trước chỉnh sửa, các đợt đã lưu và diff trực tiếp hiện tại."
+      },
+      "RevisionQuestionItem": {
+        "properties": {
+          "ma": {
+            "type": "string",
+            "title": "Ma"
+          },
+          "module_id": {
+            "type": "string",
+            "title": "Module Id"
+          },
+          "clo_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Clo Ids"
+          },
+          "bloom": {
+            "type": "string",
+            "title": "Bloom"
+          },
+          "loai": {
+            "type": "string",
+            "title": "Loai"
+          },
+          "noi_dung": {
+            "type": "string",
+            "title": "Noi Dung"
+          },
+          "phuong_an": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phuong An"
+          },
+          "dap_an_dung": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dap An Dung"
+          },
+          "co_dinh": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Co Dinh"
+          },
+          "loai_cau": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loai Cau"
+          },
+          "giai_thich": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Giai Thich"
+          },
+          "diem": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diem"
+          },
+          "huong_dan_cham": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Huong Dan Cham"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "draft"
+          },
+          "is_locked": {
+            "type": "boolean",
+            "title": "Is Locked",
+            "default": false
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "council_comments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Council Comments"
+          },
+          "revision_item_tts": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Revision Item Tts"
+          },
+          "is_manual": {
+            "type": "boolean",
+            "title": "Is Manual",
+            "default": false
+          },
+          "manual_reason": {
+            "type": "string",
+            "title": "Manual Reason",
+            "default": ""
+          },
+          "has_changed_vs_baseline": {
+            "type": "boolean",
+            "title": "Has Changed Vs Baseline",
+            "default": false
+          },
+          "baseline_changes": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Baseline Changes"
+          },
+          "baseline_question": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Question"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ma",
+          "module_id",
+          "bloom",
+          "loai",
+          "noi_dung"
+        ],
+        "title": "RevisionQuestionItem",
+        "description": "Một câu hỏi nằm trong bảng cần chỉnh sửa sau nghiệm thu."
+      },
+      "RevisionQuestionsListResponse": {
+        "properties": {
+          "course_id": {
+            "type": "integer",
+            "title": "Course Id"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          },
+          "modified_count": {
+            "type": "integer",
+            "title": "Modified Count",
+            "default": 0
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RevisionQuestionItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "course_id"
+        ],
+        "title": "RevisionQuestionsListResponse",
+        "description": "Danh sách câu hỏi cần chỉnh sửa (theo ý kiến hội đồng + câu tự chọn thêm)."
       },
       "RevisionReportBM04": {
         "properties": {
@@ -10529,6 +11971,256 @@
         "type": "object",
         "title": "RevisionReportUpdateRequest",
         "description": "Payload cập nhật BM-NHCHT-04."
+      },
+      "RevisionRestoreResponse": {
+        "properties": {
+          "restored_snapshot_id": {
+            "type": "integer",
+            "title": "Restored Snapshot Id"
+          },
+          "restored_label": {
+            "type": "string",
+            "title": "Restored Label"
+          },
+          "safety_snapshot_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safety Snapshot Id"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "restored_snapshot_id",
+          "restored_label",
+          "message"
+        ],
+        "title": "RevisionRestoreResponse",
+        "description": "Kết quả khôi phục dữ liệu từ 1 bản lưu chỉnh sửa."
+      },
+      "RevisionSnapshotDetail": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "course_id": {
+            "type": "integer",
+            "title": "Course Id"
+          },
+          "snapshot_type": {
+            "type": "string",
+            "enum": [
+              "pre_revision",
+              "revision_checkpoint"
+            ],
+            "title": "Snapshot Type"
+          },
+          "revision_number": {
+            "type": "integer",
+            "title": "Revision Number",
+            "default": 0
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "diff_summary": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff Summary"
+          },
+          "diff_from_baseline": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff From Baseline"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By",
+            "default": "system"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "snapshot_data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Snapshot Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "course_id",
+          "snapshot_type",
+          "label",
+          "created_at"
+        ],
+        "title": "RevisionSnapshotDetail",
+        "description": "Chi tiết bản lưu bao gồm toàn bộ dữ liệu gốc snapshot_data để xem/tải xuống."
+      },
+      "RevisionSnapshotSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "course_id": {
+            "type": "integer",
+            "title": "Course Id"
+          },
+          "snapshot_type": {
+            "type": "string",
+            "enum": [
+              "pre_revision",
+              "revision_checkpoint"
+            ],
+            "title": "Snapshot Type"
+          },
+          "revision_number": {
+            "type": "integer",
+            "title": "Revision Number",
+            "default": 0
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "diff_summary": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff Summary"
+          },
+          "diff_from_baseline": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff From Baseline"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By",
+            "default": "system"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "course_id",
+          "snapshot_type",
+          "label",
+          "created_at"
+        ],
+        "title": "RevisionSnapshotSummary",
+        "description": "Tóm tắt bản lưu dữ liệu trước chỉnh sửa hoặc đợt chỉnh sửa sau nghiệm thu."
+      },
+      "RevisionUnlockRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "RevisionUnlockRequest",
+        "description": "Yêu cầu mở khóa câu hỏi thuộc diện chỉnh sửa sau nghiệm thu."
+      },
+      "RevisionUnlockResponse": {
+        "properties": {
+          "ma": {
+            "type": "string",
+            "title": "Ma"
+          },
+          "is_locked": {
+            "type": "boolean",
+            "title": "Is Locked",
+            "default": false
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ma",
+          "message"
+        ],
+        "title": "RevisionUnlockResponse",
+        "description": "Kết quả mở khóa câu hỏi phục vụ chỉnh sửa sau nghiệm thu."
       },
       "RubricItem": {
         "properties": {
