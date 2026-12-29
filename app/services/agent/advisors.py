@@ -7,11 +7,12 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.errors import AQBBException
-from app.core.llm_client import generate_content_with_fallback_async
+from app.core.llm_client import generate_content_with_fallback_async, resolve_api_key
 from app.models import (
     AgentChatMessageModel, AuditLogModel, CouncilMinutesBM03Model, CouncilReviewBM02Model,
     CourseModel, ExamConfigModel, MaterialChunkModel, MaterialModel, MatrixModel,
-    ModuleModel, QuestionModel, RevisionReportBM04Model, SyllabusModel,
+    ModuleModel, QuestionModel, RevisionReportBM04Model, RevisionSnapshotModel,
+    RevisionTargetModel, SyllabusModel,
 )
 from app.schemas.agent import ChatMessageRequest
 from app.services.agent.router import AgentRouter
@@ -83,6 +84,15 @@ def stage_snapshot(db: Session, course: CourseModel, stage: str, selected: list[
         if stage == "revision-report" and report:
             result["items"] = [{k: r.get(k) for k in ("tt", "y_kien_hoi_dong", "status", "related_question_mas")}
                                for r in (report.items or [])[:30]]
+        if stage == "revision-report":
+            result["revision_targets"] = [
+                fields(t, "question_ma reason")
+                for t in rows(RevisionTargetModel).order_by(RevisionTargetModel.id).limit(30)
+            ]
+            result["revision_snapshots_count"] = rows(RevisionSnapshotModel).count()
+            result["has_pre_revision_baseline"] = (
+                rows(RevisionSnapshotModel).filter_by(snapshot_type="pre_revision").first() is not None
+            )
     if stage == "audit":
         result["recent"] = [fields(a, "action entity_type created_at")
                             for a in rows(AuditLogModel).order_by(AuditLogModel.id.desc()).limit(20)]
@@ -126,6 +136,12 @@ async def advise(db: Session, course: CourseModel, request: ChatMessageRequest,
         if not reply:
             raise ValueError("empty")
     except Exception:
+        if client is None and not resolve_api_key():
+            raise AQBBException(
+                "ADVISOR_UNAVAILABLE",
+                "Chưa cấu hình GEMINI_API_KEY. Vui lòng thêm API key trong Quản trị -> API Key hoặc tệp .env.",
+                503,
+            ) from None
         raise AQBBException("ADVISOR_UNAVAILABLE", "Trợ lý chưa thể trả lời. Hãy thử lại hoặc kiểm tra cấu hình Gemini.", 503) from None
     return {"reply": reply, "response_type": "answer", "agent_type": stage,
             "agent_title": title, "suggestions": suggestions}

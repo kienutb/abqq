@@ -13,7 +13,7 @@ from app.models.matrix import MatrixModel, ModuleModel
 from app.models.proposal import AuditLogModel
 from app.models.user import CourseMemberModel, UserModel
 from app.schemas.syllabus import Syllabus
-from app.services.ingestion.extractors import extract_document_text
+from app.services.ingestion.extractors import extract_document_text_async
 from app.services.ingestion.file_manager import save_uploaded_syllabus
 from app.services.ingestion.parser import PARSER_PROMPT_VERSION, SyllabusParser
 from app.services.ingestion.service import get_syllabus_by_course_id, process_initial_course_attachments
@@ -272,7 +272,11 @@ async def upload_syllabus_endpoint(
         version_label = query_label
 
     file_info = await save_uploaded_syllabus(file)
-    text, extract_warnings, is_scanned = extract_document_text(file_info.file_path, file_info.extension)
+    text, extract_warnings, is_scanned = await extract_document_text_async(
+        file_info.file_path,
+        file_info.extension,
+        use_gemini_file_api=not force_fallback,
+    )
     if not text:
         raise AQBBException(
             code="EMPTY_DOCUMENT_TEXT",
@@ -282,7 +286,7 @@ async def upload_syllabus_endpoint(
         )
 
     parser = SyllabusParser()
-    syllabus = parser.parse(text, is_scanned=is_scanned, force_fallback=force_fallback)
+    syllabus = await parser.parse_async(text, is_scanned=is_scanned, force_fallback=force_fallback)
     syllabus.warnings.extend(extract_warnings)
 
     course = _persist_parsed_syllabus(
@@ -372,7 +376,11 @@ async def load_sample_syllabus_endpoint(
         if raw_label is not None:
             version_label = str(raw_label)
 
-    text, extract_warnings, is_scanned = extract_document_text(sample_path, sample_path.suffix.lower())
+    text, extract_warnings, is_scanned = await extract_document_text_async(
+        sample_path,
+        sample_path.suffix.lower(),
+        use_gemini_file_api=not force_fallback,
+    )
     if not text:
         raise AQBBException(
             code="EMPTY_DOCUMENT_TEXT",
@@ -381,7 +389,7 @@ async def load_sample_syllabus_endpoint(
         )
 
     parser = SyllabusParser()
-    syllabus = parser.parse(text, is_scanned=is_scanned, force_fallback=force_fallback)
+    syllabus = await parser.parse_async(text, is_scanned=is_scanned, force_fallback=force_fallback)
     syllabus.warnings.extend(extract_warnings)
 
     course = _persist_parsed_syllabus(

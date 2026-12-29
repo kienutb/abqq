@@ -2,6 +2,13 @@
 
 ## Chưa phát hành
 
+- **Rà soát toàn bộ chức năng dùng AI & Đối chiếu file câu hỏi ở bước Chỉnh sửa sau nghiệm thu:**
+  - Chuyển `upload_syllabus_endpoint` và `load_sample_syllabus_endpoint` (`app/api/routes/syllabus.py`) sang `await extract_document_text_async(...)` và `await parser.parse_async(...)` để không block event loop khi dùng Gemini File API.
+  - Đồng bộ chặn Prompt Injection (`AgentRouter.check_safety` → `422 PROMPT_INJECTION_BLOCKED`) cho `ai_suggest_question_revision` và `ai_assist_acceptance_form`.
+  - Bổ sung `revision_targets`, `revision_snapshots_count` và `has_pre_revision_baseline` vào snapshot tư vấn `revision-report` (`app/services/agent/advisors.py`) kèm thông báo rõ khi thiếu `GEMINI_API_KEY`.
+  - Thêm API `POST /api/v1/courses/{course_id}/acceptance/revision-questions/compare-file` và hộp thoại **Tải file câu hỏi để đối chiếu** (`CompareQuestionsFileModal`): đọc `.docx/.xlsx/.csv/.json/.txt` (tái sử dụng `parse_question_bank_bytes`), ghép cặp `ma` → `exact_stem` → `similar_stem`, so sánh không báo khác giả, tự thêm câu khác vào `RevisionTargetModel` (không tự ghi đè ngân hàng cũ), và cho phép bấm **Áp dụng từ tệp** với câu chưa khóa.
+  - Đồng bộ `docs/openapi.json` (`122` paths / `136` schemas), `frontend/src/types/index.ts`, `frontend/src/schema.json`; bổ sung `tests/test_revision_file_compare.py` và test Vitest (`220` pytest + `38` Vitest PASS).
+
 - **Hợp nhất bản máy nhà (`0004`–`0006`) + Quản lý theo Ngân hàng câu hỏi thi & cô lập xuất file:**
   - Áp dụng chuỗi migration `0004_course_multi_version` (vá an toàn `PRAGMA foreign_keys=OFF/ON` khi recreate bảng SQLite), `0005_revision_snapshots` và `0006_revision_targets`: hỗ trợ đa phiên bản ngân hàng cùng `ma_hoc_phan` (`UNIQUE(ma_hoc_phan, bank_version)`, `version_label`), `sibling_versions` và `RevisionSnapshot`/`RevisionTarget`.
   - Bổ sung bộ import biểu mẫu nghiệm thu không ghi đè (`BM-02/03/04` + AI điền sẵn: `form_importer.py`, `FormImportControls.tsx`) và luồng chỉnh sửa sau nghiệm thu kèm baseline/checkpoint (`revision_snapshots.py`, `revision_questions.py`, `RevisionView.tsx`, `RevisionQuestionsSection.tsx`).

@@ -56,6 +56,7 @@
 - Đã hợp nhất toàn bộ phần việc trên máy nhà sau `31ffa52` (`0004_course_multi_version` → `0006_revision_targets`, Form Importer BM-02..04, Revision Snapshots & Targets, `docs/aqbb-flow.html`) lên `main`.
 - Đã vá an toàn `PRAGMA foreign_keys=OFF/ON` trong `alembic/versions/0004_course_multi_version.py`, cô lập thư mục xuất `data/banks/<mã_học_phần>_NH<id>/`, và chuyển Dashboard/topbar/sidebar/admin sang ngữ nghĩa **Ngân hàng câu hỏi thi** kèm `version_label`.
 - Schema hiện tại trên `data/aqbb.db`: **`0006_revision_targets (head)`** (`23` bảng, giữ nguyên 4 bản ghi ngân hàng, 3 tài khoản demo và 2 Gemini API key).
+- **Rà soát AI & Đối chiếu file câu hỏi ở bước Chỉnh sửa (29/12/2026):** Đã chuyển `syllabus.py` sang async File API/parser, đồng bộ chặn Prompt Injection cho `ai_suggest_question_revision` & `ai_assist_acceptance_form`, bổ sung `revision_targets`/`revision_snapshots_count` cho `advisors.py`, và thêm `POST /acceptance/revision-questions/compare-file` kèm modal `CompareQuestionsFileModal` (không tự ghi đè DB). Đồng bộ OpenAPI (`122` paths, `136` schemas); kiểm thử đạt **220/220 pytest + 38/38 Vitest**.
 
 ## Phối hợp Codex và Antigravity · Trợ lý theo công đoạn
 

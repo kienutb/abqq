@@ -313,3 +313,30 @@ class RevisionUnlockResponse(BaseSchema):
     ma: str
     is_locked: bool = False
     message: str
+
+
+class RevisionFileDiffItem(BaseSchema):
+    """Chi tiết 1 câu hỏi trong tệp tải lên khác với câu hỏi cũ trong ngân hàng."""
+    ma: str
+    match_by: Literal["ma", "exact_stem", "similar_stem"]
+    is_locked: bool = False
+    added_to_targets: bool = False
+    already_in_revision_list: bool = False
+    changes: List[Dict[str, Any]] = Field(default_factory=list)
+    old_question: Dict[str, Any] = Field(default_factory=dict)
+    file_question: Dict[str, Any] = Field(default_factory=dict)
+
+
+class RevisionFileCompareResponse(BaseSchema):
+    """Kết quả đối chiếu tệp câu hỏi & đáp án tải lên với ngân hàng câu hỏi hiện có."""
+    filename: str
+    total_in_file: int = 0
+    matched_count: int = 0
+    changed_count: int = 0
+    unchanged_count: int = 0
+    unmatched_count: int = 0
+    added_target_mas: List[str] = Field(default_factory=list)
+    already_in_list_mas: List[str] = Field(default_factory=list)
+    changed_items: List[RevisionFileDiffItem] = Field(default_factory=list)
+    unmatched_items: List[Dict[str, Any]] = Field(default_factory=list)
+    warnings: List[str] = Field(default_factory=list)

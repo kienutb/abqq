@@ -865,10 +865,21 @@ def parse_json_questions(
                 default_score=default_score,
             )
 
+        src_code = str(it.get("ma") or it.get("source_code") or it.get("code") or "").strip() or None
+        raw_co_dinh = it.get("co_dinh")
+        if isinstance(raw_co_dinh, list):
+            co_dinh_val = [str(x).strip().upper() for x in raw_co_dinh if str(x).strip()]
+        elif isinstance(raw_co_dinh, str) and raw_co_dinh.strip():
+            co_dinh_val = [x.strip().upper() for x in re.split(r"[,;\s]+", raw_co_dinh) if x.strip()]
+        else:
+            co_dinh_val = []
+
         extracted.append({
+            "source_code": src_code,
             "noi_dung": stem_clean,
             "phuong_an": opts,
             "dap_an_dung": ans if is_mcq else None,
+            "co_dinh": co_dinh_val if is_mcq and co_dinh_val else None,
             "giai_thich": giai_thich,
             "huong_dan_cham": rubric if not is_mcq else None,
             "bloom": bloom_val,
@@ -1293,6 +1304,44 @@ def recalibrate_matrices_from_bank(course_id: int, db: Session, user_id: str = "
     }
 
 
+def parse_question_bank_bytes(
+    filename: str,
+    file_bytes: bytes,
+    modules: List[ModuleModel],
+    default_essay_type: str = "tu_luan",
+    default_score: float = 2.0,
+) -> List[Dict[str, Any]]:
+    """Phân tích tệp danh sách câu hỏi (.docx, .xlsx, .csv, .json, .txt) mà không ghi vào CSDL."""
+    fn = (filename or "").lower()
+    raw_questions: List[Dict[str, Any]] = []
+
+    if fn.endswith(".docx"):
+        raw_questions = parse_docx_questions(file_bytes, modules, default_essay_type=default_essay_type, default_score=default_score)
+    elif fn.endswith(".xlsx"):
+        raw_questions = parse_excel_questions(file_bytes, modules, default_essay_type=default_essay_type, default_score=default_score)
+    elif fn.endswith(".csv"):
+        raw_questions = parse_csv_questions(file_bytes, modules, default_essay_type=default_essay_type, default_score=default_score)
+    elif fn.endswith(".json"):
+        raw_questions = parse_json_questions(file_bytes, modules, default_essay_type=default_essay_type, default_score=default_score)
+    elif fn.endswith(".txt"):
+        text = file_bytes.decode("utf-8", errors="ignore")
+        raw_questions = parse_text_questions(text, modules, default_essay_type=default_essay_type, default_score=default_score)
+    else:
+        raise AQBBException(
+            code="UNSUPPORTED_BANK_FILE",
+            message=f"Định dạng tệp '{filename}' không được hỗ trợ. Vui lòng tải lên tệp Word (.docx), Excel (.xlsx), CSV, JSON hoặc Text (.txt).",
+            status_code=400,
+        )
+
+    if not raw_questions:
+        raise AQBBException(
+            code="EMPTY_BANK_FILE",
+            message=f"Không trích xuất được câu hỏi nào từ tệp '{filename}'. Vui lòng kiểm tra lại cấu trúc tệp.",
+            status_code=400,
+        )
+    return raw_questions
+
+
 def import_bank_questions(
     course_id: int,
     filename: str,
@@ -1322,31 +1371,13 @@ def import_bank_questions(
             so_phieu = max(1, int(config.van_dap.get("so_cau_moi_phieu") or config.van_dap.get("so_cau_hoi") or 2))
             default_score = round(float(config.thang_diem or 10.0) / so_phieu, 2)
 
-    fn = filename.lower()
-    raw_questions: List[Dict[str, Any]] = []
-
-    if fn.endswith(".docx"):
-        raw_questions = parse_docx_questions(file_bytes, modules, default_essay_type=default_essay_type, default_score=default_score)
-    elif fn.endswith(".xlsx"):
-        raw_questions = parse_excel_questions(file_bytes, modules, default_essay_type=default_essay_type, default_score=default_score)
-    elif fn.endswith(".csv"):
-        raw_questions = parse_csv_questions(file_bytes, modules, default_essay_type=default_essay_type, default_score=default_score)
-    elif fn.endswith(".json"):
-        raw_questions = parse_json_questions(file_bytes, modules, default_essay_type=default_essay_type, default_score=default_score)
-    elif fn.endswith(".txt"):
-        text = file_bytes.decode("utf-8", errors="ignore")
-        raw_questions = parse_text_questions(text, modules, default_essay_type=default_essay_type, default_score=default_score)
-    else:
-        raise AQBBException(
-            code="UNSUPPORTED_BANK_FILE",
-            message=f"Định dạng tệp '{filename}' không được hỗ trợ. Vui lòng tải lên tệp Word (.docx), Excel (.xlsx), CSV, JSON hoặc Text (.txt)."
-        )
-
-    if not raw_questions:
-        raise AQBBException(
-            code="EMPTY_BANK_FILE",
-            message=f"Không trích xuất được câu hỏi nào từ tệp '{filename}'. Vui lòng kiểm tra lại cấu trúc tệp."
-        )
+    raw_questions = parse_question_bank_bytes(
+        filename=filename,
+        file_bytes=file_bytes,
+        modules=modules,
+        default_essay_type=default_essay_type,
+        default_score=default_score,
+    )
 
     # 1. Lưu trữ mềm các câu hỏi chưa khóa cũ nếu chọn replace_existing (không xóa vật lý, giữ mã bất biến N14/N21)
     if replace_existing:

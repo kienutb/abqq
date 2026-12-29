@@ -1342,6 +1342,106 @@ it("Câu bị khóa có nút Mở khóa và modal hiển thị nội dung cũ tr
     ).toBe(false),
   );
 });
+it("Bước Chỉnh sửa cho phép tải file câu hỏi để đối chiếu và áp dụng từ tệp", async () => {
+  let appliedPayload: any = null;
+  server.use(
+    http.get("*/acceptance/snapshots", () =>
+      json({
+        pre_revision: null,
+        checkpoints: [],
+        live_diff: null,
+        current_counts: {},
+      }),
+    ),
+    http.get("*/acceptance/revision-report", () =>
+      json({ id: 1, course_id: 1, trang_thai_duyet: "draft", items: [] }),
+    ),
+    http.get("*/acceptance/revision-questions", () =>
+      json({ course_id: 1, total: 0, modified_count: 0, items: [] }),
+    ),
+    http.post("*/acceptance/revision-questions/compare-file", () =>
+      json({
+        filename: "sua.json",
+        total_in_file: 2,
+        matched_count: 1,
+        changed_count: 1,
+        unchanged_count: 0,
+        unmatched_count: 1,
+        added_target_mas: ["C1-1-001"],
+        already_in_list_mas: [],
+        warnings: ["Có 1 câu trong tệp chưa khớp với câu hỏi cũ nào."],
+        unmatched_items: [
+          { noi_dung: "Câu mới ngoài ngân hàng?", loai: "trac_nghiem" },
+        ],
+        changed_items: [
+          {
+            ma: "C1-1-001",
+            match_by: "ma",
+            is_locked: false,
+            added_to_targets: true,
+            already_in_revision_list: false,
+            changes: [
+              {
+                field: "dap_an_dung",
+                label: "Đáp án đúng",
+                before: "A",
+                after: "B",
+              },
+            ],
+            old_question: {
+              ma: "C1-1-001",
+              loai: "trac_nghiem",
+              bloom: "nho",
+              clo_ids: ["CLO1"],
+              noi_dung: "Câu hỏi mẫu?",
+              phuong_an: [
+                { key: "A", text: "Đáp án A" },
+                { key: "B", text: "Đáp án B" },
+                { key: "C", text: "Đáp án C" },
+                { key: "D", text: "Đáp án D" },
+              ],
+              dap_an_dung: "A",
+            },
+            file_question: {
+              ma: "C1-1-001",
+              loai: "trac_nghiem",
+              bloom: "nho",
+              clo_ids: ["CLO1"],
+              noi_dung: "Câu hỏi mẫu?",
+              phuong_an: [
+                { key: "A", text: "Đáp án A" },
+                { key: "B", text: "Đáp án B" },
+                { key: "C", text: "Đáp án C" },
+                { key: "D", text: "Đáp án D" },
+              ],
+              dap_an_dung: "B",
+            },
+          },
+        ],
+      }),
+    ),
+    http.put("*/bank/questions/C1-1-001", async ({ request }) => {
+      appliedPayload = await request.json();
+      return json({ ma: "C1-1-001" });
+    }),
+  );
+
+  open("/courses/1/revision");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Tải file câu hỏi để đối chiếu" }),
+  );
+  const input = await screen.findByLabelText("Chọn tệp câu hỏi để đối chiếu");
+  fireEvent.change(input, {
+    target: { files: [new File(["[]"], "sua.json", { type: "application/json" })] },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "So sánh với câu cũ" }));
+
+  await screen.findByText("Đã thêm vào DS chỉnh sửa");
+  screen.getByText("Bản cũ (trong ngân hàng)");
+  screen.getByText("Trong tệp tải lên");
+  fireEvent.click(screen.getByRole("button", { name: "Áp dụng từ tệp" }));
+  await vi.waitFor(() => expect(appliedPayload?.dap_an_dung).toBe("B"));
+});
 
 it("Trợ lý tự chuyển theo công đoạn và tách hội thoại", async () => {
   const calls: Record<string, unknown>[] = [];

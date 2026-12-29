@@ -1,5 +1,6 @@
 """Acceptance workflow routes BM-NHCHT-02 / 03 / 04 & post-review revision snapshots (SPEC N5, N8, Q-008)."""
 
+import asyncio
 from typing import List, Optional
 from fastapi import APIRouter, Body, Depends, File, Form, UploadFile, status
 from sqlalchemy.orm import Session
@@ -21,6 +22,7 @@ from app.schemas.acceptance import (
     QuestionAiSuggestRequest,
     QuestionAiSuggestResponse,
     RevisionCheckpointCreateRequest,
+    RevisionFileCompareResponse,
     RevisionOverviewResponse,
     RevisionQuestionsListResponse,
     RevisionReportBM04,
@@ -38,6 +40,7 @@ from app.services.acceptance.form_importer import (
 from app.services.acceptance.revision_questions import (
     add_manual_revision_questions,
     ai_suggest_question_revision,
+    compare_uploaded_questions_for_revision,
     list_revision_questions,
     remove_manual_revision_question,
     unlock_revision_question,
@@ -386,6 +389,43 @@ def add_revision_questions_endpoint(
             db=db,
         )
     )
+
+
+@router.post("/revision-questions/compare-file", response_model=RevisionFileCompareResponse, status_code=status.HTTP_200_OK)
+async def compare_revision_questions_file_endpoint(
+    course_id: int,
+    file: UploadFile = File(..., description="Tệp danh sách câu hỏi & đáp án (.docx, .xlsx, .csv, .json, .txt)"),
+    auto_add_targets: bool = Form(
+        default=True,
+        description="Tự động thêm các câu khác bản cũ vào danh sách cần chỉnh sửa",
+    ),
+    current_user: UserModel = Depends(require_course_role("giang_vien", "admin")),
+    db: Session = Depends(get_db),
+) -> RevisionFileCompareResponse:
+    """Tải tệp câu hỏi & đáp án để đối chiếu với câu cũ và tự thêm câu khác vào danh sách cần chỉnh sửa."""
+    file_bytes = await file.read()
+    if not file_bytes:
+        raise AQBBException(
+            code="EMPTY_BANK_FILE",
+            message="Tệp câu hỏi tải lên đang rỗng.",
+            status_code=400,
+        )
+    if len(file_bytes) > 20 * 1024 * 1024:
+        raise AQBBException(
+            code="FILE_TOO_LARGE",
+            message="Dung lượng tệp vượt quá giới hạn 20MB.",
+            status_code=400,
+        )
+    res = await asyncio.to_thread(
+        compare_uploaded_questions_for_revision,
+        course_id=course_id,
+        filename=file.filename or "questions.docx",
+        file_bytes=file_bytes,
+        auto_add_targets=auto_add_targets,
+        actor=current_user.username,
+        db=db,
+    )
+    return RevisionFileCompareResponse(**res)
 
 
 @router.delete("/revision-questions/{question_ma}", response_model=RevisionQuestionsListResponse, status_code=status.HTTP_200_OK)

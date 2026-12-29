@@ -24,6 +24,7 @@ from app.core.llm_client import (
 from app.core.logging import get_logger
 from app.models.acceptance import CouncilReviewBM02Model
 from app.models.course import CourseModel, SyllabusModel
+from app.services.agent.router import AgentRouter
 from app.services.ingestion.extractors import extract_document_text_async
 from app.services.ingestion.file_manager import validate_magic_bytes
 
@@ -632,6 +633,14 @@ async def ai_assist_acceptance_form(
     course = db.query(CourseModel).filter_by(id=course_id).first()
     if not course:
         raise EntityNotFoundException("Học phần", str(course_id))
+
+    safety_reason = AgentRouter.check_safety(instruction, course_id=course_id)
+    if safety_reason:
+        raise AQBBException(
+            code="PROMPT_INJECTION_BLOCKED",
+            message=safety_reason,
+            status_code=422,
+        )
 
     if not resolve_api_key():
         raise AQBBException(

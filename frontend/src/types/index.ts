@@ -2404,6 +2404,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{course_id}/acceptance/revision-questions/compare-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare Revision Questions File Endpoint
+         * @description Tải tệp câu hỏi & đáp án để đối chiếu với câu cũ và tự thêm câu khác vào danh sách cần chỉnh sửa.
+         */
+        post: operations["compare_revision_questions_file_endpoint_api_v1_courses__course_id__acceptance_revision_questions_compare_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{course_id}/acceptance/revision-questions/{question_ma}": {
         parameters: {
             query?: never;
@@ -2647,6 +2667,21 @@ export interface components {
          * @enum {string}
          */
         BloomLevel: "nho" | "hieu" | "van_dung" | "phan_tich" | "danh_gia" | "sang_tao";
+        /** Body_compare_revision_questions_file_endpoint_api_v1_courses__course_id__acceptance_revision_questions_compare_file_post */
+        Body_compare_revision_questions_file_endpoint_api_v1_courses__course_id__acceptance_revision_questions_compare_file_post: {
+            /**
+             * File
+             * Format: binary
+             * @description Tệp danh sách câu hỏi & đáp án (.docx, .xlsx, .csv, .json, .txt)
+             */
+            file: string;
+            /**
+             * Auto Add Targets
+             * @description Tự động thêm các câu khác bản cũ vào danh sách cần chỉnh sửa
+             * @default true
+             */
+            auto_add_targets: boolean;
+        };
         /** Body_parse_bm01_preview_endpoint_api_v1_courses__course_id__matrix_parse_bm01_post */
         Body_parse_bm01_preview_endpoint_api_v1_courses__course_id__matrix_parse_bm01_post: {
             /**
@@ -4876,6 +4911,91 @@ export interface components {
              * @default
              */
             summary: string;
+        };
+        /**
+         * RevisionFileCompareResponse
+         * @description Kết quả đối chiếu tệp câu hỏi & đáp án tải lên với ngân hàng câu hỏi hiện có.
+         */
+        RevisionFileCompareResponse: {
+            /** Filename */
+            filename: string;
+            /**
+             * Total In File
+             * @default 0
+             */
+            total_in_file: number;
+            /**
+             * Matched Count
+             * @default 0
+             */
+            matched_count: number;
+            /**
+             * Changed Count
+             * @default 0
+             */
+            changed_count: number;
+            /**
+             * Unchanged Count
+             * @default 0
+             */
+            unchanged_count: number;
+            /**
+             * Unmatched Count
+             * @default 0
+             */
+            unmatched_count: number;
+            /** Added Target Mas */
+            added_target_mas?: string[];
+            /** Already In List Mas */
+            already_in_list_mas?: string[];
+            /** Changed Items */
+            changed_items?: components["schemas"]["RevisionFileDiffItem"][];
+            /** Unmatched Items */
+            unmatched_items?: {
+                [key: string]: unknown;
+            }[];
+            /** Warnings */
+            warnings?: string[];
+        };
+        /**
+         * RevisionFileDiffItem
+         * @description Chi tiết 1 câu hỏi trong tệp tải lên khác với câu hỏi cũ trong ngân hàng.
+         */
+        RevisionFileDiffItem: {
+            /** Ma */
+            ma: string;
+            /**
+             * Match By
+             * @enum {string}
+             */
+            match_by: "ma" | "exact_stem" | "similar_stem";
+            /**
+             * Is Locked
+             * @default false
+             */
+            is_locked: boolean;
+            /**
+             * Added To Targets
+             * @default false
+             */
+            added_to_targets: boolean;
+            /**
+             * Already In Revision List
+             * @default false
+             */
+            already_in_revision_list: boolean;
+            /** Changes */
+            changes?: {
+                [key: string]: unknown;
+            }[];
+            /** Old Question */
+            old_question?: {
+                [key: string]: unknown;
+            };
+            /** File Question */
+            file_question?: {
+                [key: string]: unknown;
+            };
         };
         /**
          * RevisionItemBM04
@@ -10038,6 +10158,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevisionQuestionsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_revision_questions_file_endpoint_api_v1_courses__course_id__acceptance_revision_questions_compare_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_compare_revision_questions_file_endpoint_api_v1_courses__course_id__acceptance_revision_questions_compare_file_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionFileCompareResponse"];
                 };
             };
             /** @description Validation Error */

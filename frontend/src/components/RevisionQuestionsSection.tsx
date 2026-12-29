@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Lock, Pencil, Plus, Search, Sparkles, Trash2, Unlock } from "lucide-react";
+import { Lock, Pencil, Plus, Search, Sparkles, Trash2, Unlock, Upload } from "lucide-react";
 import { api } from "../api/client";
 import { Load, Modal, S, label, useApp, useRead, useSend, type Row } from "../ui";
 
@@ -962,6 +962,291 @@ function AddQuestionPickerModal({
   );
 }
 
+const MATCH_BY_LABEL: Record<string, string> = {
+  ma: "Khớp mã",
+  exact_stem: "Khớp nội dung",
+  similar_stem: "Tương đồng",
+};
+
+function CompareQuestionsFileModal({
+  close,
+  onCompared,
+}: {
+  close: () => void;
+  onCompared: () => void;
+}) {
+  const { base, toast } = useApp();
+  const [file, setFile] = useState<File | null>(null);
+  const [autoAdd, setAutoAdd] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [result, setResult] = useState<Row | null>(null);
+  const [applyingMa, setApplyingMa] = useState<string | null>(null);
+  const [appliedMas, setAppliedMas] = useState<Record<string, boolean>>({});
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!file) {
+      setErr("Vui lòng chọn tệp danh sách câu hỏi & đáp án.");
+      return;
+    }
+    setBusy(true);
+    setErr("");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("auto_add_targets", String(autoAdd));
+      const res = await api(
+        base + "/acceptance/revision-questions/compare-file",
+        "POST",
+        fd,
+      );
+      setResult(res);
+      setAppliedMas({});
+      onCompared();
+      toast(
+        `Đã đối chiếu ${res.total_in_file} câu · khác ${res.changed_count} câu · thêm mới ${res.added_target_mas?.length || 0} câu vào DS chỉnh sửa`,
+      );
+    } catch (error: any) {
+      setErr(error?.message || "Không thể đối chiếu tệp câu hỏi.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function applyFromFile(item: Row) {
+    const fq: Row = item.file_question || {};
+    const oldQ: Row = item.old_question || {};
+    const isMcq = (fq.loai || oldQ.loai) === "trac_nghiem";
+    setApplyingMa(item.ma);
+    setErr("");
+    try {
+      const payload: Row = {
+        noi_dung: String(fq.noi_dung ?? oldQ.noi_dung ?? "").trim(),
+        bloom: oldQ.bloom || fq.bloom || "nho",
+        clo_ids: Array.isArray(oldQ.clo_ids) ? oldQ.clo_ids : [],
+        giai_thich: String(fq.giai_thich ?? oldQ.giai_thich ?? "").trim(),
+      };
+      if (isMcq) {
+        payload.phuong_an = normalizeOptions(fq.phuong_an || oldQ.phuong_an);
+        payload.dap_an_dung = String(
+          fq.dap_an_dung || oldQ.dap_an_dung || "A",
+        )
+          .trim()
+          .toUpperCase();
+        payload.co_dinh = Array.isArray(fq.co_dinh)
+          ? fq.co_dinh
+          : Array.isArray(oldQ.co_dinh)
+            ? oldQ.co_dinh
+            : [];
+      } else {
+        payload.diem = Number(fq.diem ?? oldQ.diem ?? 2.0);
+        payload.huong_dan_cham = normalizeRubric(
+          fq.huong_dan_cham || oldQ.huong_dan_cham,
+        );
+      }
+      await api(
+        base + "/bank/questions/" + encodeURIComponent(item.ma),
+        "PUT",
+        payload,
+      );
+      setAppliedMas((prev) => ({ ...prev, [item.ma]: true }));
+      onCompared();
+      toast("Đã áp dụng nội dung từ tệp cho câu " + item.ma);
+    } catch (error: any) {
+      setErr(error?.message || "Không thể áp dụng nội dung từ tệp.");
+    } finally {
+      setApplyingMa(null);
+    }
+  }
+
+  return (
+    <Modal title="Tải file câu hỏi & đáp án để đối chiếu" close={close}>
+      <div className="space-y-3 min-w-[min(92vw,780px)]">
+        <p className="text-sm m-0 text-slate-700">
+          Hỗ trợ tệp <strong>.docx, .xlsx, .csv, .json, .txt</strong>. Hệ thống
+          so sánh với các câu hỏi hiện có (không tự ghi đè ngân hàng) và tự động
+          thêm những câu khác bản cũ vào bảng câu hỏi cần chỉnh sửa.
+        </p>
+
+        <form onSubmit={submit} className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="file"
+              aria-label="Chọn tệp câu hỏi để đối chiếu"
+              accept=".docx,.xlsx,.csv,.json,.txt"
+              onChange={(e) => setFile(e.target.files?.[0] || null)}
+            />
+            <button type="submit" className="primary" disabled={busy || !file}>
+              <Upload size={14} />
+              {busy ? "Đang đối chiếu…" : "So sánh với câu cũ"}
+            </button>
+          </div>
+          <label className="inline-flex items-center gap-2 text-sm my-0">
+            <input
+              type="checkbox"
+              checked={autoAdd}
+              onChange={(e) => setAutoAdd(e.target.checked)}
+            />
+            Tự động thêm các câu khác bản cũ vào danh sách cần chỉnh sửa
+          </label>
+        </form>
+
+        {err && <p role="alert">{err}</p>}
+
+        {result && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+                <div className="text-slate-500">Tổng trong tệp</div>
+                <strong className="text-base">{result.total_in_file}</strong>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+                <div className="text-slate-500">Khớp câu cũ</div>
+                <strong className="text-base">{result.matched_count}</strong>
+              </div>
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-2">
+                <div className="text-amber-800">Khác nhau</div>
+                <strong className="text-base text-amber-900">
+                  {result.changed_count}
+                </strong>
+              </div>
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2">
+                <div className="text-emerald-800">Giống bản cũ</div>
+                <strong className="text-base text-emerald-900">
+                  {result.unchanged_count}
+                </strong>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+                <div className="text-slate-500">Chưa khớp</div>
+                <strong className="text-base">{result.unmatched_count}</strong>
+              </div>
+            </div>
+
+            {Array.isArray(result.warnings) && result.warnings.length > 0 && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+                {result.warnings.map((w: string, i: number) => (
+                  <div key={i}>{w}</div>
+                ))}
+              </div>
+            )}
+
+            {Array.isArray(result.changed_items) &&
+            result.changed_items.length > 0 ? (
+              <div className="space-y-2 max-h-[380px] overflow-auto pr-1">
+                {result.changed_items.map((it: Row) => {
+                  const isApplied = Boolean(appliedMas[it.ma]);
+                  return (
+                    <div
+                      key={it.ma}
+                      className="rounded-lg border border-slate-200 p-3 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <strong className="font-mono text-xs">{it.ma}</strong>
+                          <span className="chip">
+                            {MATCH_BY_LABEL[it.match_by] || it.match_by}
+                          </span>
+                          {it.added_to_targets && (
+                            <span className="rounded bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800">
+                              Đã thêm vào DS chỉnh sửa
+                            </span>
+                          )}
+                          {!it.added_to_targets &&
+                            it.already_in_revision_list && (
+                              <span className="chip">Đã có trong DS</span>
+                            )}
+                          {(it.changes || []).map((c: Row, i: number) => (
+                            <span key={i} className="chip">
+                              {c.label || c.field}
+                            </span>
+                          ))}
+                        </div>
+                        {it.is_locked ? (
+                          <span className="text-xs text-amber-800 inline-flex items-center gap-1">
+                            <Lock size={12} />
+                            Đang khóa — hãy mở khóa ở bảng ngoài trước khi áp
+                            dụng
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="primary"
+                            disabled={applyingMa === it.ma || isApplied}
+                            onClick={() => applyFromFile(it)}
+                          >
+                            {isApplied
+                              ? "Đã áp dụng"
+                              : applyingMa === it.ma
+                                ? "Đang áp dụng…"
+                                : "Áp dụng từ tệp"}
+                          </button>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <div className="diffBefore rounded-md p-2">
+                          <div className="text-[11px] font-semibold uppercase mb-1">
+                            Bản cũ (trong ngân hàng)
+                          </div>
+                          <QuestionContentPreview
+                            item={it.old_question || {}}
+                            compact={true}
+                          />
+                        </div>
+                        <div className="diffAfter rounded-md p-2">
+                          <div className="text-[11px] font-semibold uppercase mb-1">
+                            Trong tệp tải lên
+                          </div>
+                          <QuestionContentPreview
+                            item={it.file_question || {}}
+                            compact={true}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-sm text-emerald-800 m-0">
+                Không phát hiện khác biệt nào so với các câu hỏi cũ đã khớp.
+              </p>
+            )}
+
+            {Array.isArray(result.unmatched_items) &&
+              result.unmatched_items.length > 0 && (
+                <details className="rounded-lg border border-slate-200 p-2 text-xs">
+                  <summary className="cursor-pointer font-medium">
+                    Xem {result.unmatched_items.length} câu trong tệp chưa khớp
+                    câu cũ nào
+                  </summary>
+                  <ul className="mt-2 mb-0 pl-4 space-y-1 text-slate-700">
+                    {result.unmatched_items.map((u: Row, i: number) => (
+                      <li key={i}>
+                        {u.source_code && (
+                          <strong className="font-mono mr-1">
+                            [{u.source_code}]
+                          </strong>
+                        )}
+                        {u.noi_dung}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+          </div>
+        )}
+
+        <div className="flex justify-end">
+          <button type="button" onClick={close}>
+            Đóng
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 export default function RevisionQuestionsSection() {
   const { base, write, review, admin, openAssistant } = useApp();
   const qc = useQueryClient();
@@ -971,6 +1256,7 @@ export default function RevisionQuestionsSection() {
   const canUnlock = write || review || admin;
 
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [editing, setEditing] = useState<Row | null>(null);
   const [unlockingTarget, setUnlockingTarget] = useState<Row | null>(null);
 
@@ -999,14 +1285,20 @@ export default function RevisionQuestionsSection() {
                   </small>
                 </div>
                 {write && (
-                  <button
-                    type="button"
-                    className="primary"
-                    onClick={() => setPickerOpen(true)}
-                  >
-                    <Plus size={15} />
-                    Thêm câu cần chỉnh sửa
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => setCompareOpen(true)}>
+                      <Upload size={15} />
+                      Tải file câu hỏi để đối chiếu
+                    </button>
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() => setPickerOpen(true)}
+                    >
+                      <Plus size={15} />
+                      Thêm câu cần chỉnh sửa
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -1205,6 +1497,13 @@ export default function RevisionQuestionsSection() {
                   existingMas={existingMas}
                   close={() => setPickerOpen(false)}
                   onAdded={refreshAll}
+                />
+              )}
+
+              {compareOpen && (
+                <CompareQuestionsFileModal
+                  close={() => setCompareOpen(false)}
+                  onCompared={refreshAll}
                 />
               )}
 

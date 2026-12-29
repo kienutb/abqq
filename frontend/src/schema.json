@@ -236,6 +236,24 @@
     ],
     "title": "BloomLevel"
   },
+  "Body_compare_revision_questions_file_endpoint_api_v1_courses__course_id__acceptance_revision_questions_compare_file_post": {
+    "properties": {
+      "file": {
+        "type": "string",
+        "format": "binary",
+        "contentMediaType": "application/octet-stream"
+      },
+      "auto_add_targets": {
+        "type": "boolean",
+        "default": true
+      }
+    },
+    "type": "object",
+    "required": [
+      "file"
+    ],
+    "title": "Body_compare_revision_questions_file_endpoint_api_v1_courses__course_id__acceptance_revision_questions_compare_file_post"
+  },
   "Body_parse_bm01_preview_endpoint_api_v1_courses__course_id__matrix_parse_bm01_post": {
     "properties": {
       "file": {
@@ -3697,6 +3715,117 @@
     },
     "type": "object",
     "title": "RevisionCheckpointCreateRequest"
+  },
+  "RevisionFileCompareResponse": {
+    "properties": {
+      "filename": {
+        "type": "string"
+      },
+      "total_in_file": {
+        "type": "integer",
+        "default": 0
+      },
+      "matched_count": {
+        "type": "integer",
+        "default": 0
+      },
+      "changed_count": {
+        "type": "integer",
+        "default": 0
+      },
+      "unchanged_count": {
+        "type": "integer",
+        "default": 0
+      },
+      "unmatched_count": {
+        "type": "integer",
+        "default": 0
+      },
+      "added_target_mas": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "already_in_list_mas": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "changed_items": {
+        "items": {
+          "$ref": "#/components/schemas/RevisionFileDiffItem"
+        },
+        "type": "array"
+      },
+      "unmatched_items": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "warnings": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "required": [
+      "filename"
+    ],
+    "title": "RevisionFileCompareResponse"
+  },
+  "RevisionFileDiffItem": {
+    "properties": {
+      "ma": {
+        "type": "string"
+      },
+      "match_by": {
+        "type": "string",
+        "enum": [
+          "ma",
+          "exact_stem",
+          "similar_stem"
+        ]
+      },
+      "is_locked": {
+        "type": "boolean",
+        "default": false
+      },
+      "added_to_targets": {
+        "type": "boolean",
+        "default": false
+      },
+      "already_in_revision_list": {
+        "type": "boolean",
+        "default": false
+      },
+      "changes": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "old_question": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "file_question": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    "type": "object",
+    "required": [
+      "ma",
+      "match_by"
+    ],
+    "title": "RevisionFileDiffItem"
   },
   "RevisionItemBM04": {
     "properties": {

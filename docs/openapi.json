@@ -6895,6 +6895,59 @@
         }
       }
     },
+    "/api/v1/courses/{course_id}/acceptance/revision-questions/compare-file": {
+      "post": {
+        "tags": [
+          "Acceptance (BM-02/03/04)"
+        ],
+        "summary": "Compare Revision Questions File Endpoint",
+        "description": "Tải tệp câu hỏi & đáp án để đối chiếu với câu cũ và tự thêm câu khác vào danh sách cần chỉnh sửa.",
+        "operationId": "compare_revision_questions_file_endpoint_api_v1_courses__course_id__acceptance_revision_questions_compare_file_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_compare_revision_questions_file_endpoint_api_v1_courses__course_id__acceptance_revision_questions_compare_file_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionFileCompareResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/courses/{course_id}/acceptance/revision-questions/{question_ma}": {
       "delete": {
         "tags": [
@@ -7437,6 +7490,28 @@
         ],
         "title": "BloomLevel",
         "description": "Sáu mức độ nhận thức theo Bloom (SPEC N2)."
+      },
+      "Body_compare_revision_questions_file_endpoint_api_v1_courses__course_id__acceptance_revision_questions_compare_file_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Tệp danh sách câu hỏi & đáp án (.docx, .xlsx, .csv, .json, .txt)"
+          },
+          "auto_add_targets": {
+            "type": "boolean",
+            "title": "Auto Add Targets",
+            "description": "Tự động thêm các câu khác bản cũ vào danh sách cần chỉnh sửa",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_compare_revision_questions_file_endpoint_api_v1_courses__course_id__acceptance_revision_questions_compare_file_post"
       },
       "Body_parse_bm01_preview_endpoint_api_v1_courses__course_id__matrix_parse_bm01_post": {
         "properties": {
@@ -11579,6 +11654,138 @@
         "type": "object",
         "title": "RevisionCheckpointCreateRequest",
         "description": "Payload lưu đợt chỉnh sửa hoặc chốt bản gốc trước chỉnh sửa."
+      },
+      "RevisionFileCompareResponse": {
+        "properties": {
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "total_in_file": {
+            "type": "integer",
+            "title": "Total In File",
+            "default": 0
+          },
+          "matched_count": {
+            "type": "integer",
+            "title": "Matched Count",
+            "default": 0
+          },
+          "changed_count": {
+            "type": "integer",
+            "title": "Changed Count",
+            "default": 0
+          },
+          "unchanged_count": {
+            "type": "integer",
+            "title": "Unchanged Count",
+            "default": 0
+          },
+          "unmatched_count": {
+            "type": "integer",
+            "title": "Unmatched Count",
+            "default": 0
+          },
+          "added_target_mas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added Target Mas"
+          },
+          "already_in_list_mas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Already In List Mas"
+          },
+          "changed_items": {
+            "items": {
+              "$ref": "#/components/schemas/RevisionFileDiffItem"
+            },
+            "type": "array",
+            "title": "Changed Items"
+          },
+          "unmatched_items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Unmatched Items"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filename"
+        ],
+        "title": "RevisionFileCompareResponse",
+        "description": "Kết quả đối chiếu tệp câu hỏi & đáp án tải lên với ngân hàng câu hỏi hiện có."
+      },
+      "RevisionFileDiffItem": {
+        "properties": {
+          "ma": {
+            "type": "string",
+            "title": "Ma"
+          },
+          "match_by": {
+            "type": "string",
+            "enum": [
+              "ma",
+              "exact_stem",
+              "similar_stem"
+            ],
+            "title": "Match By"
+          },
+          "is_locked": {
+            "type": "boolean",
+            "title": "Is Locked",
+            "default": false
+          },
+          "added_to_targets": {
+            "type": "boolean",
+            "title": "Added To Targets",
+            "default": false
+          },
+          "already_in_revision_list": {
+            "type": "boolean",
+            "title": "Already In Revision List",
+            "default": false
+          },
+          "changes": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "old_question": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Old Question"
+          },
+          "file_question": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "File Question"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ma",
+          "match_by"
+        ],
+        "title": "RevisionFileDiffItem",
+        "description": "Chi tiết 1 câu hỏi trong tệp tải lên khác với câu hỏi cũ trong ngân hàng."
       },
       "RevisionItemBM04": {
         "properties": {
