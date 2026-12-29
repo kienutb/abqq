@@ -1071,3 +1071,94 @@ dialog[aria-label="Trợ lý AI"] {
     left: 0;
   }
 }
+.draftBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  border: 1px solid #98c6c0;
+  background: var(--tint);
+  color: #0b4a44;
+}
+.draftBanner p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #165e57;
+}
+.syllabusTable {
+  width: 100%;
+  border-collapse: collapse;
+}
+.syllabusTable th,
+.syllabusTable td {
+  vertical-align: top;
+  padding: 8px 10px;
+}
+.syllabusTable td input,
+.syllabusTable td textarea {
+  width: 100%;
+  padding: 7px 9px;
+  font-size: 13px;
+}
+.syllabusTable td textarea {
+  min-height: 54px;
+}
+.syllabusTable .cloToggle {
+  min-height: 28px;
+  padding: 3px 8px;
+  margin: 2px 0;
+  font-size: 12px;
+}
+.syllabusTable tfoot th,
+.syllabusTable tfoot td {
+  background: #f4f7f8;
+  font-weight: 600;
+}
+.btnLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.btnLink:hover {
+  background: #f4f7f8;
+}
+.diffTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.diffTable th,
+.diffTable td {
+  vertical-align: top;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.diffTable thead th {
+  background: #f6f9fa;
+  color: var(--soft);
+  font-weight: 600;
+  border-top: none;
+}
+.diffBefore {
+  background: #fff5f5;
+  color: #8b1d1d;
+}
+.diffAfter {
+  background: #f0fdf4;
+  color: #14532d;
+}

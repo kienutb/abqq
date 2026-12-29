@@ -37,11 +37,26 @@ export async function api(
     );
   });
   if (download && r.ok) {
+    const cd = r.headers.get("content-disposition") || "";
+    const utf8Match = cd.match(/filename\*=UTF-8''([^;\r\n]+)/i);
+    const plainMatch = cd.match(/filename="?([^";\r\n]+)"?/i);
+    let resolvedName = "";
+    if (utf8Match?.[1]) {
+      try {
+        resolvedName = decodeURIComponent(utf8Match[1].trim());
+      } catch {
+        resolvedName = utf8Match[1].trim();
+      }
+    } else if (plainMatch?.[1]) {
+      resolvedName = plainMatch[1].trim();
+    }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(await r.blob());
-    a.download = r.headers.get("content-type")?.includes("zip")
-      ? download.replace(/\.docx$/, ".zip")
-      : download;
+    a.download =
+      resolvedName ||
+      (r.headers.get("content-type")?.includes("zip")
+        ? download.replace(/\.docx$/, ".zip")
+        : download);
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     return true;

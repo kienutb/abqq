@@ -1,4 +1,25 @@
 {
+  "AddRevisionQuestionsRequest": {
+    "properties": {
+      "question_mas": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array",
+        "minItems": 1
+      },
+      "reason": {
+        "type": "string",
+        "maxLength": 2000,
+        "default": ""
+      }
+    },
+    "type": "object",
+    "required": [
+      "question_mas"
+    ],
+    "title": "AddRevisionQuestionsRequest"
+  },
   "ApplyProposalRequest": {
     "properties": {
       "confirm_large_batch": {
@@ -215,6 +236,82 @@
     ],
     "title": "BloomLevel"
   },
+  "Body_parse_bm01_preview_endpoint_api_v1_courses__course_id__matrix_parse_bm01_post": {
+    "properties": {
+      "file": {
+        "type": "string",
+        "format": "binary",
+        "contentMediaType": "application/octet-stream"
+      },
+      "sync_bank_if_empty": {
+        "type": "boolean",
+        "default": true
+      },
+      "use_ai": {
+        "type": "boolean",
+        "default": true
+      }
+    },
+    "type": "object",
+    "required": [
+      "file"
+    ],
+    "title": "Body_parse_bm01_preview_endpoint_api_v1_courses__course_id__matrix_parse_bm01_post"
+  },
+  "Body_parse_bm02_file_endpoint_api_v1_courses__course_id__acceptance_reviews_parse_file_post": {
+    "properties": {
+      "file": {
+        "type": "string",
+        "format": "binary",
+        "contentMediaType": "application/octet-stream"
+      },
+      "use_ai": {
+        "type": "boolean",
+        "default": true
+      }
+    },
+    "type": "object",
+    "required": [
+      "file"
+    ],
+    "title": "Body_parse_bm02_file_endpoint_api_v1_courses__course_id__acceptance_reviews_parse_file_post"
+  },
+  "Body_parse_bm03_file_endpoint_api_v1_courses__course_id__acceptance_minutes_parse_file_post": {
+    "properties": {
+      "file": {
+        "type": "string",
+        "format": "binary",
+        "contentMediaType": "application/octet-stream"
+      },
+      "use_ai": {
+        "type": "boolean",
+        "default": true
+      }
+    },
+    "type": "object",
+    "required": [
+      "file"
+    ],
+    "title": "Body_parse_bm03_file_endpoint_api_v1_courses__course_id__acceptance_minutes_parse_file_post"
+  },
+  "Body_parse_bm04_file_endpoint_api_v1_courses__course_id__acceptance_revision_report_parse_file_post": {
+    "properties": {
+      "file": {
+        "type": "string",
+        "format": "binary",
+        "contentMediaType": "application/octet-stream"
+      },
+      "use_ai": {
+        "type": "boolean",
+        "default": true
+      }
+    },
+    "type": "object",
+    "required": [
+      "file"
+    ],
+    "title": "Body_parse_bm04_file_endpoint_api_v1_courses__course_id__acceptance_revision_report_parse_file_post"
+  },
   "Body_upload_bm01_matrix_endpoint_api_v1_courses__course_id__matrix_upload_bm01_post": {
     "properties": {
       "file": {
@@ -307,6 +404,20 @@
       "allow_overwrite": {
         "type": "boolean",
         "default": false
+      },
+      "create_new_version": {
+        "type": "boolean",
+        "default": true
+      },
+      "version_label": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
       }
     },
     "type": "object",
@@ -1592,6 +1703,93 @@
       "is_ready_for_release"
     ],
     "title": "ExportVerifyResponse"
+  },
+  "FormAiAssistRequest": {
+    "properties": {
+      "form_type": {
+        "type": "string",
+        "enum": [
+          "bm02",
+          "bm03",
+          "bm04"
+        ]
+      },
+      "current_data": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "instruction": {
+        "type": "string",
+        "maxLength": 2000,
+        "minLength": 2
+      }
+    },
+    "type": "object",
+    "required": [
+      "form_type",
+      "instruction"
+    ],
+    "title": "FormAiAssistRequest"
+  },
+  "FormAiAssistResponse": {
+    "properties": {
+      "form_type": {
+        "type": "string"
+      },
+      "data": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "ai_used": {
+        "type": "boolean",
+        "default": true
+      },
+      "notes": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "required": [
+      "form_type"
+    ],
+    "title": "FormAiAssistResponse"
+  },
+  "FormParsePreviewResponse": {
+    "properties": {
+      "form_type": {
+        "type": "string"
+      },
+      "filename": {
+        "type": "string"
+      },
+      "extraction_mode": {
+        "type": "string"
+      },
+      "ai_used": {
+        "type": "boolean",
+        "default": false
+      },
+      "data": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "warnings": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "required": [
+      "form_type",
+      "filename",
+      "extraction_mode"
+    ],
+    "title": "FormParsePreviewResponse"
   },
   "GeminiCooldownResetResponse": {
     "properties": {
@@ -3105,6 +3303,63 @@
     ],
     "title": "Question"
   },
+  "QuestionAiSuggestRequest": {
+    "properties": {
+      "instruction": {
+        "type": "string",
+        "maxLength": 2000,
+        "minLength": 2
+      },
+      "council_comments": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "current_draft": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "required": [
+      "instruction"
+    ],
+    "title": "QuestionAiSuggestRequest"
+  },
+  "QuestionAiSuggestResponse": {
+    "properties": {
+      "question_ma": {
+        "type": "string"
+      },
+      "suggested": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "notes": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "ai_used": {
+        "type": "boolean",
+        "default": true
+      }
+    },
+    "type": "object",
+    "required": [
+      "question_ma"
+    ],
+    "title": "QuestionAiSuggestResponse"
+  },
   "QuestionDiff": {
     "properties": {
       "ma": {
@@ -3421,6 +3676,28 @@
     ],
     "title": "RevisionApprovalStatusBM04"
   },
+  "RevisionCheckpointCreateRequest": {
+    "properties": {
+      "label": {
+        "anyOf": [
+          {
+            "type": "string",
+            "maxLength": 255
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "summary": {
+        "type": "string",
+        "maxLength": 4000,
+        "default": ""
+      }
+    },
+    "type": "object",
+    "title": "RevisionCheckpointCreateRequest"
+  },
   "RevisionItemBM04": {
     "properties": {
       "tt": {
@@ -3466,6 +3743,239 @@
       "y_kien_hoi_dong"
     ],
     "title": "RevisionItemBM04"
+  },
+  "RevisionOverviewResponse": {
+    "properties": {
+      "pre_revision": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/RevisionSnapshotSummary"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "checkpoints": {
+        "items": {
+          "$ref": "#/components/schemas/RevisionSnapshotSummary"
+        },
+        "type": "array"
+      },
+      "live_diff": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "current_counts": {
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "type": "object"
+      }
+    },
+    "type": "object",
+    "title": "RevisionOverviewResponse"
+  },
+  "RevisionQuestionItem": {
+    "properties": {
+      "ma": {
+        "type": "string"
+      },
+      "module_id": {
+        "type": "string"
+      },
+      "clo_ids": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "bloom": {
+        "type": "string"
+      },
+      "loai": {
+        "type": "string"
+      },
+      "noi_dung": {
+        "type": "string"
+      },
+      "phuong_an": {
+        "anyOf": [
+          {
+            "items": {},
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "dap_an_dung": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "co_dinh": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "loai_cau": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "giai_thich": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "diem": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "huong_dan_cham": {
+        "anyOf": [
+          {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "status": {
+        "type": "string",
+        "default": "draft"
+      },
+      "is_locked": {
+        "type": "boolean",
+        "default": false
+      },
+      "sources": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "council_comments": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "revision_item_tts": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "is_manual": {
+        "type": "boolean",
+        "default": false
+      },
+      "manual_reason": {
+        "type": "string",
+        "default": ""
+      },
+      "has_changed_vs_baseline": {
+        "type": "boolean",
+        "default": false
+      },
+      "baseline_changes": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "baseline_question": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object",
+    "required": [
+      "ma",
+      "module_id",
+      "bloom",
+      "loai",
+      "noi_dung"
+    ],
+    "title": "RevisionQuestionItem"
+  },
+  "RevisionQuestionsListResponse": {
+    "properties": {
+      "course_id": {
+        "type": "integer"
+      },
+      "total": {
+        "type": "integer",
+        "default": 0
+      },
+      "modified_count": {
+        "type": "integer",
+        "default": 0
+      },
+      "items": {
+        "items": {
+          "$ref": "#/components/schemas/RevisionQuestionItem"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object",
+    "required": [
+      "course_id"
+    ],
+    "title": "RevisionQuestionsListResponse"
   },
   "RevisionReportBM04": {
     "properties": {
@@ -3529,6 +4039,220 @@
     },
     "type": "object",
     "title": "RevisionReportUpdateRequest"
+  },
+  "RevisionRestoreResponse": {
+    "properties": {
+      "restored_snapshot_id": {
+        "type": "integer"
+      },
+      "restored_label": {
+        "type": "string"
+      },
+      "safety_snapshot_id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "message": {
+        "type": "string"
+      }
+    },
+    "type": "object",
+    "required": [
+      "restored_snapshot_id",
+      "restored_label",
+      "message"
+    ],
+    "title": "RevisionRestoreResponse"
+  },
+  "RevisionSnapshotDetail": {
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "course_id": {
+        "type": "integer"
+      },
+      "snapshot_type": {
+        "type": "string",
+        "enum": [
+          "pre_revision",
+          "revision_checkpoint"
+        ]
+      },
+      "revision_number": {
+        "type": "integer",
+        "default": 0
+      },
+      "label": {
+        "type": "string"
+      },
+      "summary": {
+        "type": "string",
+        "default": ""
+      },
+      "counts": {
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "type": "object"
+      },
+      "diff_summary": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "diff_from_baseline": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "created_by": {
+        "type": "string",
+        "default": "system"
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "snapshot_data": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    "type": "object",
+    "required": [
+      "id",
+      "course_id",
+      "snapshot_type",
+      "label",
+      "created_at"
+    ],
+    "title": "RevisionSnapshotDetail"
+  },
+  "RevisionSnapshotSummary": {
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "course_id": {
+        "type": "integer"
+      },
+      "snapshot_type": {
+        "type": "string",
+        "enum": [
+          "pre_revision",
+          "revision_checkpoint"
+        ]
+      },
+      "revision_number": {
+        "type": "integer",
+        "default": 0
+      },
+      "label": {
+        "type": "string"
+      },
+      "summary": {
+        "type": "string",
+        "default": ""
+      },
+      "counts": {
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "type": "object"
+      },
+      "diff_summary": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "diff_from_baseline": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "created_by": {
+        "type": "string",
+        "default": "system"
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "type": "object",
+    "required": [
+      "id",
+      "course_id",
+      "snapshot_type",
+      "label",
+      "created_at"
+    ],
+    "title": "RevisionSnapshotSummary"
+  },
+  "RevisionUnlockRequest": {
+    "properties": {
+      "reason": {
+        "type": "string",
+        "maxLength": 1000,
+        "minLength": 1
+      }
+    },
+    "type": "object",
+    "required": [
+      "reason"
+    ],
+    "title": "RevisionUnlockRequest"
+  },
+  "RevisionUnlockResponse": {
+    "properties": {
+      "ma": {
+        "type": "string"
+      },
+      "is_locked": {
+        "type": "boolean",
+        "default": false
+      },
+      "message": {
+        "type": "string"
+      }
+    },
+    "type": "object",
+    "required": [
+      "ma",
+      "message"
+    ],
+    "title": "RevisionUnlockResponse"
   },
   "RubricItem": {
     "properties": {

@@ -19,7 +19,7 @@ from app.schemas.matrix import (
     RejectMatrixRequest,
     SaveMatricesRequest,
 )
-from app.services.matrix.bm01_importer import import_bm01_matrices
+from app.services.matrix.bm01_importer import import_bm01_matrices, preview_bm01_matrices
 from app.services.matrix.calculator import MatrixCalculator
 from app.services.matrix.service import (
     approve_matrices,
@@ -324,4 +324,33 @@ async def upload_bm01_matrix_endpoint(
         db=db,
         sync_bank_if_empty=sync_bank_if_empty,
         user_id=current_user.username,
+    )
+
+
+@router.post("/parse-bm01", status_code=status.HTTP_200_OK)
+async def parse_bm01_preview_endpoint(
+    course_id: int,
+    file: UploadFile = File(..., description="File biểu mẫu BM-NHCHT-01 (.docx hoặc .pdf)"),
+    sync_bank_if_empty: bool = Form(
+        default=True,
+        description="Tự động gợi ý ma trận ngân hàng theo tỉ lệ đề thi nếu Mục 6 chưa có số liệu",
+    ),
+    use_ai: bool = Form(
+        default=True,
+        description="Dùng AI hỗ trợ trích xuất khi tệp là PDF hoặc không khớp mẫu DOCX chuẩn",
+    ),
+    current_user: UserModel = Depends(require_course_role("giang_vien", "admin")),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Đọc tạm tệp BM-NHCHT-01 (.docx/.pdf) để điền vào bảng chỉnh sửa (CHƯA lưu CSDL)."""
+    if not file.filename:
+        raise AQBBException(code="INVALID_FILE", message="Tệp tải lên không hợp lệ.", status_code=400)
+    file_bytes = await file.read()
+    return await preview_bm01_matrices(
+        course_id=course_id,
+        file_bytes=file_bytes,
+        filename=file.filename,
+        db=db,
+        sync_bank_if_empty=sync_bank_if_empty,
+        use_ai=use_ai,
     )

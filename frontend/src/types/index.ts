@@ -868,6 +868,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{course_id}/matrix/parse-bm01": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Bm01 Preview Endpoint
+         * @description Đọc tạm tệp BM-NHCHT-01 (.docx/.pdf) để điền vào bảng chỉnh sửa (CHƯA lưu CSDL).
+         */
+        post: operations["parse_bm01_preview_endpoint_api_v1_courses__course_id__matrix_parse_bm01_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{course_id}/council": {
         parameters: {
             query?: never;
@@ -1983,7 +2003,7 @@ export interface paths {
         put?: never;
         /**
          * Create Bm02 Review Endpoint
-         * @description Tạo mới phiếu nhận xét BM-NHCHT-02 (tổng điểm tính bằng code Python).
+         * @description Tạo mới phiếu nhận xét BM-NHCHT-02 (cho phép giảng viên nhập/tải bản mềm từ hội đồng; tổng điểm tính bằng Python).
          */
         post: operations["create_bm02_review_endpoint_api_v1_courses__course_id__acceptance_reviews_post"];
         delete?: never;
@@ -2002,7 +2022,7 @@ export interface paths {
         get?: never;
         /**
          * Update Bm02 Review Endpoint
-         * @description Cập nhật phiếu nhận xét BM-NHCHT-02.
+         * @description Cập nhật phiếu nhận xét BM-NHCHT-02 (chỉ tác giả phiếu hoặc admin).
          */
         put: operations["update_bm02_review_endpoint_api_v1_courses__course_id__acceptance_reviews__review_id__put"];
         post?: never;
@@ -2023,7 +2043,7 @@ export interface paths {
         put?: never;
         /**
          * Submit Bm02 Review Endpoint
-         * @description Nộp chính thức phiếu nhận xét BM-NHCHT-02.
+         * @description Nộp chính thức phiếu nhận xét BM-NHCHT-02 (chỉ tác giả phiếu hoặc admin).
          */
         post: operations["submit_bm02_review_endpoint_api_v1_courses__course_id__acceptance_reviews__review_id__submit_post"];
         delete?: never;
@@ -2046,7 +2066,7 @@ export interface paths {
         get: operations["get_bm03_minutes_endpoint_api_v1_courses__course_id__acceptance_minutes_get"];
         /**
          * Update Bm03 Minutes Endpoint
-         * @description Cập nhật biên bản họp hội đồng BM-NHCHT-03.
+         * @description Cập nhật nháp biên bản họp hội đồng BM-NHCHT-03 (quyền chốt vẫn thuộc Chủ tịch/Admin).
          */
         put: operations["update_bm03_minutes_endpoint_api_v1_courses__course_id__acceptance_minutes_put"];
         post?: never;
@@ -2087,7 +2107,7 @@ export interface paths {
         put?: never;
         /**
          * Finalize Bm03 Minutes Endpoint
-         * @description Chốt biên bản họp hội đồng BM-NHCHT-03.
+         * @description Chốt biên bản họp hội đồng BM-NHCHT-03 (chỉ Chủ tịch Hội đồng hoặc Quản trị viên).
          */
         post: operations["finalize_bm03_minutes_endpoint_api_v1_courses__course_id__acceptance_minutes_finalize_post"];
         delete?: never;
@@ -2180,6 +2200,270 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{course_id}/acceptance/reviews/parse-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Bm02 File Endpoint
+         * @description Trích xuất tạm dữ liệu BM-NHCHT-02 từ tệp tải lên để điền vào form (CHƯA lưu CSDL).
+         */
+        post: operations["parse_bm02_file_endpoint_api_v1_courses__course_id__acceptance_reviews_parse_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/acceptance/minutes/parse-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Bm03 File Endpoint
+         * @description Trích xuất tạm dữ liệu BM-NHCHT-03 từ tệp tải lên để điền vào form (CHƯA lưu CSDL).
+         */
+        post: operations["parse_bm03_file_endpoint_api_v1_courses__course_id__acceptance_minutes_parse_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/acceptance/revision-report/parse-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Bm04 File Endpoint
+         * @description Trích xuất tạm dữ liệu BM-NHCHT-04 từ tệp tải lên để điền vào form (CHƯA lưu CSDL).
+         */
+        post: operations["parse_bm04_file_endpoint_api_v1_courses__course_id__acceptance_revision_report_parse_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/acceptance/ai-assist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ai Assist Acceptance Form Endpoint
+         * @description Dùng AI hỗ trợ rà soát, chỉnh sửa, hoàn thiện nội dung biểu mẫu BM-02/03/04 trước khi lưu.
+         */
+        post: operations["ai_assist_acceptance_form_endpoint_api_v1_courses__course_id__acceptance_ai_assist_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/acceptance/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Revision Snapshots Overview Endpoint
+         * @description Lấy bản chụp trước chỉnh sửa, danh sách đợt chỉnh sửa đã lưu và diff trực tiếp hiện tại.
+         */
+        get: operations["get_revision_snapshots_overview_endpoint_api_v1_courses__course_id__acceptance_snapshots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/acceptance/snapshots/baseline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Capture Pre Revision Baseline Endpoint
+         * @description Chốt bản dữ liệu gốc trước chỉnh sửa (idempotent — tuyệt đối không ghi đè bản gốc đã chốt).
+         */
+        post: operations["capture_pre_revision_baseline_endpoint_api_v1_courses__course_id__acceptance_snapshots_baseline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/acceptance/snapshots/checkpoint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Revision Checkpoint Endpoint
+         * @description Lưu lại một đợt chỉnh sửa sau nghiệm thu kèm bản chụp đầy đủ và diff so với trước chỉnh sửa.
+         */
+        post: operations["save_revision_checkpoint_endpoint_api_v1_courses__course_id__acceptance_snapshots_checkpoint_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/acceptance/snapshots/{snapshot_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Revision Snapshot Detail Endpoint
+         * @description Xem hoặc tải xuống đầy đủ JSON của một bản lưu trước/sau chỉnh sửa.
+         */
+        get: operations["get_revision_snapshot_detail_endpoint_api_v1_courses__course_id__acceptance_snapshots__snapshot_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/acceptance/snapshots/{snapshot_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Revision Snapshot Endpoint
+         * @description Khôi phục câu hỏi, ma trận, chính sách thi và BM-04 về bản lưu (tự sao lưu trước khi khôi phục).
+         */
+        post: operations["restore_revision_snapshot_endpoint_api_v1_courses__course_id__acceptance_snapshots__snapshot_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/acceptance/revision-questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Revision Questions Endpoint
+         * @description Lấy danh sách câu hỏi cần chỉnh sửa (tổng hợp từ BM-02/03/04, flagged và câu tự chọn).
+         */
+        get: operations["list_revision_questions_endpoint_api_v1_courses__course_id__acceptance_revision_questions_get"];
+        put?: never;
+        /**
+         * Add Revision Questions Endpoint
+         * @description Thêm 1 hoặc nhiều câu hỏi tự chọn vào danh sách cần chỉnh sửa.
+         */
+        post: operations["add_revision_questions_endpoint_api_v1_courses__course_id__acceptance_revision_questions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/acceptance/revision-questions/{question_ma}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Revision Question Endpoint
+         * @description Bỏ câu hỏi tự chọn khỏi danh sách cần chỉnh sửa (không xóa câu trong ngân hàng).
+         */
+        delete: operations["remove_revision_question_endpoint_api_v1_courses__course_id__acceptance_revision_questions__question_ma__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/acceptance/revision-questions/{question_ma}/ai-suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ai Suggest Question Revision Endpoint
+         * @description Dùng AI gợi ý chỉnh sửa 1 câu hỏi theo ý kiến Hội đồng (chưa ghi CSDL).
+         */
+        post: operations["ai_suggest_question_revision_endpoint_api_v1_courses__course_id__acceptance_revision_questions__question_ma__ai_suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/acceptance/revision-questions/{question_ma}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlock Revision Question Endpoint
+         * @description Mở khóa câu hỏi thuộc diện chỉnh sửa sau nghiệm thu (bắt buộc nhập lý do mở khóa).
+         */
+        post: operations["unlock_revision_question_endpoint_api_v1_courses__course_id__acceptance_revision_questions__question_ma__unlock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{course_id}/audit-logs": {
         parameters: {
             query?: never;
@@ -2204,6 +2488,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AddRevisionQuestionsRequest
+         * @description Thêm 1 hoặc nhiều câu hỏi vào danh sách cần chỉnh sửa.
+         */
+        AddRevisionQuestionsRequest: {
+            /** Question Mas */
+            question_mas: string[];
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
         /**
          * ApplyProposalRequest
          * @description Payload xác nhận áp dụng đề xuất (hỗ trợ xác nhận lớp 2 N19 và tự gắn giải trình BM-04).
@@ -2350,6 +2647,72 @@ export interface components {
          * @enum {string}
          */
         BloomLevel: "nho" | "hieu" | "van_dung" | "phan_tich" | "danh_gia" | "sang_tao";
+        /** Body_parse_bm01_preview_endpoint_api_v1_courses__course_id__matrix_parse_bm01_post */
+        Body_parse_bm01_preview_endpoint_api_v1_courses__course_id__matrix_parse_bm01_post: {
+            /**
+             * File
+             * Format: binary
+             * @description File biểu mẫu BM-NHCHT-01 (.docx hoặc .pdf)
+             */
+            file: string;
+            /**
+             * Sync Bank If Empty
+             * @description Tự động gợi ý ma trận ngân hàng theo tỉ lệ đề thi nếu Mục 6 chưa có số liệu
+             * @default true
+             */
+            sync_bank_if_empty: boolean;
+            /**
+             * Use Ai
+             * @description Dùng AI hỗ trợ trích xuất khi tệp là PDF hoặc không khớp mẫu DOCX chuẩn
+             * @default true
+             */
+            use_ai: boolean;
+        };
+        /** Body_parse_bm02_file_endpoint_api_v1_courses__course_id__acceptance_reviews_parse_file_post */
+        Body_parse_bm02_file_endpoint_api_v1_courses__course_id__acceptance_reviews_parse_file_post: {
+            /**
+             * File
+             * Format: binary
+             * @description Tệp phiếu nhận xét BM-NHCHT-02 (.docx hoặc .pdf)
+             */
+            file: string;
+            /**
+             * Use Ai
+             * @description Dùng AI hỗ trợ trích xuất thông tin
+             * @default true
+             */
+            use_ai: boolean;
+        };
+        /** Body_parse_bm03_file_endpoint_api_v1_courses__course_id__acceptance_minutes_parse_file_post */
+        Body_parse_bm03_file_endpoint_api_v1_courses__course_id__acceptance_minutes_parse_file_post: {
+            /**
+             * File
+             * Format: binary
+             * @description Tệp biên bản họp BM-NHCHT-03 (.docx hoặc .pdf)
+             */
+            file: string;
+            /**
+             * Use Ai
+             * @description Dùng AI hỗ trợ trích xuất thông tin
+             * @default true
+             */
+            use_ai: boolean;
+        };
+        /** Body_parse_bm04_file_endpoint_api_v1_courses__course_id__acceptance_revision_report_parse_file_post */
+        Body_parse_bm04_file_endpoint_api_v1_courses__course_id__acceptance_revision_report_parse_file_post: {
+            /**
+             * File
+             * Format: binary
+             * @description Tệp báo cáo giải trình BM-NHCHT-04 (.docx hoặc .pdf)
+             */
+            file: string;
+            /**
+             * Use Ai
+             * @description Dùng AI hỗ trợ trích xuất thông tin
+             * @default true
+             */
+            use_ai: boolean;
+        };
         /** Body_upload_bm01_matrix_endpoint_api_v1_courses__course_id__matrix_upload_bm01_post */
         Body_upload_bm01_matrix_endpoint_api_v1_courses__course_id__matrix_upload_bm01_post: {
             /**
@@ -2420,10 +2783,21 @@ export interface components {
             replace_existing_bank: boolean;
             /**
              * Allow Overwrite
-             * @description Cho phép ghi đè học phần nếu trùng ma_hoc_phan (mặc định False trả 409)
+             * @description Cho phép ghi đè học phần mới nhất nếu trùng ma_hoc_phan
              * @default false
              */
             allow_overwrite: boolean;
+            /**
+             * Create New Version
+             * @description Tự động tạo phiên bản ngân hàng câu hỏi mới (v2, v3...) nếu trùng mã học phần đã có
+             * @default true
+             */
+            create_new_version: boolean;
+            /**
+             * Version Label
+             * @description Nhãn mô tả phiên bản ngân hàng câu hỏi (tùy chọn)
+             */
+            version_label?: string | null;
         };
         /**
          * CLO
@@ -3195,6 +3569,65 @@ export interface components {
             };
             /** Missing Items */
             missing_items?: string[];
+        };
+        /**
+         * FormAiAssistRequest
+         * @description Yêu cầu AI hỗ trợ chỉnh sửa/hoàn thiện dữ liệu biểu mẫu BM-02/03/04 trước khi lưu.
+         */
+        FormAiAssistRequest: {
+            /**
+             * Form Type
+             * @enum {string}
+             */
+            form_type: "bm02" | "bm03" | "bm04";
+            /** Current Data */
+            current_data?: {
+                [key: string]: unknown;
+            };
+            /** Instruction */
+            instruction: string;
+        };
+        /**
+         * FormAiAssistResponse
+         * @description Phản hồi gợi ý chỉnh sửa biểu mẫu BM-02/03/04 từ AI (chưa lưu vào CSDL).
+         */
+        FormAiAssistResponse: {
+            /** Form Type */
+            form_type: string;
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Ai Used
+             * @default true
+             */
+            ai_used: boolean;
+            /** Notes */
+            notes?: string[];
+        };
+        /**
+         * FormParsePreviewResponse
+         * @description Kết quả trích xuất tạm từ tệp biểu mẫu BM-02/03/04 tải lên (chưa lưu vào CSDL).
+         */
+        FormParsePreviewResponse: {
+            /** Form Type */
+            form_type: string;
+            /** Filename */
+            filename: string;
+            /** Extraction Mode */
+            extraction_mode: string;
+            /**
+             * Ai Used
+             * @default false
+             */
+            ai_used: boolean;
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            };
+            /** Warnings */
+            warnings?: string[];
         };
         /**
          * GeminiCooldownResetResponse
@@ -4194,6 +4627,39 @@ export interface components {
             critic?: components["schemas"]["CriticReport"] | null;
         };
         /**
+         * QuestionAiSuggestRequest
+         * @description Yêu cầu AI gợi ý chỉnh sửa một câu hỏi (không tự ghi CSDL).
+         */
+        QuestionAiSuggestRequest: {
+            /** Instruction */
+            instruction: string;
+            /** Council Comments */
+            council_comments?: string[];
+            /** Current Draft */
+            current_draft?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * QuestionAiSuggestResponse
+         * @description Gợi ý chỉnh sửa câu hỏi từ AI (chưa lưu CSDL).
+         */
+        QuestionAiSuggestResponse: {
+            /** Question Ma */
+            question_ma: string;
+            /** Suggested */
+            suggested?: {
+                [key: string]: unknown;
+            };
+            /** Notes */
+            notes?: string[];
+            /**
+             * Ai Used
+             * @default true
+             */
+            ai_used: boolean;
+        };
+        /**
          * QuestionDiff
          * @description So sánh phiên bản trước và sau của một câu hỏi bị chỉnh sửa.
          */
@@ -4399,6 +4865,19 @@ export interface components {
          */
         RevisionApprovalStatusBM04: "draft" | "submitted" | "approved";
         /**
+         * RevisionCheckpointCreateRequest
+         * @description Payload lưu đợt chỉnh sửa hoặc chốt bản gốc trước chỉnh sửa.
+         */
+        RevisionCheckpointCreateRequest: {
+            /** Label */
+            label?: string | null;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+        };
+        /**
          * RevisionItemBM04
          * @description Một mục góp ý và giải trình trong BM-NHCHT-04 (hỗ trợ liên kết câu hỏi & EditProposal).
          */
@@ -4427,6 +4906,116 @@ export interface components {
              * @enum {string}
              */
             status: "open" | "in_progress" | "resolved";
+        };
+        /**
+         * RevisionOverviewResponse
+         * @description Tổng quan dữ liệu trước chỉnh sửa, các đợt đã lưu và diff trực tiếp hiện tại.
+         */
+        RevisionOverviewResponse: {
+            pre_revision?: components["schemas"]["RevisionSnapshotSummary"] | null;
+            /** Checkpoints */
+            checkpoints?: components["schemas"]["RevisionSnapshotSummary"][];
+            /** Live Diff */
+            live_diff?: {
+                [key: string]: unknown;
+            } | null;
+            /** Current Counts */
+            current_counts?: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * RevisionQuestionItem
+         * @description Một câu hỏi nằm trong bảng cần chỉnh sửa sau nghiệm thu.
+         */
+        RevisionQuestionItem: {
+            /** Ma */
+            ma: string;
+            /** Module Id */
+            module_id: string;
+            /** Clo Ids */
+            clo_ids?: string[];
+            /** Bloom */
+            bloom: string;
+            /** Loai */
+            loai: string;
+            /** Noi Dung */
+            noi_dung: string;
+            /** Phuong An */
+            phuong_an?: unknown[] | null;
+            /** Dap An Dung */
+            dap_an_dung?: string | null;
+            /** Co Dinh */
+            co_dinh?: string[] | null;
+            /** Loai Cau */
+            loai_cau?: string | null;
+            /** Giai Thich */
+            giai_thich?: string | null;
+            /** Diem */
+            diem?: number | null;
+            /** Huong Dan Cham */
+            huong_dan_cham?: {
+                [key: string]: unknown;
+            }[] | null;
+            /**
+             * Status
+             * @default draft
+             */
+            status: string;
+            /**
+             * Is Locked
+             * @default false
+             */
+            is_locked: boolean;
+            /** Sources */
+            sources?: string[];
+            /** Council Comments */
+            council_comments?: string[];
+            /** Revision Item Tts */
+            revision_item_tts?: number[];
+            /**
+             * Is Manual
+             * @default false
+             */
+            is_manual: boolean;
+            /**
+             * Manual Reason
+             * @default
+             */
+            manual_reason: string;
+            /**
+             * Has Changed Vs Baseline
+             * @default false
+             */
+            has_changed_vs_baseline: boolean;
+            /** Baseline Changes */
+            baseline_changes?: {
+                [key: string]: unknown;
+            }[];
+            /** Baseline Question */
+            baseline_question?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * RevisionQuestionsListResponse
+         * @description Danh sách câu hỏi cần chỉnh sửa (theo ý kiến hội đồng + câu tự chọn thêm).
+         */
+        RevisionQuestionsListResponse: {
+            /** Course Id */
+            course_id: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Modified Count
+             * @default 0
+             */
+            modified_count: number;
+            /** Items */
+            items?: components["schemas"]["RevisionQuestionItem"][];
         };
         /**
          * RevisionReportBM04
@@ -4458,6 +5047,145 @@ export interface components {
             items?: components["schemas"]["RevisionItemBM04"][];
             /** Ngay Ky */
             ngay_ky?: string | null;
+        };
+        /**
+         * RevisionRestoreResponse
+         * @description Kết quả khôi phục dữ liệu từ 1 bản lưu chỉnh sửa.
+         */
+        RevisionRestoreResponse: {
+            /** Restored Snapshot Id */
+            restored_snapshot_id: number;
+            /** Restored Label */
+            restored_label: string;
+            /** Safety Snapshot Id */
+            safety_snapshot_id?: number | null;
+            /** Message */
+            message: string;
+        };
+        /**
+         * RevisionSnapshotDetail
+         * @description Chi tiết bản lưu bao gồm toàn bộ dữ liệu gốc snapshot_data để xem/tải xuống.
+         */
+        RevisionSnapshotDetail: {
+            /** Id */
+            id: number;
+            /** Course Id */
+            course_id: number;
+            /**
+             * Snapshot Type
+             * @enum {string}
+             */
+            snapshot_type: "pre_revision" | "revision_checkpoint";
+            /**
+             * Revision Number
+             * @default 0
+             */
+            revision_number: number;
+            /** Label */
+            label: string;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Counts */
+            counts?: {
+                [key: string]: number;
+            };
+            /** Diff Summary */
+            diff_summary?: {
+                [key: string]: unknown;
+            } | null;
+            /** Diff From Baseline */
+            diff_from_baseline?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Created By
+             * @default system
+             */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Snapshot Data */
+            snapshot_data?: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * RevisionSnapshotSummary
+         * @description Tóm tắt bản lưu dữ liệu trước chỉnh sửa hoặc đợt chỉnh sửa sau nghiệm thu.
+         */
+        RevisionSnapshotSummary: {
+            /** Id */
+            id: number;
+            /** Course Id */
+            course_id: number;
+            /**
+             * Snapshot Type
+             * @enum {string}
+             */
+            snapshot_type: "pre_revision" | "revision_checkpoint";
+            /**
+             * Revision Number
+             * @default 0
+             */
+            revision_number: number;
+            /** Label */
+            label: string;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Counts */
+            counts?: {
+                [key: string]: number;
+            };
+            /** Diff Summary */
+            diff_summary?: {
+                [key: string]: unknown;
+            } | null;
+            /** Diff From Baseline */
+            diff_from_baseline?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Created By
+             * @default system
+             */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * RevisionUnlockRequest
+         * @description Yêu cầu mở khóa câu hỏi thuộc diện chỉnh sửa sau nghiệm thu.
+         */
+        RevisionUnlockRequest: {
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * RevisionUnlockResponse
+         * @description Kết quả mở khóa câu hỏi phục vụ chỉnh sửa sau nghiệm thu.
+         */
+        RevisionUnlockResponse: {
+            /** Ma */
+            ma: string;
+            /**
+             * Is Locked
+             * @default false
+             */
+            is_locked: boolean;
+            /** Message */
+            message: string;
         };
         /**
          * RubricItem
@@ -5629,6 +6357,10 @@ export interface operations {
                 force_fallback?: boolean;
                 /** @description Cho phép ghi đè nếu trùng ma_hoc_phan */
                 allow_overwrite?: boolean;
+                /** @description Tạo phiên bản ngân hàng mới nếu trùng mã học phần */
+                create_new_version?: boolean;
+                /** @description Nhãn phiên bản ngân hàng câu hỏi (tùy chọn) */
+                version_label?: string | null;
             };
             header?: never;
             path?: never;
@@ -6472,6 +7204,43 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["Body_upload_bm01_matrix_endpoint_api_v1_courses__course_id__matrix_upload_bm01_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_bm01_preview_endpoint_api_v1_courses__course_id__matrix_parse_bm01_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_parse_bm01_preview_endpoint_api_v1_courses__course_id__matrix_parse_bm01_post"];
             };
         };
         responses: {
@@ -7772,6 +8541,8 @@ export interface operations {
             query?: {
                 /** @description Chỉ xuất câu hỏi đã duyệt (approved) */
                 only_approved?: boolean;
+                /** @description Kèm giải thích đáp án (trắc nghiệm) */
+                include_explanation?: boolean;
             };
             header?: never;
             path: {
@@ -8896,6 +9667,481 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevisionReportBM04"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_bm02_file_endpoint_api_v1_courses__course_id__acceptance_reviews_parse_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_parse_bm02_file_endpoint_api_v1_courses__course_id__acceptance_reviews_parse_file_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormParsePreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_bm03_file_endpoint_api_v1_courses__course_id__acceptance_minutes_parse_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_parse_bm03_file_endpoint_api_v1_courses__course_id__acceptance_minutes_parse_file_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormParsePreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_bm04_file_endpoint_api_v1_courses__course_id__acceptance_revision_report_parse_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_parse_bm04_file_endpoint_api_v1_courses__course_id__acceptance_revision_report_parse_file_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormParsePreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ai_assist_acceptance_form_endpoint_api_v1_courses__course_id__acceptance_ai_assist_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormAiAssistRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormAiAssistResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_revision_snapshots_overview_endpoint_api_v1_courses__course_id__acceptance_snapshots_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionOverviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    capture_pre_revision_baseline_endpoint_api_v1_courses__course_id__acceptance_snapshots_baseline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RevisionCheckpointCreateRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionSnapshotSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_revision_checkpoint_endpoint_api_v1_courses__course_id__acceptance_snapshots_checkpoint_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RevisionCheckpointCreateRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionSnapshotSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_revision_snapshot_detail_endpoint_api_v1_courses__course_id__acceptance_snapshots__snapshot_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+                snapshot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionSnapshotDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_revision_snapshot_endpoint_api_v1_courses__course_id__acceptance_snapshots__snapshot_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+                snapshot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionRestoreResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_revision_questions_endpoint_api_v1_courses__course_id__acceptance_revision_questions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionQuestionsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_revision_questions_endpoint_api_v1_courses__course_id__acceptance_revision_questions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddRevisionQuestionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionQuestionsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_revision_question_endpoint_api_v1_courses__course_id__acceptance_revision_questions__question_ma__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+                question_ma: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionQuestionsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ai_suggest_question_revision_endpoint_api_v1_courses__course_id__acceptance_revision_questions__question_ma__ai_suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+                question_ma: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionAiSuggestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionAiSuggestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlock_revision_question_endpoint_api_v1_courses__course_id__acceptance_revision_questions__question_ma__unlock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+                question_ma: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevisionUnlockRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionUnlockResponse"];
                 };
             };
             /** @description Validation Error */

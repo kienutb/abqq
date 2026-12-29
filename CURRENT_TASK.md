@@ -23,3 +23,12 @@ Nhánh tích hợp `chore/multi-machine` (đã merge `feat/codex/ui-v2` tại `8
   - Sinh câu hỏi live + chạy 4 lớp `CriticPipeline` thật (Structural + FAISS/Embedding Duplicate + Independent Solver + Bloom Evaluator): `6/6` câu trên cả 2 học phần đạt `approved` ở vòng `0`.
 - [x] **Hard Gate 2 — Docker Build & Container Smoke Test (PASS):** Build thành công multi-stage image `aqbb:v2` (`776MB`, `node:22-alpine` + `python:3.13-slim`, kèm bản vá `embeddings.py`); kiểm chứng container trên cổng `9000` (`GET /api/v1/health` `200 OK` với `database: healthy`, `faiss_available: true`; `GET /health` `200 OK`; SPA `/` và `/courses/1/council` `200 OK`; `GET /api/v1/nonexistent-docker-smoke` trả `404 NOT_FOUND` đúng `ApiErrorEnvelope`) và dọn sạch container.
 - [x] **Hồi quy toàn hệ thống sau bản vá (`test.bat`):** `tsc && vite build` PASS, **14/14** Vitest PASS, **181/181** Python pytest PASS.
+
+- Sơ đồ [kiến trúc, khởi động Windows và quy trình nghiệp vụ](docs/aqbb-flow.html) trên nhánh main.
+
+## Hợp nhất bản máy nhà + Dashboard Ngân hàng câu hỏi thi (29/12/2026)
+- [x] Đồng bộ 46 tệp tính năng từ máy nhà (`0004_course_multi_version`, `0005_revision_snapshots`, `0006_revision_targets`, Form Importer BM-02..04, Revision Snapshots & Targets, `docs/aqbb-flow.html`).
+- [x] Vá `0004_course_multi_version.py` tắt/bật `PRAGMA foreign_keys` quanh `batch_alter_table` trên SQLite (tránh CASCADE mất dữ liệu bảng con) và xử lý cả index `ix_courses_ma_hoc_phan` non-unique.
+- [x] Cô lập thư mục xuất Word/ZIP theo `data/banks/<mã_học_phần>_NH<id>/` (`get_bank_export_dir`).
+- [x] Chuyển Dashboard, topbar, sidebar workspace, admin phân công và tìm kiếm không dấu sang **Ngân hàng câu hỏi thi** (hiển thị & tìm theo `version_label`, `#id`, `ma_hoc_phan`).
+- [x] Đồng bộ `docs/openapi.json` (`121` paths, `133` schemas), `frontend/src/types/index.ts`, `frontend/src/schema.json` và `SPEC.md`.

@@ -430,7 +430,7 @@ def save_and_approve_matrices(
     exam_rec = db.query(MatrixModel).filter_by(course_id=course_id, matrix_type=MatrixType.EXAM_MATRIX.value).first()
     bank_rec = db.query(MatrixModel).filter_by(course_id=course_id, matrix_type=MatrixType.BANK_MATRIX.value).first()
 
-    if not exam_rec or not bank_rec:
+    if (not exam_rec or not bank_rec) and (not exam_rows or not bank_rows):
         raise AQBBException(code="MISSING_MATRICES", message="Chưa khởi tạo ma trận cho học phần này.")
 
     calc = MatrixCalculator()
@@ -484,8 +484,10 @@ def save_and_approve_matrices(
         exam_m.status = MatrixStatus.DRAFT
         bank_m.status = MatrixStatus.DRAFT
 
-    _matrix_to_model(course_id, exam_m, exam_rec)
-    _matrix_to_model(course_id, bank_m, bank_rec)
+    exam_model = _matrix_to_model(course_id, exam_m, exam_rec)
+    bank_model = _matrix_to_model(course_id, bank_m, bank_rec)
+    db.add(exam_model)
+    db.add(bank_model)
 
     audit = AuditLogModel(
         course_id=course_id,

@@ -128,6 +128,18 @@ async def apply_proposal_endpoint(
 
     confirm_large_batch = bool(req.confirm_large_batch) if req is not None else False
     revision_item_tt = req.revision_item_tt if req is not None else None
+
+    # Tự động chốt bản dữ liệu gốc trước chỉnh sửa nếu đang sửa sau nghiệm thu
+    from app.services.acceptance.revision_snapshots import (
+        ensure_pre_revision_baseline,
+        maybe_ensure_baseline_for_post_review,
+    )
+
+    if revision_item_tt is not None:
+        ensure_pre_revision_baseline(course_id, current_user.username, db, commit=False)
+    else:
+        maybe_ensure_baseline_for_post_review(course_id, current_user.username, db)
+
     conv_id = _find_proposal_conversation_id(course_id, proposal_id, db)
     applied_result: Optional[EditProposal] = None
     if conv_id:

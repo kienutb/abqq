@@ -2,6 +2,13 @@
 
 ## Chưa phát hành
 
+- **Hợp nhất bản máy nhà (`0004`–`0006`) + Quản lý theo Ngân hàng câu hỏi thi & cô lập xuất file:**
+  - Áp dụng chuỗi migration `0004_course_multi_version` (vá an toàn `PRAGMA foreign_keys=OFF/ON` khi recreate bảng SQLite), `0005_revision_snapshots` và `0006_revision_targets`: hỗ trợ đa phiên bản ngân hàng cùng `ma_hoc_phan` (`UNIQUE(ma_hoc_phan, bank_version)`, `version_label`), `sibling_versions` và `RevisionSnapshot`/`RevisionTarget`.
+  - Bổ sung bộ import biểu mẫu nghiệm thu không ghi đè (`BM-02/03/04` + AI điền sẵn: `form_importer.py`, `FormImportControls.tsx`) và luồng chỉnh sửa sau nghiệm thu kèm baseline/checkpoint (`revision_snapshots.py`, `revision_questions.py`, `RevisionView.tsx`, `RevisionQuestionsSection.tsx`).
+  - Cô lập thư mục xuất Word/ZIP theo từng phiên bản ngân hàng (`data/banks/<mã_học_phần>_NH<id>/` qua `get_bank_export_dir`) và cập nhật `SPEC.md`.
+  - Chuyển toàn bộ Dashboard, thanh điều hướng trên, sidebar workspace, phân công admin và tìm kiếm không dấu sang ngữ nghĩa **Ngân hàng câu hỏi thi** (hiển thị & tìm được theo `version_label`, `#id`, `ma_hoc_phan`, `ten_hoc_phan`); đồng bộ `docs/openapi.json` (`121` paths / `133` schemas).
+  - Bổ sung sơ đồ [docs/aqbb-flow.html](docs/aqbb-flow.html) và bộ kiểm thử mới (`test_course_versions_and_intake.py`, `test_form_importers.py`, `test_revision_snapshots.py`, mở rộng `App.test.tsx`).
+
 - **Luồng khép kín chỉnh sửa sau ý kiến thẩm định Hội đồng (`BM-02/BM-03 -> BM-04 <-> AI EditProposal`):**
   - Mở rộng `RevisionItemBM04` thêm `related_question_mas`, `linked_proposal_ids`, `status` (`open`/`in_progress`/`resolved`), nâng cấp `POST /acceptance/revision-report/init-from-reviews` sang chế độ gộp bảo toàn giải trình cũ và tự trích xuất mã câu hỏi `C#-#-###`.
   - Bổ sung `POST /acceptance/revision-report/link-proposal` và mở rộng `ApplyProposalRequest.revision_item_tt` để tự động gắn kết, điền giải trình BM-04 khi áp dụng đề xuất AI và tự mở lại trạng thái khi hoàn tác LIFO.

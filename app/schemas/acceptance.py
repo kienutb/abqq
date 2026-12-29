@@ -178,3 +178,138 @@ class ExportVerifyResponse(BaseSchema):
     bm01_verification: Dict[str, Any] = Field(default_factory=dict)
     questions_verification: Dict[str, Any] = Field(default_factory=dict)
     missing_items: List[str] = Field(default_factory=list)
+
+
+class FormParsePreviewResponse(BaseSchema):
+    """Kết quả trích xuất tạm từ tệp biểu mẫu BM-02/03/04 tải lên (chưa lưu vào CSDL)."""
+    form_type: str
+    filename: str
+    extraction_mode: str
+    ai_used: bool = False
+    data: Dict[str, Any] = Field(default_factory=dict)
+    warnings: List[str] = Field(default_factory=list)
+
+
+class FormAiAssistRequest(BaseSchema):
+    """Yêu cầu AI hỗ trợ chỉnh sửa/hoàn thiện dữ liệu biểu mẫu BM-02/03/04 trước khi lưu."""
+    form_type: Literal["bm02", "bm03", "bm04"]
+    current_data: Dict[str, Any] = Field(default_factory=dict)
+    instruction: str = Field(..., min_length=2, max_length=2000)
+
+
+class FormAiAssistResponse(BaseSchema):
+    """Phản hồi gợi ý chỉnh sửa biểu mẫu BM-02/03/04 từ AI (chưa lưu vào CSDL)."""
+    form_type: str
+    data: Dict[str, Any] = Field(default_factory=dict)
+    ai_used: bool = True
+    notes: List[str] = Field(default_factory=list)
+
+
+class RevisionSnapshotSummary(BaseSchema):
+    """Tóm tắt bản lưu dữ liệu trước chỉnh sửa hoặc đợt chỉnh sửa sau nghiệm thu."""
+    id: int
+    course_id: int
+    snapshot_type: Literal["pre_revision", "revision_checkpoint"]
+    revision_number: int = 0
+    label: str
+    summary: str = ""
+    counts: Dict[str, int] = Field(default_factory=dict)
+    diff_summary: Optional[Dict[str, Any]] = None
+    diff_from_baseline: Optional[Dict[str, Any]] = None
+    created_by: str = "system"
+    created_at: datetime
+
+
+class RevisionSnapshotDetail(RevisionSnapshotSummary):
+    """Chi tiết bản lưu bao gồm toàn bộ dữ liệu gốc snapshot_data để xem/tải xuống."""
+    snapshot_data: Dict[str, Any] = Field(default_factory=dict)
+
+
+class RevisionOverviewResponse(BaseSchema):
+    """Tổng quan dữ liệu trước chỉnh sửa, các đợt đã lưu và diff trực tiếp hiện tại."""
+    pre_revision: Optional[RevisionSnapshotSummary] = None
+    checkpoints: List[RevisionSnapshotSummary] = Field(default_factory=list)
+    live_diff: Optional[Dict[str, Any]] = None
+    current_counts: Dict[str, int] = Field(default_factory=dict)
+
+
+class RevisionCheckpointCreateRequest(BaseSchema):
+    """Payload lưu đợt chỉnh sửa hoặc chốt bản gốc trước chỉnh sửa."""
+    label: Optional[str] = Field(default=None, max_length=255)
+    summary: str = Field(default="", max_length=4000)
+
+
+class RevisionRestoreResponse(BaseSchema):
+    """Kết quả khôi phục dữ liệu từ 1 bản lưu chỉnh sửa."""
+    restored_snapshot_id: int
+    restored_label: str
+    safety_snapshot_id: Optional[int] = None
+    message: str
+
+
+class RevisionQuestionItem(BaseSchema):
+    """Một câu hỏi nằm trong bảng cần chỉnh sửa sau nghiệm thu."""
+    ma: str
+    module_id: str
+    clo_ids: List[str] = Field(default_factory=list)
+    bloom: str
+    loai: str
+    noi_dung: str
+    phuong_an: Optional[List[Any]] = None
+    dap_an_dung: Optional[str] = None
+    co_dinh: Optional[List[str]] = None
+    loai_cau: Optional[str] = None
+    giai_thich: Optional[str] = None
+    diem: Optional[float] = None
+    huong_dan_cham: Optional[List[Dict[str, Any]]] = None
+    status: str = "draft"
+    is_locked: bool = False
+    sources: List[str] = Field(default_factory=list)
+    council_comments: List[str] = Field(default_factory=list)
+    revision_item_tts: List[int] = Field(default_factory=list)
+    is_manual: bool = False
+    manual_reason: str = ""
+    has_changed_vs_baseline: bool = False
+    baseline_changes: List[Dict[str, Any]] = Field(default_factory=list)
+    baseline_question: Optional[Dict[str, Any]] = None
+
+
+class RevisionQuestionsListResponse(BaseSchema):
+    """Danh sách câu hỏi cần chỉnh sửa (theo ý kiến hội đồng + câu tự chọn thêm)."""
+    course_id: int
+    total: int = 0
+    modified_count: int = 0
+    items: List[RevisionQuestionItem] = Field(default_factory=list)
+
+
+class AddRevisionQuestionsRequest(BaseSchema):
+    """Thêm 1 hoặc nhiều câu hỏi vào danh sách cần chỉnh sửa."""
+    question_mas: List[str] = Field(..., min_length=1)
+    reason: str = Field(default="", max_length=2000)
+
+
+class QuestionAiSuggestRequest(BaseSchema):
+    """Yêu cầu AI gợi ý chỉnh sửa một câu hỏi (không tự ghi CSDL)."""
+    instruction: str = Field(..., min_length=2, max_length=2000)
+    council_comments: List[str] = Field(default_factory=list)
+    current_draft: Optional[Dict[str, Any]] = None
+
+
+class QuestionAiSuggestResponse(BaseSchema):
+    """Gợi ý chỉnh sửa câu hỏi từ AI (chưa lưu CSDL)."""
+    question_ma: str
+    suggested: Dict[str, Any] = Field(default_factory=dict)
+    notes: List[str] = Field(default_factory=list)
+    ai_used: bool = True
+
+
+class RevisionUnlockRequest(BaseSchema):
+    """Yêu cầu mở khóa câu hỏi thuộc diện chỉnh sửa sau nghiệm thu."""
+    reason: str = Field(..., min_length=1, max_length=1000)
+
+
+class RevisionUnlockResponse(BaseSchema):
+    """Kết quả mở khóa câu hỏi phục vụ chỉnh sửa sau nghiệm thu."""
+    ma: str
+    is_locked: bool = False
+    message: str

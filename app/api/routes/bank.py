@@ -130,12 +130,16 @@ def update_bank_question_endpoint(
     actor: Any = Depends(require_course_access(system_roles=("giang_vien", "admin"))),
 ) -> Question:
     """Cập nhật nội dung câu hỏi (chặn 409 nếu câu hỏi đã khóa, kiểm tra N10/N11/N15/N16)."""
+    from app.services.acceptance.revision_snapshots import maybe_ensure_baseline_for_post_review
+
+    actor_name = get_actor_username(actor, "giang_vien")
+    maybe_ensure_baseline_for_post_review(course_id, actor_name, db)
     updated = update_question(
         course_id=course_id,
         question_code=question_code,
         data=req.model_dump(exclude_unset=True),
         db=db,
-        user_id=get_actor_username(actor, "giang_vien"),
+        user_id=actor_name,
     )
     return _model_to_q_schema(updated, db)
 

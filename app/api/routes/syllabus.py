@@ -80,20 +80,31 @@ def _persist_parsed_syllabus(
     current_user: UserModel,
     action_name: str,
     db: Session,
+    create_new_version: bool = True,
+    version_label: Optional[str] = None,
 ) -> CourseModel:
-    """Lưu Course, Syllabus (kèm hinh_thuc_thi, thoi_gian_thi_phut) và Modules; chặn ghi đè ngầm."""
-    course = db.query(CourseModel).filter_by(ma_hoc_phan=syllabus.ma_hoc_phan).first()
-    if course is not None:
-        if not allow_overwrite:
-            raise AQBBException(
-                code="COURSE_CONFLICT",
-                message=(
-                    f"Học phần mã '{syllabus.ma_hoc_phan}' đã tồn tại trong hệ thống. "
-                    "Bật allow_overwrite=true nếu muốn ghi đè."
-                ),
-                status_code=409,
-                details={"ma_hoc_phan": syllabus.ma_hoc_phan, "existing_course_id": course.id},
-            )
+    """Lưu Course (hỗ trợ tạo nhiều phiên bản ngân hàng cùng ma_hoc_phan), Syllabus và Modules."""
+    cleaned_label = (version_label or "").strip() or None
+    existing_courses = (
+        db.query(CourseModel)
+        .filter_by(ma_hoc_phan=syllabus.ma_hoc_phan)
+        .order_by(CourseModel.bank_version.desc(), CourseModel.id.desc())
+        .all()
+    )
+    resolved_action = action_name
+    if not existing_courses:
+        course = CourseModel(
+            ma_hoc_phan=syllabus.ma_hoc_phan,
+            ten_hoc_phan=syllabus.ten_hoc_phan,
+            so_tin_chi=syllabus.so_tin_chi,
+            doi_tuong=syllabus.doi_tuong,
+            bank_version=1,
+            version_label=cleaned_label,
+        )
+        db.add(course)
+        db.flush()
+    elif allow_overwrite:
+        course = existing_courses[0]
         if current_user.role != "admin":
             is_member = (
                 db.query(CourseMemberModel)
@@ -109,16 +120,34 @@ def _persist_parsed_syllabus(
         course.ten_hoc_phan = syllabus.ten_hoc_phan
         course.so_tin_chi = syllabus.so_tin_chi
         course.doi_tuong = syllabus.doi_tuong
+        if cleaned_label is not None:
+            course.version_label = cleaned_label
         db.add(course)
-    else:
+        db.flush()
+    elif create_new_version:
+        next_version = max(int(c.bank_version or 1) for c in existing_courses) + 1
         course = CourseModel(
             ma_hoc_phan=syllabus.ma_hoc_phan,
             ten_hoc_phan=syllabus.ten_hoc_phan,
             so_tin_chi=syllabus.so_tin_chi,
             doi_tuong=syllabus.doi_tuong,
+            bank_version=next_version,
+            version_label=cleaned_label,
         )
         db.add(course)
         db.flush()
+        resolved_action = "create_new_bank_version"
+    else:
+        latest = existing_courses[0]
+        raise AQBBException(
+            code="COURSE_CONFLICT",
+            message=(
+                f"Học phần mã '{syllabus.ma_hoc_phan}' đã tồn tại (phiên bản mới nhất: v{latest.bank_version}). "
+                "Bật 'Tạo phiên bản ngân hàng mới' hoặc 'Cho phép ghi đè'."
+            ),
+            status_code=409,
+            details={"ma_hoc_phan": syllabus.ma_hoc_phan, "existing_course_id": latest.id},
+        )
 
     _ensure_course_creator_membership(course.id, current_user, db)
 
@@ -169,8 +198,13 @@ def _persist_parsed_syllabus(
             course_id=course.id,
             entity_type="syllabus",
             entity_id=str(course.id),
-            action=action_name,
-            after_state={"ma_hoc_phan": course.ma_hoc_phan, "modules_count": len(syllabus.modules)},
+            action=resolved_action,
+            after_state={
+                "ma_hoc_phan": course.ma_hoc_phan,
+                "bank_version": course.bank_version,
+                "version_label": course.version_label,
+                "modules_count": len(syllabus.modules),
+            },
             user_id=current_user.username,
         )
     )
@@ -212,7 +246,15 @@ async def upload_syllabus_endpoint(
     ),
     allow_overwrite: bool = Form(
         default=False,
-        description="Cho phép ghi đè học phần nếu trùng ma_hoc_phan (mặc định False trả 409)",
+        description="Cho phép ghi đè học phần mới nhất nếu trùng ma_hoc_phan",
+    ),
+    create_new_version: bool = Form(
+        default=True,
+        description="Tự động tạo phiên bản ngân hàng câu hỏi mới (v2, v3...) nếu trùng mã học phần đã có",
+    ),
+    version_label: Optional[str] = Form(
+        default=None,
+        description="Nhãn mô tả phiên bản ngân hàng câu hỏi (tùy chọn)",
     ),
     force_fallback: bool = Query(default=False, description="Ép buộc dùng parser fallback ngoại tuyến"),
     current_user: UserModel = Depends(require_roles("giang_vien", "admin")),
@@ -222,6 +264,12 @@ async def upload_syllabus_endpoint(
     query_overwrite = request.query_params.get("allow_overwrite")
     if query_overwrite is not None:
         allow_overwrite = str(query_overwrite).strip().lower() in {"true", "1", "yes"}
+    query_new_ver = request.query_params.get("create_new_version")
+    if query_new_ver is not None:
+        create_new_version = str(query_new_ver).strip().lower() not in {"false", "0", "no"}
+    query_label = request.query_params.get("version_label")
+    if query_label is not None and not version_label:
+        version_label = query_label
 
     file_info = await save_uploaded_syllabus(file)
     text, extract_warnings, is_scanned = extract_document_text(file_info.file_path, file_info.extension)
@@ -246,6 +294,8 @@ async def upload_syllabus_endpoint(
         current_user=current_user,
         action_name="upload_and_parse",
         db=db,
+        create_new_version=create_new_version,
+        version_label=version_label,
     )
 
     attachments = await process_initial_course_attachments(
@@ -263,6 +313,8 @@ async def upload_syllabus_endpoint(
         "course_id": course.id,
         "ma_hoc_phan": course.ma_hoc_phan,
         "ten_hoc_phan": course.ten_hoc_phan,
+        "bank_version": course.bank_version,
+        "version_label": course.version_label,
         "is_sample": False,
         "syllabus": syllabus.model_dump(),
         "file_info": {
@@ -282,6 +334,8 @@ async def load_sample_syllabus_endpoint(
     sample_name: str = Query(..., description="Tên tệp mẫu an toàn trong thư mục samples/"),
     force_fallback: bool = Query(default=True, description="Dùng rule-based fallback parser"),
     allow_overwrite: bool = Query(default=False, description="Cho phép ghi đè nếu trùng ma_hoc_phan"),
+    create_new_version: bool = Query(default=True, description="Tạo phiên bản ngân hàng mới nếu trùng mã học phần"),
+    version_label: Optional[str] = Query(default=None, description="Nhãn phiên bản ngân hàng câu hỏi (tùy chọn)"),
     current_user: UserModel = Depends(require_roles("giang_vien", "admin")),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
@@ -311,6 +365,12 @@ async def load_sample_syllabus_endpoint(
         raw_overwrite = form.get("allow_overwrite")
         if raw_overwrite is not None:
             allow_overwrite = str(raw_overwrite).strip().lower() in {"true", "1", "yes"}
+        raw_new_ver = form.get("create_new_version")
+        if raw_new_ver is not None:
+            create_new_version = str(raw_new_ver).strip().lower() not in {"false", "0", "no"}
+        raw_label = form.get("version_label")
+        if raw_label is not None:
+            version_label = str(raw_label)
 
     text, extract_warnings, is_scanned = extract_document_text(sample_path, sample_path.suffix.lower())
     if not text:
@@ -333,6 +393,8 @@ async def load_sample_syllabus_endpoint(
         current_user=current_user,
         action_name="load_sample_syllabus",
         db=db,
+        create_new_version=create_new_version,
+        version_label=version_label,
     )
 
     attachments = await process_initial_course_attachments(
@@ -350,6 +412,8 @@ async def load_sample_syllabus_endpoint(
         "course_id": course.id,
         "ma_hoc_phan": course.ma_hoc_phan,
         "ten_hoc_phan": course.ten_hoc_phan,
+        "bank_version": course.bank_version,
+        "version_label": course.version_label,
         "is_sample": True,
         "syllabus": syllabus.model_dump(),
         "bm01_import": attachments["bm01_import"],

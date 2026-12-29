@@ -16,6 +16,7 @@ from app.services.export.metadata import (
     apply_docx_metadata,
     build_council_context,
     format_exam_format_and_duration,
+    get_bank_export_dir,
     parse_vn_date_parts,
     resolve_template_path,
 )
@@ -170,8 +171,7 @@ def generate_bm01_docx(course_id: int, db: Session, output_path: Optional[str] =
     }
 
     if not output_path:
-        out_dir = Path(settings.DATA_DIR) / "banks" / course.ma_hoc_phan
-        out_dir.mkdir(parents=True, exist_ok=True)
+        out_dir = get_bank_export_dir(settings.DATA_DIR, course.id, course.ma_hoc_phan)
         output_path = str(out_dir / f"BM-NHCHT-01_{course.ma_hoc_phan}.docx")
 
     tpl = DocxTemplate(str(template_path))

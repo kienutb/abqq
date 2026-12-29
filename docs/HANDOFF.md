@@ -46,3 +46,13 @@
 - Cấu hình nhiều Gemini API key để quay vòng tự động: điền `GEMINI_API_KEYS=key1,key2,...` trong `.env` **hoặc** đăng nhập quyền `admin` vào trang **API Key** (`/admin/llm-keys`) để thêm đơn/nhập hàng loạt (mã hóa Fernet trong SQLite), kiểm tra kết nối và chọn chiến lược `round_robin` / `failover`.
 - Chạy kiểm thử toàn hệ thống offline: chạy `.\test.bat` (React `tsc && vite build` + `14/14` Vitest + `181/181` Python pytest).
 - Worktree tạm `D:\coding\aqbb\.worktrees\codex-ui` đã được dọn sạch sau khi merge hoàn tất.
+
+- Sơ đồ [kiến trúc, khởi động Windows và quy trình nghiệp vụ](aqbb-flow.html) trên nhánh main.
+
+---
+
+## 4. Cập nhật mới nhất (29/12/2026)
+
+- Đã hợp nhất toàn bộ phần việc trên máy nhà sau `31ffa52` (`0004_course_multi_version` → `0006_revision_targets`, Form Importer BM-02..04, Revision Snapshots & Targets, `docs/aqbb-flow.html`) lên `main`.
+- Đã vá an toàn `PRAGMA foreign_keys=OFF/ON` trong `alembic/versions/0004_course_multi_version.py`, cô lập thư mục xuất `data/banks/<mã_học_phần>_NH<id>/`, và chuyển Dashboard/topbar/sidebar/admin sang ngữ nghĩa **Ngân hàng câu hỏi thi** kèm `version_label`.
+- Schema hiện tại trên `data/aqbb.db`: **`0006_revision_targets (head)`** (`23` bảng, giữ nguyên 4 bản ghi ngân hàng, 3 tài khoản demo và 2 Gemini API key).

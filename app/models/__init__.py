@@ -14,6 +14,8 @@ from app.models.acceptance import (
     CouncilMinutesBM03Model,
     RevisionReportBM04Model,
     AgentChatMessageModel,
+    RevisionSnapshotModel,
+    RevisionTargetModel,
 )
 
 __all__ = [
@@ -38,6 +40,8 @@ __all__ = [
     "CouncilMinutesBM03Model",
     "RevisionReportBM04Model",
     "AgentChatMessageModel",
+    "RevisionSnapshotModel",
+    "RevisionTargetModel",
 ]
 
 

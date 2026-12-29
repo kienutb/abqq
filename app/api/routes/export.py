@@ -29,6 +29,7 @@ from app.services.export.acceptance_exporter import (
     generate_bm04_docx,
 )
 from app.services.export.bm01_exporter import generate_bm01_docx
+from app.services.export.metadata import get_bank_export_dir
 from app.services.export.question_docx_exporter import (
     BLOOM_VN_INFO,
     export_all_modules_bloom_zip,
@@ -180,8 +181,7 @@ def export_acceptance_bundle_endpoint(
 ):
     """Xuất trọn bộ hồ sơ nghiệm thu ZIP (BM-01 + BM-02 + BM-03 + BM-04 + Câu hỏi Word)."""
     course = _get_course_or_404(course_id, db)
-    out_dir = Path(settings.DATA_DIR) / "banks" / course.ma_hoc_phan
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = get_bank_export_dir(settings.DATA_DIR, course.id, course.ma_hoc_phan)
 
     bundle_files: List[tuple[str, str]] = []
 
@@ -262,6 +262,7 @@ def export_acceptance_bundle_endpoint(
 def export_questions_endpoint(
     course_id: int,
     only_approved: bool = Query(default=True, description="Chỉ xuất câu hỏi đã duyệt (approved)"),
+    include_explanation: bool = Query(default=False, description="Kèm giải thích đáp án (trắc nghiệm)"),
     current_user: UserModel = Depends(require_course_role("giang_vien", "hoi_dong", "admin")),
     db: Session = Depends(get_db),
 ):
@@ -284,12 +285,27 @@ def export_questions_endpoint(
     mcq_questions = [q for q in questions if q.loai == "trac_nghiem"]
     essay_questions = [q for q in questions if q.loai in {"tu_luan", "van_dap"}]
 
-    out_dir = Path(settings.DATA_DIR) / "banks" / course.ma_hoc_phan
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = get_bank_export_dir(settings.DATA_DIR, course.id, course.ma_hoc_phan)
+
+    db.add(
+        AuditLogModel(
+            course_id=course_id,
+            entity_type="export",
+            entity_id=str(course_id),
+            action="export_questions",
+            after_state={
+                "only_approved": only_approved,
+                "include_explanation": include_explanation,
+                "count": len(questions),
+            },
+            user_id=current_user.username,
+        )
+    )
+    db.commit()
 
     # Nếu có cả 2 loại (hoặc tn_ket_hop_tl có cả TN và TL), tách thành 2 file Word trong ZIP
     if mcq_questions and essay_questions:
-        mcq_path = export_mcq_docx(course_id, mcq_questions)
+        mcq_path = export_mcq_docx(course_id, mcq_questions, include_explanation=include_explanation)
         essay_path = export_essay_docx(course_id, essay_questions)
         zip_path = out_dir / f"NganHangCauHoi_{course.ma_hoc_phan}.zip"
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -302,7 +318,7 @@ def export_questions_endpoint(
         )
 
     if mcq_questions and (hinh_thuc == "trac_nghiem" or not essay_questions):
-        file_path = export_mcq_docx(course_id, mcq_questions)
+        file_path = export_mcq_docx(course_id, mcq_questions, include_explanation=include_explanation)
         return FileResponse(
             path=file_path,
             media_type=_DOCX_MEDIA_TYPE,

@@ -374,7 +374,7 @@ async def process_initial_course_attachments(
     bm01_result: Optional[Dict[str, Any]] = None
     bank_result: Optional[Dict[str, Any]] = None
 
-    # 2. Nhập Ma trận cấu trúc BM-NHCHT-01 trước (để đồng bộ danh sách Module trước khi gán câu hỏi)
+    # 2. Nhập Ma trận cấu trúc BM-NHCHT-01 trước (hỗ trợ cả .docx và .pdf)
     max_upload = get_max_upload_size_bytes()
     if has_bm01 and bm01_file is not None:
         bm01_bytes = await bm01_file.read()
@@ -388,14 +388,43 @@ async def process_initial_course_attachments(
                 code="FILE_TOO_LARGE",
                 message=f"Kích thước tệp BM-NHCHT-01 vượt quá giới hạn {max_upload // (1024 * 1024)}MB.",
             )
-        validate_magic_bytes(bm01_bytes[:64], Path(bm01_file.filename).suffix.lower())
-        bm01_result = import_bm01_matrices(
-            course_id=course_id,
-            file_bytes=bm01_bytes,
-            filename=bm01_file.filename,
-            db=db,
-            sync_bank_if_empty=sync_bank_if_empty,
-        )
+        bm01_ext = Path(bm01_file.filename).suffix.lower()
+        validate_magic_bytes(bm01_bytes[:64], bm01_ext)
+        if bm01_ext == ".pdf":
+            from app.services.matrix.bm01_importer import preview_bm01_matrices, _sync_exam_config_from_matrices
+            from app.services.matrix.service import save_and_approve_matrices
+            from app.schemas.matrix import Matrix
+
+            bm01_result = await preview_bm01_matrices(
+                course_id=course_id,
+                file_bytes=bm01_bytes,
+                filename=bm01_file.filename,
+                db=db,
+                sync_bank_if_empty=sync_bank_if_empty,
+                use_ai=True,
+            )
+            save_and_approve_matrices(
+                course_id=course_id,
+                exam_rows=bm01_result["exam_matrix"]["rows"],
+                bank_rows=bm01_result["bank_matrix"]["rows"],
+                approve=False,
+                db=db,
+            )
+            _sync_exam_config_from_matrices(
+                course_id=course_id,
+                exam_matrix=Matrix.model_validate(bm01_result["exam_matrix"]),
+                bank_matrix=Matrix.model_validate(bm01_result["bank_matrix"]),
+                db=db,
+            )
+            db.commit()
+        else:
+            bm01_result = import_bm01_matrices(
+                course_id=course_id,
+                file_bytes=bm01_bytes,
+                filename=bm01_file.filename,
+                db=db,
+                sync_bank_if_empty=sync_bank_if_empty,
+            )
 
     # 3. Nhập Ngân hàng câu hỏi có sẵn (giữ nguyên ma trận BM-01 nếu vừa tải kèm BM-01, ngược lại tự hiệu chỉnh ma trận từ ngân hàng)
     if has_bank and bank_file is not None:
