@@ -1,9 +1,12 @@
 """Proposal Engine managing lifecycle of EditProposals: dry-run, apply, reject, and LIFO undo (SPEC N18-N23)."""
 
 import asyncio
+import sqlite3
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
-from sqlalchemy.orm import Session
+from sqlalchemy import Update, exists, update
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session, aliased
 
 from app.core.errors import AQBBException, EntityNotFoundException
 from app.core.logging import get_logger
@@ -221,6 +224,7 @@ async def apply_proposal_async(
     user_id: str = "giang_vien",
     course_id: Optional[int] = None,
     confirm_large_batch: bool = False,
+    revision_item_tt: Optional[int] = None,
 ) -> EditProposal:
     """Phiên bản bất đồng bộ của apply_proposal (N19, N20, N21, N23 + IDOR guard)."""
     return await _apply_proposal_impl(
@@ -229,6 +233,7 @@ async def apply_proposal_async(
         user_id=user_id,
         course_id=course_id,
         confirm_large_batch=confirm_large_batch,
+        revision_item_tt=revision_item_tt,
     )
 
 
@@ -257,12 +262,97 @@ def apply_proposal(
         )
 
 
+def _check_preview_cells(actions: list, before: dict, current: dict) -> None:
+    """Compare only cells explicitly targeted by set_cell or move_between_cells."""
+    targets = set()
+    for action in actions:
+        args = action.get("args") or {}
+        if action["tool"] == "set_cell":
+            targets.add((args["matrix_type"], args["module_id"], args["bloom_level"]))
+        elif action["tool"] == "move_between_cells":
+            for side in ("from", "to"):
+                targets.add((args["matrix_type"], args[f"{side}_module"], args[f"{side}_bloom"]))
+
+    def cells(snapshot):
+        return {
+            (kind, row.get("module_id") or row.get("module_code")): row.get("bloom", {})
+            for kind in ("exam_matrix", "bank_matrix")
+            for row in snapshot.get(kind, {}).get("rows", [])
+        }
+
+    if not targets:
+        return
+    previous, latest = cells(before), cells(current)
+    for kind, module, level in sorted(targets):
+        key = (kind, module)
+        if key not in previous or key not in latest or previous[key].get(level, 0) != latest[key].get(level, 0):
+            raise AQBBException(
+                code="STALE_PROPOSAL",
+                message=f"Ô ma trận của {module} đã thay đổi từ lúc xem trước. Hãy chọn Sửa lại để tạo đề xuất mới.",
+                status_code=409,
+                details={"matrix_type": kind, "module_id": module, "bloom": level},
+            )
+
+
+def _claim_bank_version(db: Session, prop: EditProposalModel, version: int) -> None:
+    """Reserve this version before tools run. Rollback restores the counter."""
+    pending = exists().where(
+        EditProposalModel.id == prop.id,
+        EditProposalModel.course_id == prop.course_id,
+        EditProposalModel.trang_thai == "pending",
+    )
+    statement = (
+        update(CourseModel)
+        .where(CourseModel.id == prop.course_id, CourseModel.bank_version == version, pending)
+        .values(bank_version=version + 1)
+        .execution_options(synchronize_session=False)
+    )
+    _guarded_update(db, statement)
+
+
+def _guarded_update(db: Session, statement: Update) -> None:
+    """Acquire the write transaction only if the decision is still valid."""
+    try:
+        _execute_guarded_update(db, statement)
+    except Exception:
+        db.rollback()
+        raise
+
+
+def _execute_guarded_update(db: Session, statement: Update) -> None:
+    connection = db.connection()
+    sqlite = connection.dialect.name == "sqlite"
+    if sqlite:
+        # A second synchronous write must not block the event loop during Critic.
+        timeout = connection.exec_driver_sql("PRAGMA busy_timeout").scalar_one()
+        connection.exec_driver_sql("PRAGMA busy_timeout=0")
+    try:
+        claimed = connection.execute(statement).rowcount
+    except OperationalError as exc:
+        code = getattr(exc.orig, "sqlite_errorcode", 0) & 0xFF
+        if not sqlite or code not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            raise
+        raise AQBBException(
+            "BANK_BUSY", "Có thao tác ghi đang diễn ra. Vui lòng thử lại sau.", 409
+        ) from None
+    finally:
+        if sqlite:
+            connection.exec_driver_sql(f"PRAGMA busy_timeout={int(timeout)}")
+    if claimed != 1:
+        raise AQBBException(
+            "PROPOSAL_CONFLICT",
+            "Ngân hàng hoặc đề xuất vừa thay đổi. Hãy tải lại và kiểm tra trước khi xác nhận.",
+            409,
+        )
+
+
 async def _apply_proposal_impl(
     proposal_id: str,
     db: Session,
     user_id: str,
     course_id: Optional[int],
     confirm_large_batch: bool,
+    revision_item_tt: Optional[int] = None,
 ) -> EditProposal:
     query = db.query(EditProposalModel).filter_by(id=proposal_id)
     if course_id is not None:
@@ -320,11 +410,27 @@ async def _apply_proposal_impl(
                 )
 
     # Chụp snapshot ngay tại thời điểm trước khi apply để LIFO Undo khôi phục chính xác trạng thái liền kề
-    prop.before_snapshot = capture_course_snapshot(prop.course_id, db)
-
+    current = capture_course_snapshot(prop.course_id, db)
+    _check_preview_cells(actions, prop.before_snapshot or {}, current)
+    # N19: the approved before/after values must still reflect the selected questions.
+    for change in (prop.diff or {}).get("cau_hoi") or []:
+        ma = change["ma"]
+        expected = change.get("truoc") or {}
+        actual = current["questions"].get(ma)
+        if (not expected and actual is not None) or (
+            expected and (actual is None or any(actual.get(k) != v for k, v in expected.items()))
+        ):
+            raise AQBBException(
+                code="STALE_PROPOSAL",
+                message=f"Câu {ma} đã thay đổi từ lúc xem trước. Hãy chọn Sửa lại để tạo đề xuất mới.",
+                status_code=409,
+                details={"question_ma": ma},
+            )
     content_mutated_mas: List[str] = []
-
     try:
+        _claim_bank_version(db, prop, current["bank_version"])
+        db.refresh(course, attribute_names=["bank_version"])
+        prop.before_snapshot = current
         for act in actions:
             tool_name = act.get("tool")
             args = act.get("args", {})
@@ -362,9 +468,6 @@ async def _apply_proposal_impl(
                 "khong_dat": int(critic_res.get("khong_dat", 0)),
             }
 
-        # Tăng phiên bản ngân hàng (SPEC N23)
-        course.bank_version = (course.bank_version or 1) + 1
-
         # Gán applied_at đơn điệu tăng để đảm bảo thứ tự LIFO chính xác ngay cả trong các lệnh liên tiếp nhanh
         now = datetime.utcnow()
         latest_applied = (
@@ -392,12 +495,28 @@ async def _apply_proposal_impl(
             user_id=user_id,
         )
         db.add(audit)
+        if revision_item_tt is not None:
+            from app.models.user import UserModel
+            from app.services.acceptance.service import link_proposal_to_revision_item
+
+            actor = db.query(UserModel).filter_by(username=user_id).one()
+            link_proposal_to_revision_item(
+                course_id=prop.course_id,
+                item_tt=revision_item_tt,
+                proposal_id=prop.id,
+                current_user=actor,
+                db=db,
+                commit=False,
+            )
         db.commit()
         db.refresh(prop)
 
         logger.info("Đã áp dụng thành công EditProposal %s (bank_version: %d)", prop.id, course.bank_version)
         return _db_model_to_schema(prop)
 
+    except AQBBException:
+        db.rollback()
+        raise
     except Exception as e:
         db.rollback()
         logger.error("Lỗi khi áp dụng EditProposal %s: %s", prop.id, str(e), exc_info=True)
@@ -424,7 +543,12 @@ def reject_proposal(
             message=f"Chỉ có thể từ chối đề xuất đang ở trạng thái 'pending' (hiện tại: {prop.trang_thai}).",
         )
 
-    prop.trang_thai = "rejected"
+    _guarded_update(db, update(EditProposalModel).where(
+        EditProposalModel.id == prop.id,
+        EditProposalModel.course_id == prop.course_id,
+        EditProposalModel.trang_thai == "pending",
+    ).values(trang_thai="rejected"))
+    db.refresh(prop, attribute_names=["trang_thai"])
     audit = AuditLogModel(
         course_id=prop.course_id,
         entity_type="edit_proposal",
@@ -506,6 +630,20 @@ def undo_proposal(
     if not snap:
         raise AQBBException(code="NO_SNAPSHOT_DATA", message="Không có dữ liệu snapshot trước đó để hoàn tác.")
 
+    newer = aliased(EditProposalModel)
+    later_applied = exists().where(
+        newer.course_id == course_id,
+        newer.trang_thai == "applied",
+        newer.id != prop.id,
+        newer.applied_at > prop.applied_at if prop.applied_at is not None else newer.applied_at.isnot(None),
+    )
+    _guarded_update(db, update(EditProposalModel).where(
+        EditProposalModel.id == prop.id,
+        EditProposalModel.course_id == course_id,
+        EditProposalModel.trang_thai == "applied",
+        ~later_applied,
+    ).values(trang_thai="undone"))
+    db.refresh(prop, attribute_names=["trang_thai"])
     course = db.query(CourseModel).filter_by(id=course_id).first()
     if course:
         if "bank_version" in snap and snap["bank_version"] is not None:
@@ -622,8 +760,6 @@ def undo_proposal(
             # Câu hỏi mới sinh trong proposal bị undo -> chuyển sang archived (N21)
             q.status = "archived"
 
-    prop.trang_thai = "undone"
-
     audit = AuditLogModel(
         course_id=course_id,
         entity_type="edit_proposal",
@@ -634,7 +770,14 @@ def undo_proposal(
         user_id=user_id,
     )
     db.add(audit)
-    db.commit()
+    from app.services.acceptance.service import mark_proposal_undone_in_revision_report
+
+    try:
+        mark_proposal_undone_in_revision_report(course_id, prop.id, user_id, db)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
     if modules_changed:
         _invalidate_faiss_index_safely(course_id)

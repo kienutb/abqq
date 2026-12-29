@@ -139,6 +139,7 @@ async def apply_proposal_endpoint(
             user_id=current_user.username,
             db=db,
             confirm_large_batch=confirm_large_batch,
+            revision_item_tt=revision_item_tt,
         )
 
     if applied_result is None:
@@ -148,18 +149,7 @@ async def apply_proposal_endpoint(
             user_id=current_user.username,
             course_id=course_id,
             confirm_large_batch=confirm_large_batch,
-        )
-
-    if revision_item_tt is not None:
-        from app.services.acceptance.service import link_proposal_to_revision_item
-
-        link_proposal_to_revision_item(
-            course_id=course_id,
-            item_tt=revision_item_tt,
-            proposal_id=proposal_id,
-            current_user=current_user,
-            db=db,
-            auto_fill_explanation=True,
+            revision_item_tt=revision_item_tt,
         )
 
     return applied_result
@@ -206,18 +196,9 @@ async def undo_proposal_endpoint(
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """Hoàn tác một đề xuất đã áp dụng theo thứ tự LIFO dựa trên applied_at (SPEC N23)."""
-    result = undo_proposal(
+    return undo_proposal(
         course_id=course_id,
         proposal_id=proposal_id,
         db=db,
         user_id=current_user.username,
     )
-    from app.services.acceptance.service import mark_proposal_undone_in_revision_report
-
-    mark_proposal_undone_in_revision_report(
-        course_id=course_id,
-        proposal_id=proposal_id,
-        actor=current_user.username,
-        db=db,
-    )
-    return result

@@ -17,6 +17,8 @@ with tempfile.TemporaryDirectory(prefix="aqbb-") as folder:
                 work / name,
                 ignore=shutil.ignore_patterns("__pycache__", ".env*", "*.db"),
             )
+    (work / "scripts").mkdir()
+    shutil.copy(root / "scripts" / "coordinate_ag.py", work / "scripts")
     frontend_dist = root / "frontend" / "dist"
     if frontend_dist.exists():
         shutil.copytree(frontend_dist, work / "frontend" / "dist")

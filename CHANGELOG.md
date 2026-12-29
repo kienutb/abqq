@@ -2,6 +2,13 @@
 
 ## Chưa phát hành
 
+- Bảo vệ thao tác xác nhận, hủy và hoàn tác đề xuất khi nhiều người cùng thao tác. Trả lỗi 409 khi tranh chấp ghi, tránh tăng phiên bản hoặc ghi nhật ký thành công hai lần.
+
+- Ngăn đề xuất cũ ghi đè trường câu hỏi hoặc ô ma trận đã thay đổi sau khi xem trước, kể cả ô đích khi chuyển câu giữa hai ô. Giữ trạng thái mở của góp ý sau hoàn tác, bảo toàn giải trình thủ công và tránh tạo dòng trùng khi đồng bộ BM-04.
+
+- Trợ lý tự chuyển theo 13 công đoạn. Mười một vai trò tư vấn dùng dữ liệu đã lưu. Ma trận và Ngân hàng tiếp tục dùng đề xuất có xác nhận. Bản nháp được giữ riêng trong phiên và các tab đồng bộ khi đổi tài khoản.
+- Áp dụng hoặc hoàn tác đề xuất và cập nhật góp ý BM-04 trong cùng giao dịch. Nếu liên kết thất bại, dữ liệu ngân hàng giữ nguyên.
+
 - **Luồng khép kín chỉnh sửa sau ý kiến thẩm định Hội đồng (`BM-02/BM-03 -> BM-04 <-> AI EditProposal`):**
   - Mở rộng `RevisionItemBM04` thêm `related_question_mas`, `linked_proposal_ids`, `status` (`open`/`in_progress`/`resolved`), nâng cấp `POST /acceptance/revision-report/init-from-reviews` sang chế độ gộp bảo toàn giải trình cũ và tự trích xuất mã câu hỏi `C#-#-###`.
   - Bổ sung `POST /acceptance/revision-report/link-proposal` và mở rộng `ApplyProposalRequest.revision_item_tt` để tự động gắn kết, điền giải trình BM-04 khi áp dụng đề xuất AI và tự mở lại trạng thái khi hoàn tác LIFO.

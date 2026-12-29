@@ -170,6 +170,7 @@ export function Login() {
                 },
                 {
                   onSuccess: (r) => {
+                    window.dispatchEvent(new Event("aqbb-login"));
                     client.setQueryData(["/auth/me"], { user: r.user });
                     nav("/", { replace: true });
                   },
@@ -554,9 +555,6 @@ function Course() {
     sessionStorage.setItem(selectionKey, JSON.stringify(codes));
   }
   function openAssistant(req: Row) {
-    if (Array.isArray(req.questionMas) && req.questionMas.length > 0) {
-      select(req.questionMas);
-    }
     setAssistantRequest({ ...req, nonce: Date.now() });
     setDrawerOpen(true);
   }
@@ -780,12 +778,46 @@ function Root() {
     [msg, toast] = useState(""),
     busy = useIsMutating();
   useEffect(() => {
-    const expire = () => {
+    const channel =
+      typeof BroadcastChannel === "undefined"
+        ? null
+        : new BroadcastChannel("aqbb-session");
+    const clearSession = () => {
       client.clear();
+      toast("");
+      for (const key of Object.keys(sessionStorage)) {
+        if (key.startsWith("aqbb:") || key.startsWith("selected:"))
+          sessionStorage.removeItem(key);
+      }
+    };
+    const reset = () => {
+      clearSession();
       nav("/login", { replace: true });
     };
+    // Cookies are shared between tabs. Never broadcast credentials or chat data.
+    const expire = () => {
+      channel?.postMessage("logout");
+      reset();
+    };
+    const login = () => {
+      clearSession();
+      channel?.postMessage("login");
+    };
+    if (channel)
+      channel.onmessage = ({ data }) => {
+        if (data === "logout") reset();
+        if (data === "login") {
+          clearSession();
+          nav("/", { replace: true });
+        }
+      };
     window.addEventListener("expired", expire);
-    return () => window.removeEventListener("expired", expire);
+    window.addEventListener("aqbb-login", login);
+    return () => {
+      window.removeEventListener("expired", expire);
+      window.removeEventListener("aqbb-login", login);
+      channel?.close();
+    };
   }, [client, nav]);
   useEffect(() => {
     const t = setTimeout(() => toast(""), 5000);

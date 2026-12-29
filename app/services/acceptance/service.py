@@ -730,8 +730,6 @@ def init_revision_report_from_reviews(
                 st = prev_status
             else:
                 st = "resolved" if giai_trinh.strip() else default_status
-            if st == "open" and giai_trinh.strip():
-                st = "resolved"
             return {
                 "tt": 0,
                 "y_kien_hoi_dong": y_kien,
@@ -800,7 +798,8 @@ def init_revision_report_from_reviews(
 
     # 3. Tóm tắt các EditProposal đã áp dụng hoặc đang chờ áp dụng (chỉ bổ sung nếu chưa gắn vào 1 dòng góp ý)
     already_linked_props: Set[str] = set()
-    for it in items:
+    # Manual rows are restored below, but their links already count here.
+    for it in [*items, *existing_by_key.values()]:
         for pid in it.get("linked_proposal_ids") or []:
             already_linked_props.add(str(pid))
 
@@ -926,13 +925,19 @@ def update_revision_report(
         if r and r[0]
     }
 
+    # Saving an unrelated edit must not close feedback reopened by undo.
+    open_explanations = {
+        (row.get("y_kien_hoi_dong"), row.get("y_kien_giai_trinh"))
+        for row in report.items or [] if row.get("status") == "open"
+    }
     normalized_items = []
     for idx, item in enumerate(req.items, 1):
         d = item.model_dump()
         d["tt"] = idx
         detected = _extract_question_codes(d.get("y_kien_hoi_dong", ""), valid_codes)
         d["related_question_mas"] = _merge_unique(d.get("related_question_mas") or [], detected)
-        if d.get("status") == "open" and (d.get("y_kien_giai_trinh") or "").strip():
+        if (d["status"] == "open" and d["y_kien_giai_trinh"].strip()
+                and (d["y_kien_hoi_dong"], d["y_kien_giai_trinh"]) not in open_explanations):
             d["status"] = "resolved"
         normalized_items.append(d)
 
@@ -962,6 +967,8 @@ def link_proposal_to_revision_item(
     current_user: UserModel,
     db: Session,
     auto_fill_explanation: bool = True,
+    *,
+    commit: bool = True,
 ) -> RevisionReportBM04:
     """Gắn 1 EditProposal (đã áp dụng hoặc chờ duyệt) vào dòng góp ý BM-04 và tự điền giải trình."""
     _ensure_course(course_id, db)
@@ -991,13 +998,15 @@ def link_proposal_to_revision_item(
         _extract_proposal_question_codes(prop),
     )
 
+    appended = False
     if prop.trang_thai == "applied":
         target["status"] = "resolved"
         if auto_fill_explanation:
             summary_line = _build_proposal_explanation_line(prop)
-            existing_gt = str(target.get("y_kien_giai_trinh") or "").strip()
+            existing_gt = str(target.get("y_kien_giai_trinh") or "")
             if prop.id not in existing_gt:
-                target["y_kien_giai_trinh"] = f"{existing_gt}\n{summary_line}".strip() if existing_gt else summary_line
+                appended = True
+                target["y_kien_giai_trinh"] = f"{existing_gt}\n{summary_line}" if existing_gt else summary_line
             existing_gc = str(target.get("ghi_chu") or "").strip()
             tag = f"Proposal {prop.id}"
             if tag not in existing_gc:
@@ -1012,12 +1021,14 @@ def link_proposal_to_revision_item(
             entity_type="acceptance_bm04",
             entity_id=str(report.id),
             action="link_proposal_to_bm04",
-            after_state={"item_tt": item_tt, "proposal_id": prop.id, "proposal_status": prop.trang_thai},
+            after_state={"item_tt": item_tt, "proposal_id": prop.id, "proposal_status": prop.trang_thai,
+                         "appended_explanation": appended},
             user_id=current_user.username,
         )
     )
-    db.commit()
-    db.refresh(report)
+    if commit:
+        db.commit()
+        db.refresh(report)
     return _revision_to_schema(report)
 
 
@@ -1033,12 +1044,28 @@ def mark_proposal_undone_in_revision_report(
         return
 
     items = [dict(it) for it in (report.items or [])]
+    if not any(proposal_id in (it.get("linked_proposal_ids") or []) for it in items):
+        return
+    # Remove only the exact suffix we appended. Keep manual edits and legacy text.
+    prop = db.query(EditProposalModel).filter_by(id=proposal_id, course_id=course_id).one()
+    summary = _build_proposal_explanation_line(prop)
+    events = db.query(AuditLogModel.after_state).filter_by(
+        course_id=course_id, entity_type="acceptance_bm04", entity_id=str(report.id),
+        action="link_proposal_to_bm04",
+    )
+    appended_to = {
+        event.get("item_tt") for (event,) in events
+        if event and event.get("proposal_id") == proposal_id and event.get("appended_explanation")
+    }
     changed = False
     for it in items:
         linked = list(it.get("linked_proposal_ids") or [])
         if proposal_id not in linked:
             continue
         changed = True
+        if it.get("tt") in appended_to:
+            text = str(it.get("y_kien_giai_trinh") or "")
+            it["y_kien_giai_trinh"] = "" if text == summary else text.removesuffix("\n" + summary)
         undo_note = f"(Đã hoàn tác Proposal {proposal_id})"
         existing_gc = str(it.get("ghi_chu") or "").strip()
         if undo_note not in existing_gc:
@@ -1072,7 +1099,7 @@ def mark_proposal_undone_in_revision_report(
                 user_id=actor,
             )
         )
-        db.commit()
+        # The proposal engine commits the undo and the report together.
 
 
 def approve_revision_report(

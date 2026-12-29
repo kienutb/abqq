@@ -233,3 +233,60 @@ def test_bank_agent_edit_proposal_and_lock_protection(setup_course_with_data, cl
     data_l = res_locked.json()
     assert data_l["type"] == "rejected"
     assert "đã được khóa" in data_l["reply"] or "đã bị khóa" in data_l["reply"] or "khóa bảo vệ" in data_l["reply"]
+
+
+def test_matrix_stale_preview_is_scoped_to_target_cells(setup_course_with_data, client, db_session):
+    from app.models.matrix import MatrixModel
+
+    cid = setup_course_with_data
+    base = f"/api/v1/courses/{cid}/proposals"
+
+    def count(kind, level):
+        db_session.expire_all()
+        matrix = db_session.query(MatrixModel).filter_by(course_id=cid, matrix_type=kind).one()
+        row = next(r for r in matrix.rows if (r.get("module_id") or r.get("module_code")) == "M1")
+        return row["bloom"].get(level, 0)
+
+    def preview(kind, level, value):
+        r = client.post(base + "/dry-run", json={
+            "lenh_goc": "Thử cập nhật ô ma trận",
+            "thao_tac": [{"tool": "set_cell", "args": {
+                "matrix_type": kind, "module_id": "M1", "bloom_level": level, "count": value,
+            }}],
+        })
+        assert r.status_code == 201
+        return base + "/" + r.json()["id"] + "/apply"
+
+    bank, exam = "bank_matrix", "exam_matrix"
+    start = count(bank, "nho")
+    other = count(bank, "hieu")
+    exam_start = count(exam, "nho")
+    first = preview(bank, "nho", start + 2)
+    stale = preview(bank, "nho", start + 3)
+    independent = preview(bank, "hieu", other + 1)
+    different_matrix = preview(exam, "nho", max(0, exam_start - 1) if exam_start else 1)
+    assert client.post(first).status_code == 200
+    assert client.post(independent).status_code == 200
+    assert client.post(different_matrix).status_code == 200
+    conflict = client.post(stale)
+    assert conflict.status_code == 409
+    assert conflict.json()["error"]["code"] == "STALE_PROPOSAL"
+    assert count(bank, "nho") == start + 2
+    assert count(bank, "hieu") == other + 1
+    assert count(exam, "nho") != exam_start
+
+    # A move must not change either cell when its destination has changed.
+    move = client.post(base + "/dry-run", json={
+        "lenh_goc": "Chuyển một câu từ Nhớ sang Hiểu",
+        "thao_tac": [{"tool": "move_between_cells", "args": {
+            "matrix_type": bank, "from_module": "M1", "from_bloom": "nho",
+            "to_module": "M1", "to_bloom": "hieu", "count": 1,
+        }}],
+    })
+    assert move.status_code == 201
+    assert client.post(preview(bank, "hieu", other + 2)).status_code == 200
+    blocked = client.post(f"{base}/{move.json()['id']}/apply")
+    assert blocked.status_code == 409
+    assert blocked.json()["error"]["code"] == "STALE_PROPOSAL"
+    assert count(bank, "nho") == start + 2
+    assert count(bank, "hieu") == other + 2

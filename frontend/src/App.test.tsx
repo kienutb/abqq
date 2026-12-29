@@ -1,11 +1,18 @@
 import { beforeAll, afterAll, afterEach, it, expect, vi } from "vitest";
-import { cleanup, render, screen, fireEvent } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { http, HttpResponse } from "msw";
 import App from "./App";
 import { api } from "./api/client";
 const json = HttpResponse.json,
-  user = { role: "giang_vien", full_name: "Giảng viên A" };
+  user = { id: 42, role: "giang_vien", full_name: "Giảng viên A" };
 const server = setupServer(
   http.get("*/auth/me", () => json({ user, csrf_token: "token" })),
   http.get("*/dashboard/stats", () => json({ summary: {}, courses: [] })),
@@ -27,6 +34,7 @@ beforeAll(() => {
 });
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   vi.restoreAllMocks();
   server.resetHandlers();
 });
@@ -222,7 +230,10 @@ it("kiểm định N13 và tải bộ nghiệm thu", async () => {
   await screen.findByText("Đã tải tệp");
   expect(bundle).toBe(true);
 });
-it("hết phiên đưa về đăng nhập", async () => {
+it("hết phiên xóa mã hội thoại và lựa chọn của AQBB trước khi đăng nhập lại", async () => {
+  sessionStorage.setItem("aqbb:42:/courses/1:syllabus:syllabus:", "test");
+  sessionStorage.setItem("selected:42/courses/1", "[]");
+  sessionStorage.setItem("unrelated", "keep");
   server.use(
     http.get("*/auth/me", () =>
       json(
@@ -234,6 +245,12 @@ it("hết phiên đưa về đăng nhập", async () => {
   open("/");
   await screen.findByText("Đăng nhập AQBB");
   expect(location.pathname).toBe("/login");
+  expect(
+    sessionStorage.getItem("aqbb:42:/courses/1:syllabus:syllabus:"),
+  ).toBeNull();
+  expect(sessionStorage.getItem("selected:42/courses/1")).toBeNull();
+  expect(sessionStorage.getItem("unrelated")).toBe("keep");
+  sessionStorage.removeItem("unrelated");
 });
 it("ngân hàng phân trang, khóa và tổng theo backend", async () => {
   server.use(
@@ -447,6 +464,12 @@ it("BM-04 mở Trợ lý AI từ góp ý và tự gắn revision_item_tt khi áp
             y_kien_giai_trinh: "",
             ghi_chu: "BM-02 #1",
             related_question_mas: ["C1-1-001"],
+            linked_proposal_ids: applyPayload ? ["prop-bm04"] : [],
+            status: applyPayload ? "resolved" : "open",
+          },
+          {
+            tt: 2,
+            y_kien_hoi_dong: "Góp ý còn lại",
             linked_proposal_ids: [],
             status: "open",
           },
@@ -460,7 +483,7 @@ it("BM-04 mở Trợ lý AI từ góp ý và tự gắn revision_item_tt khi áp
   );
   open("/courses/1/council?tab=revision-report");
   await screen.findByText("Câu C1-1-001");
-  fireEvent.click(screen.getByText("Nhờ AI đề xuất sửa"));
+  fireEvent.click(screen.getAllByText("Nhờ AI đề xuất sửa")[0]);
   await screen.findByText(/Đang xử lý góp ý/);
   expect(
     (screen.getByLabelText("Yêu cầu") as HTMLTextAreaElement).value,
@@ -472,6 +495,14 @@ it("BM-04 mở Trợ lý AI từ góp ý và tự gắn revision_item_tt khi áp
     confirm_large_batch: false,
     revision_item_tt: 1,
   });
+  for (let i = 0; i < 2; i++) {
+    cleanup();
+    open("/courses/1/council?tab=revision-report");
+    const done = await screen.findByText("Đã giải trình");
+    expect(done.closest("tr")?.textContent).toContain("prop-bm04");
+    const pending = screen.getByText("Chưa xử lý");
+    expect(pending.closest("tr")?.textContent).toContain("Góp ý còn lại");
+  }
 });
 it("Giữ lựa chọn nguồn khi sinh theo ô", async () => {
   let sent: any;
@@ -546,4 +577,322 @@ it("Tìm học phần không dấu và xóa bộ lọc", async () => {
   fireEvent.change(search, { target: { value: "zzzz" } });
   fireEvent.click(screen.getByText("Xóa bộ lọc"));
   screen.getByRole("link", { name: "Mở M02" });
+});
+
+it("Trợ lý tự chuyển theo công đoạn và tách hội thoại", async () => {
+  const calls: Record<string, unknown>[] = [];
+  server.use(
+    http.get("*/agent/agents", () =>
+      json({
+        agents: [],
+        advisors: {
+          syllabus: {
+            description: "Kiểm tra đề cương",
+            quick_commands: ["Kiểm tra CLO đã lưu"],
+          },
+          minutes: {
+            description: "Đối chiếu biên bản",
+            quick_commands: ["Điểm từ đâu?"],
+          },
+        },
+      }),
+    ),
+    http.get("*/agent/history", () => json([])),
+    http.get("*/proposals", () => json([])),
+    http.get("*/acceptance/minutes", () => json(null)),
+    http.post("*/agent/chat", async ({ request }) => {
+      const data = JSON.parse(await request.text());
+      calls.push(data);
+      return json({
+        conversation_id: "advisor_" + data.agent_type + "_1",
+        reply: "Đã đọc " + data.agent_type,
+      });
+    }),
+  );
+  for (const [path, suggestion, stage] of [
+    ["syllabus", "Kiểm tra CLO đã lưu", "syllabus"],
+    ["council?tab=minutes", "Điểm từ đâu?", "minutes"],
+    ["syllabus", "Kiểm tra CLO đã lưu", "syllabus"],
+  ]) {
+    const app = renderAt(path);
+    fireEvent.click(await screen.findByText("Trợ lý AI"));
+    fireEvent.click(await screen.findByText(suggestion));
+    fireEvent.click(screen.getByText("Gửi"));
+    await screen.findByText("Đã đọc " + stage);
+    app.unmount();
+  }
+  function renderAt(path: string) {
+    history.replaceState({}, "", "/courses/1/" + path);
+    return render(<App />);
+  }
+  expect(calls.map((c) => [c.agent_type, c.conversation_id])).toEqual([
+    ["syllabus", null],
+    ["minutes", null],
+    ["syllabus", "advisor_syllabus_1"],
+  ]);
+});
+
+it("Đóng trợ lý giữ nháp và nhận đúng phản hồi đầu tiên khi mở lại", async () => {
+  sessionStorage.clear();
+  let finish!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  server.use(
+    http.get("*/agent/agents", () =>
+      json({
+        agents: [],
+        advisors: { syllabus: { quick_commands: ["Đọc CLO"] } },
+      }),
+    ),
+    http.post("*/agent/chat", async () => {
+      await waiting;
+      return json({
+        conversation_id: "advisor_syllabus_late",
+        reply: "Đã trả lời",
+      });
+    }),
+    http.get("*/agent/history", ({ request }) =>
+      json(
+        new URL(request.url).searchParams.get("conversation_id") ===
+          "advisor_syllabus_late"
+          ? [{ id: 1, sender: "assistant", text: "Phản hồi đến muộn" }]
+          : [],
+      ),
+    ),
+  );
+  open("/courses/1/syllabus");
+  const show = async () =>
+    fireEvent.click(await screen.findByText("Trợ lý AI"));
+  await show();
+  await screen.findByText("Đọc CLO");
+  fireEvent.change(screen.getByLabelText("Yêu cầu"), {
+    target: { value: "Đọc giúp tôi" },
+  });
+  for (let i = 0; i < 3; i++) {
+    fireEvent.click(screen.getByLabelText("Đóng"));
+    await show();
+    await screen.findByDisplayValue("Đọc giúp tôi");
+  }
+  fireEvent.click(screen.getByText("Gửi"));
+  fireEvent.click(screen.getByLabelText("Đóng"));
+  await show();
+  expect((screen.getByText("Gửi") as HTMLButtonElement).disabled).toBe(true);
+  finish();
+  await screen.findByText("Phản hồi đến muộn");
+  expect((screen.getByLabelText("Yêu cầu") as HTMLTextAreaElement).value).toBe(
+    "",
+  );
+});
+
+it("BM-04 giữ riêng nháp của từng góp ý và nháp tư vấn", async () => {
+  sessionStorage.clear();
+  server.use(
+    http.get("*/agent/agents", () =>
+      json({
+        agents: [],
+        advisors: { "revision-report": { quick_commands: [] } },
+      }),
+    ),
+    http.get("*/acceptance/revision-report", () =>
+      json({
+        id: 1,
+        course_id: 1,
+        trang_thai_duyet: "draft",
+        items: [1, 2].map((tt) => ({
+          tt,
+          y_kien_hoi_dong: "Góp ý " + tt,
+          y_kien_giai_trinh: "",
+          ghi_chu: "",
+          related_question_mas: ["C1-1-00" + tt],
+          linked_proposal_ids: [],
+          status: "open",
+        })),
+      }),
+    ),
+  );
+  open("/courses/1/council?tab=revision-report");
+  const buttons = await screen.findAllByText("Nhờ AI đề xuất sửa");
+  const type = (value: string) =>
+    fireEvent.change(screen.getByLabelText("Yêu cầu"), { target: { value } });
+  const close = () => fireEvent.click(screen.getByLabelText("Đóng"));
+  fireEvent.click(screen.getByText("Trợ lý AI"));
+  type("Nháp tư vấn");
+  close();
+  for (const i of [0, 1]) {
+    fireEvent.click(buttons[i]);
+    expect(
+      (screen.getByLabelText("Yêu cầu") as HTMLTextAreaElement).value,
+    ).toContain("Góp ý " + (i + 1));
+    type("Nháp sửa " + i);
+    close();
+  }
+  for (const i of [0, 1, 0, 1]) {
+    fireEvent.click(buttons[i]);
+    screen.getByDisplayValue("Nháp sửa " + i);
+    fireEvent.click(screen.getByText("Bỏ gắn mục BM-04"));
+    screen.getByDisplayValue("Nháp tư vấn");
+    close();
+  }
+  expect(sessionStorage.getItem("selected:42/courses/1")).toBeNull();
+});
+
+it.each([200, 503])(
+  "Phản hồi muộn %i của Đề cương không ghi đè BM-03 khi chuyển bước",
+  async (status) => {
+    sessionStorage.clear();
+    let finish!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    server.use(
+      http.get("*/acceptance/minutes", () => json(null)),
+      http.get("*/agent/agents", () =>
+        json({
+          agents: [],
+          advisors: {
+            syllabus: { quick_commands: ["Hỏi A"] },
+            minutes: { quick_commands: ["Hỏi B"] },
+          },
+        }),
+      ),
+      http.post("*/agent/chat", async ({ request }) => {
+        const a = JSON.parse(await request.text()).agent_type === "syllabus";
+        if (a) {
+          await waiting;
+          if (status === 503)
+            return json({ error: { code: "ADVISOR_UNAVAILABLE" } }, { status });
+        }
+        return json({
+          conversation_id: a ? "advisor_syllabus_A" : "advisor_minutes_B",
+          reply: a ? "Đáp A" : "Đáp B",
+        });
+      }),
+      http.get("*/agent/history", ({ request }) =>
+        json([
+          {
+            id: 1,
+            sender: "assistant",
+            text: request.url.endsWith("_A") ? "Đáp A" : "Đáp B",
+          },
+        ]),
+      ),
+    );
+    open("/courses/1/syllabus");
+    async function change(path: string) {
+      fireEvent.click(screen.getByLabelText("Đóng"));
+      await act(async () => {
+        history.pushState({}, "", "/courses/1/" + path);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      fireEvent.click(await screen.findByText("Trợ lý AI"));
+    }
+    fireEvent.click(await screen.findByText("Trợ lý AI"));
+    fireEvent.click(await screen.findByText("Hỏi A"));
+    fireEvent.click(screen.getByText("Gửi"));
+    await change("council?tab=minutes");
+    fireEvent.click(await screen.findByText("Hỏi B"));
+    fireEvent.click(screen.getByText("Gửi"));
+    await screen.findByText("Đáp B");
+    fireEvent.change(screen.getByLabelText("Yêu cầu"), {
+      target: { value: "Nháp BM-03" },
+    });
+    finish();
+    await waitFor(() => expect(screen.queryByText("Đang xử lý…")).toBeNull());
+    expect(screen.queryByText(/Máy chủ gặp lỗi/)).toBeNull();
+    screen.getByDisplayValue("Nháp BM-03");
+    if (status === 503) {
+      await change("syllabus");
+      await screen.findByText(/Máy chủ gặp lỗi/);
+      screen.getByDisplayValue("Hỏi A");
+      expect((screen.getByText("Gửi") as HTMLButtonElement).disabled).toBe(
+        false,
+      );
+      await change("council?tab=minutes");
+      screen.getByDisplayValue("Nháp BM-03");
+      expect(screen.queryByText(/Máy chủ gặp lỗi/)).toBeNull();
+      return;
+    }
+    expect(screen.queryByText("Đáp A")).toBeNull();
+    screen.getByText("Đáp B");
+    for (const path of ["syllabus", "council?tab=minutes", "syllabus"]) {
+      await change(path);
+      await screen.findByText(path === "syllabus" ? "Đáp A" : "Đáp B");
+      expect(
+        screen.queryByText(path === "syllabus" ? "Đáp B" : "Đáp A"),
+      ).toBeNull();
+    }
+  },
+);
+
+it("Đăng xuất từ tab khác đóng trợ lý và xóa hội thoại cục bộ", async () => {
+  const peer = new BroadcastChannel("aqbb-session");
+  try {
+    server.use(
+      http.get("*/agent/agents", () =>
+        json({ agents: [], advisors: { syllabus: { quick_commands: [] } } }),
+      ),
+    );
+    open("/courses/1/syllabus");
+    fireEvent.click(await screen.findByText("Trợ lý AI"));
+    fireEvent.change(screen.getByLabelText("Yêu cầu"), {
+      target: { value: "Bản nháp A" },
+    });
+    sessionStorage.setItem("aqbb:42:old", "old");
+    peer.postMessage("logout");
+    await screen.findByText("Đăng nhập AQBB");
+    expect(sessionStorage.getItem("aqbb:42:old")).toBeNull();
+    expect(screen.queryByDisplayValue("Bản nháp A")).toBeNull();
+    peer.postMessage("login");
+    await screen.findByText("Tổng quan học phần");
+    expect(screen.queryByDisplayValue("Bản nháp A")).toBeNull();
+  } finally {
+    peer.close();
+  }
+});
+
+it("Trợ lý giữ nháp sau lỗi 503, gửi lại một lần rồi xóa nháp", async () => {
+  const attempts: string[] = [];
+  server.use(
+    http.get("*/agent/agents", () =>
+      json({
+        agents: [],
+        advisors: { syllabus: { quick_commands: ["Kiểm tra CLO mẫu"] } },
+      }),
+    ),
+    http.post("*/agent/chat", async ({ request }) => {
+      attempts.push(JSON.parse(await request.text()).message);
+      if (attempts.length === 1) {
+        return json(
+          {
+            error: {
+              code: "ADVISOR_UNAVAILABLE",
+              message: "Chi tiết kỹ thuật mẫu",
+            },
+          },
+          { status: 503 },
+        );
+      }
+      return json({
+        conversation_id: "advisor_syllabus_retry",
+        reply: "Đã kiểm tra CLO mẫu",
+      });
+    }),
+    http.get("*/agent/history", () => json([])),
+  );
+  open("/courses/1/syllabus");
+  fireEvent.click(await screen.findByText("Trợ lý AI"));
+  fireEvent.click(await screen.findByText("Kiểm tra CLO mẫu"));
+  fireEvent.click(screen.getByText("Gửi"));
+  await screen.findAllByText(/Máy chủ gặp lỗi/);
+  expect(screen.queryByText(/Chi tiết kỹ thuật mẫu/)).toBeNull();
+  fireEvent.click(screen.getByLabelText("Đóng"));
+  fireEvent.click(screen.getByText("Trợ lý AI"));
+  await screen.findByDisplayValue("Kiểm tra CLO mẫu");
+  fireEvent.click(screen.getByText("Gửi"));
+  await screen.findByText("Đã kiểm tra CLO mẫu");
+  expect(attempts).toEqual(["Kiểm tra CLO mẫu", "Kiểm tra CLO mẫu"]);
+  expect((screen.getByLabelText("Yêu cầu") as HTMLTextAreaElement).value).toBe(
+    "",
+  );
 });

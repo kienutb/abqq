@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.errors import EntityNotFoundException
+from app.services.agent.advisors import ADVISORS
 from app.core.security import require_course_role
 from app.models.course import CourseModel
 from app.models.user import UserModel
@@ -93,6 +94,8 @@ async def list_available_agents_endpoint(
     ]
     return {
         "course_id": course_id,
+        "advisors": {stage: {"name": name, "description": scope, "quick_commands": commands}
+                     for stage, (name, scope, *commands) in ADVISORS.items()},
         "agents": [
             {
                 "id": "matrix",
@@ -127,7 +130,7 @@ async def get_chat_history_endpoint(
     course = db.query(CourseModel).filter_by(id=course_id).first()
     if not course:
         raise EntityNotFoundException("Học phần", str(course_id))
-    return get_conversation_history(conversation_id=conversation_id, course_id=course_id, db=db)
+    return get_conversation_history(conversation_id=conversation_id, course_id=course_id, db=db, user_id=current_user.username)
 
 
 @router.get("/context", response_model=Dict[str, Any])

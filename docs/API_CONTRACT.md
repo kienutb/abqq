@@ -426,19 +426,28 @@ Ký hiệu quyền: `ALL` = mọi user đã đăng nhập; `GV` = `giang_vien` �
 | `GET` | `/courses/{course_id}/backup/export` | GV(`chu_tri`)/ADMIN | — | JSON Backup có `checksum_sha256` (gồm cả `proposals`, `audit_logs`, `materials`, `acceptance`) |
 | `POST` | `/courses/backup/restore` | ADMIN | JSON Backup payload | `{ course_id, ma_hoc_phan, bank_version, message }` |
 
-### 3.10. AI Edit Agent (LangGraph), Proposals & Nhật ký (`agent_chat.py`, `agent_proposals.py`, `audit.py`)
+### 3.10. Trợ lý công đoạn, AI Edit Agent (LangGraph), Proposals & Nhật ký (`agent_chat.py`, `agent_proposals.py`, `audit.py`)
+
+Các chế độ auto, matrix, bank giữ luồng EditProposal. POST /agent/chat nhận thêm agent_type theo công đoạn gồm syllabus, policy, materials, questions, critic, council, reviews, minutes, revision-report, export và audit. GET /agent/agents trả các hồ sơ tư vấn trong advisors. Các chế độ này chỉ tư vấn từ dữ liệu đã lưu, không gọi công cụ ghi. Mỗi hội thoại mới gắn với một người dùng, học phần và chế độ trợ lý. Phiên chỉnh sửa cũ dạng `conv_<uuid>` vẫn có thể tiếp tục trong học phần của người tạo. Lịch sử chat chỉ hiển thị tin nhắn của người dùng hiện tại. Lượt đầu bỏ conversation_id, lượt sau dùng ID máy chủ trả về. Lịch sử đề xuất vẫn chung theo học phần.
+
 | Method | Path | Quyền | Request / Query | Response |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/courses/{course_id}/agent/agents` | GV/HĐ/ADMIN | — | `{ agents: [{ id, name, description, quick_commands[] }] }` |
-| `POST` | `/courses/{course_id}/agent/chat` | GV/ADMIN | `{ message, conversation_id?, agent_type?: "auto"\|"matrix"\|"bank", selected_question_mas?: string[] }` | `{ conversation_id, reply, intent, proposal: EditProposal \| null, suggestions: string[] }` |
+| `GET` | `/courses/{course_id}/agent/agents` | GV/HĐ/ADMIN | — | `{ agents: [{ id, name, description, quick_commands[] }], advisors: Record<string, {name, description, quick_commands}> }` |
+| `POST` | `/courses/{course_id}/agent/chat` | GV/ADMIN | `{ message, conversation_id?, agent_type?: string, selected_question_mas?: string[] }` | `{ conversation_id, reply, intent, proposal: EditProposal \| null, suggestions: string[] }` |
 | `POST` | `/courses/{course_id}/agent/matrix/chat` | GV/ADMIN | Như trên (ép lọc Prompt Injection) | Như trên |
 | `POST` | `/courses/{course_id}/agent/bank/chat` | GV/ADMIN | Như trên (ép lọc Prompt Injection) | Như trên |
 | `GET` | `/courses/{course_id}/agent/history` | GV/HĐ/ADMIN | `?conversation_id=` (cô lập theo `course_id`!) | `ChatHistoryItem[]` |
 | `GET` | `/courses/{course_id}/proposals` | GV/HĐ/ADMIN | `?trang_thai=` | `EditProposal[]` (sắp xếp mới nhất trước) |
 | `GET` | `/courses/{course_id}/proposals/{proposal_id}` | GV/HĐ/ADMIN | — | `EditProposal` |
 | `POST` | `/courses/{course_id}/proposals/dry-run` | GV/ADMIN | `{ lenh_goc, thao_tac[] }` | `EditProposal` |
-| `POST` | `/courses/{course_id}/proposals/{proposal_id}/apply` | GV/ADMIN | `{ confirm_large_batch?: bool }` (N19) | `EditProposal` |
+| `POST` | `/courses/{course_id}/proposals/{proposal_id}/apply` | GV/ADMIN | `{ confirm_large_batch?: bool, revision_item_tt?: number }` (N19) | `EditProposal` |
 | `POST` | `/courses/{course_id}/proposals/{proposal_id}/reject` | GV/ADMIN | — | `EditProposal` |
 | `POST` | `/courses/{course_id}/proposals/{proposal_id}/undo` | GV/ADMIN | — (chỉ hoàn tác LIFO theo `applied_at`) | `{ proposal_id, status: "undone", message }` |
 | `GET` | `/courses/{course_id}/proposals/tools/metadata` | GV/HĐ/ADMIN | — | `ToolMetadata[]` |
 | `GET` | `/courses/{course_id}/audit-logs` | GV/HĐ/ADMIN | `?entity_type=&page=&page_size=` | `{ total, page, page_size, items: AuditLogItem[] }` |
+
+Khi gửi `revision_item_tt`, thao tác áp dụng và liên kết mục BM-04 dùng chung giao dịch cơ sở dữ liệu. Nếu mục không tồn tại, API trả 404 và đề xuất vẫn chờ xác nhận. Hoàn tác LIFO và cập nhật mục BM-04 liên quan cũng dùng chung giao dịch.
+
+Nếu giá trị hiện tại không còn khớp với các trường câu hỏi trong `diff.cau_hoi[].truoc`, hoặc mã câu định tạo đã tồn tại, API áp dụng trả 409 `STALE_PROPOSAL`. Đề xuất vẫn ở trạng thái chờ để người dùng có thể hủy hoặc tạo bản xem trước mới. Với `set_cell` và `move_between_cells`, API cũng so sánh các ô đích và ô nguồn với dữ liệu lúc xem trước theo loại ma trận, mã module và mức Bloom. Thay đổi ô độc lập không làm mất hiệu lực đề xuất.
+
+Khi bắt đầu áp dụng, hủy hoặc hoàn tác, nếu SQLite đang bận ghi thì API trả 409 `BANK_BUSY`. Nếu phiên bản hoặc trạng thái cần thiết thay đổi giữa bước đọc và ghi, API trả 409 `PROPOSAL_CONFLICT`. Tải lại trạng thái mới trước khi quyết định gửi lại. Lượt bị từ chối không tăng phiên bản và không ghi nhật ký thành công.

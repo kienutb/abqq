@@ -6,7 +6,8 @@ from typing import Any, List, Optional
 import uuid
 from sqlalchemy.orm import Session
 
-from app.core.errors import EntityNotFoundException
+from app.core.errors import AQBBException, EntityNotFoundException
+from app.services.agent.advisors import ADVISORS, advise
 from app.core.logging import get_logger
 from app.models.acceptance import AgentChatMessageModel
 from app.models.course import CourseModel
@@ -60,20 +61,36 @@ async def process_chat_message_async(
     if not course:
         raise EntityNotFoundException("Học phần", str(course_id))
 
-    conv_id = (request.conversation_id or "").strip() or f"conv_{uuid.uuid4().hex[:12]}"
+    stage = request.agent_type or "auto"
+    if stage not in ADVISORS and stage not in {"matrix", "bank", "auto"}:
+        raise AQBBException("INVALID_AGENT", "Trợ lý không hợp lệ.", 422)
+    prefix = f"advisor_{stage}_" if stage in ADVISORS else f"conv_{stage}_"
+    conv_id = (request.conversation_id or "").strip() or prefix + uuid.uuid4().hex
+    if request.conversation_id:
+        # Legacy edit sessions used conv_<uuid> without a stage.
+        legacy = stage not in ADVISORS and conv_id.startswith("conv_") and conv_id.count("_") == 1
+        if not legacy and not conv_id.startswith(prefix):
+            raise AQBBException("INVALID_CONVERSATION", "Hội thoại thuộc công đoạn khác.", 409)
+        if stage not in ADVISORS:
+            owner = db.query(AgentChatMessageModel.id).filter_by(
+                course_id=course_id, conversation_id=conv_id, user_id=user_id
+            ).first()
+            if not owner:
+                raise AQBBException("CONVERSATION_NOT_FOUND", "Không tìm thấy hội thoại. Hãy bắt đầu phiên mới.", 404)
     user_ts = datetime.utcnow()
-
-    # 1. Thực thi lượt LangGraph
-    graph_state = await run_agent_graph_turn(
-        course_id=course_id,
-        conversation_id=conv_id,
-        message=request.message,
-        agent_type=request.agent_type or "auto",
-        selected_question_mas=request.selected_question_mas or [],
-        user_id=user_id,
-        db=db,
-        llm_client=llm_client,
-    )
+    if stage in ADVISORS:
+        graph_state = await advise(db, course, request, conv_id, user_id, llm_client)
+    else:
+        graph_state = await run_agent_graph_turn(
+            course_id=course_id,
+            conversation_id=conv_id,
+            message=request.message,
+            agent_type=request.agent_type or "auto",
+            selected_question_mas=request.selected_question_mas or [],
+            user_id=user_id,
+            db=db,
+            llm_client=llm_client,
+        )
 
     resp_type = graph_state.get("response_type") or "answer"
     reply_text = graph_state.get("reply") or ""
@@ -170,14 +187,16 @@ def get_conversation_history(
     conversation_id: str,
     course_id: Optional[int] = None,
     db: Optional[Session] = None,
+    user_id: Optional[str] = None,
 ) -> List[ChatHistoryItem]:
     """Lấy lịch sử hội thoại từ SQLite, bắt buộc cô lập theo course_id và conversation_id."""
     if db is None or course_id is None:
         return []
 
+    query = db.query(AgentChatMessageModel).filter_by(course_id=course_id, conversation_id=conversation_id)
+    query = query.filter_by(user_id=user_id)
     rows = (
-        db.query(AgentChatMessageModel)
-        .filter_by(course_id=course_id, conversation_id=conversation_id)
+        query
         .order_by(AgentChatMessageModel.created_at.asc(), AgentChatMessageModel.id.asc())
         .all()
     )

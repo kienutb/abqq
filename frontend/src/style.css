@@ -1071,3 +1071,41 @@ dialog[aria-label="Trợ lý AI"] {
     left: 0;
   }
 }
+
+.advisorIntro {
+  margin: 20px 0 14px;
+  padding: 18px 20px;
+  background: #edf7f5;
+  border-left: 4px solid var(--accent);
+  border-radius: 0 12px 12px 0;
+}
+.advisorIntro strong {
+  font-size: 18px;
+  margin-right: 10px;
+}
+.advisorIntro p {
+  color: #38545e;
+  margin-top: 6px;
+}
+.advisorIntro .chip {
+  background: white;
+  color: var(--accent);
+}
+.advisorPrompts {
+  margin: 16px 0;
+}
+.advisorPrompts button {
+  display: flex;
+  text-align: left;
+  justify-content: start;
+  width: 100%;
+  margin: 6px 0;
+  color: var(--accent);
+}
+.advisorPrompts button::before {
+  content: "↗";
+}
+dialog[aria-label="Trợ lý AI"] form:has(.advisorPrompts) textarea {
+  margin: 10px 0 4px;
+  min-height: 112px;
+}

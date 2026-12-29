@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { api, Failure } from "../api/client";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { MessagesSquare } from "lucide-react";
 import {
   Info,
@@ -133,29 +136,83 @@ function Card({
     </section>
   );
 }
-function Chat() {
-  const {
-      base,
-      selected,
-      page,
-      user,
-      write,
-      assistantRequest,
-      clearAssistantRequest,
-    } = useApp(),
-    key = "aqbb:" + user.id + base,
-    [cid, save] = useState(() => sessionStorage.getItem(key) || ""),
-    [mode, choose] = useState(
-      assistantRequest?.mode ||
-        (page === "matrix"
-          ? "matrix"
-          : ["bank", "questions", "critic"].includes(page)
-            ? "bank"
-            : "auto"),
-    ),
-    [history, tab] = useState(false),
-    [text, set] = useState(assistantRequest?.text || ""),
-    m = useSend(),
+const titles: Record<string, string> = {
+  syllabus: "Đề cương",
+  policy: "Chính sách thi",
+  matrix: "Ma trận",
+  materials: "Tài liệu",
+  questions: "Biên soạn",
+  critic: "Thẩm định",
+  bank: "Ngân hàng",
+  council: "Hội đồng",
+  reviews: "Phiếu nhận xét BM-02",
+  minutes: "Biên bản BM-03",
+  "revision-report": "Giải trình BM-04",
+  export: "Xuất bản",
+  audit: "Nhật ký",
+};
+function Chat({
+  stage,
+  mode,
+  request,
+}: {
+  stage: string;
+  mode: string;
+  request?: Row;
+}) {
+  const { base, user, write, selected, clearAssistantRequest, openAssistant } =
+      useApp(),
+    key =
+      ["aqbb", user.id, base, stage, mode, request?.revisionItemTt ?? ""].join(
+        ":",
+      ) +
+      (request?.questionMas?.length
+        ? ":" + JSON.stringify(request.questionMas)
+        : ""),
+    client = useQueryClient(),
+    threadKey = ["assistant", key],
+    // Keep drafts in memory until logout. Only persist the conversation ID.
+    initialThread = () => ({
+      cid: sessionStorage.getItem(key) || "",
+      draft: String(request?.text ?? ""),
+      error: "",
+      pending: false,
+    }),
+    { data: thread } = useQuery({
+      queryKey: threadKey,
+      enabled: false,
+      gcTime: Infinity,
+      queryFn: initialThread,
+      initialData: initialThread,
+    }),
+    { cid, pending } = thread,
+    edit = ["matrix", "bank", "auto"].includes(mode),
+    codes: string[] =
+      request?.questionMas ??
+      (["critic", "bank"].includes(mode) ? selected : []),
+    [history, tab] = useState(!write),
+    [localText, setLocalText] = useState<string | null>(null),
+    text: string = localText ?? thread.draft,
+    set = (value: string) => {
+      setLocalText(value);
+      client.setQueryData(threadKey, { ...thread, draft: value });
+    },
+    m = useMutation({
+      mutationFn: (message: string) =>
+        api(
+          base +
+            "/agent/" +
+            (["bank", "matrix"].includes(mode) ? mode + "/" : "") +
+            "chat",
+          "POST",
+          {
+            message,
+            agent_type: mode,
+            selected_question_mas: codes,
+            conversation_id: cid || null,
+          },
+        ),
+    }),
     agents = useRead(base + "/agent/agents"),
     proposals = useRead(base + "/proposals"),
     messages = useRead(
@@ -164,17 +221,22 @@ function Chat() {
         : "",
     );
 
-  useEffect(() => {
-    if (!assistantRequest) return;
-    if (assistantRequest.text) set(assistantRequest.text);
-    if (assistantRequest.mode) choose(assistantRequest.mode);
-    tab(false);
-  }, [assistantRequest?.nonce]);
-
-  const activeRevisionTt: number | undefined =
-    assistantRequest?.revisionItemTt ?? undefined;
-
+  const lastProposal = m.data?.proposal ?? messages.data?.at(-1)?.proposal;
+  const activeRevisionTt: number | undefined = request?.revisionItemTt;
+  const profile = edit
+    ? agents.data?.agents?.find((a: Row) => a.type === mode)
+    : agents.data?.advisors?.[mode];
+  const suggestions: string[] = Array.from(
+    new Set<string>([
+      ...(m.data?.suggestions || []),
+      ...(profile?.quick_commands || []),
+    ]),
+  );
   const revise = (s: string) => {
+    if (!edit) {
+      openAssistant({ text: s, mode: "auto", stage });
+      return;
+    }
     set(s);
     tab(false);
   };
@@ -194,7 +256,42 @@ function Chat() {
   );
   return (
     <>
+      <div className="advisorIntro">
+        <strong>{request ? "Đề xuất chỉnh sửa" : titles[stage]}</strong>
+        <span className="chip">
+          {edit ? "Xem trước và xác nhận" : "Chỉ tư vấn"}
+        </span>
+        {write ? (
+          <p>
+            {profile?.description ||
+              (edit
+                ? "Kiểm tra bản so sánh trước khi áp dụng."
+                : "Dùng dữ liệu đã lưu của công đoạn này.")}
+          </p>
+        ) : (
+          <p>Vai trò hiện tại được xem lịch sử đề xuất học phần.</p>
+        )}
+        {write && mode === "critic" && codes.length > 0 && (
+          <button
+            type="button"
+            onClick={() =>
+              openAssistant({
+                stage,
+                mode: "bank",
+                questionMas: codes.slice(0, 5),
+                text: "Đề xuất sửa các câu đã chọn dựa trên lỗi thẩm định. Giữ nguyên mã câu.",
+              })
+            }
+          >
+            Nhờ trợ lý ngân hàng đề xuất sửa
+          </button>
+        )}
+        {request && !activeRevisionTt && (
+          <button onClick={clearAssistantRequest}>Về trợ lý công đoạn</button>
+        )}
+      </div>
       <button
+        disabled={!write}
         aria-pressed={!history}
         className={!history ? "active" : ""}
         onClick={() => tab(false)}
@@ -224,19 +321,39 @@ function Chat() {
         </div>
       )}
       {history ? (
-        <Load q={proposals}>
-          {(list) => (list.length ? list.map(card) : "Chưa có đề xuất")}
-        </Load>
+        <>
+          <p className="my-3 text-slate-600">Tất cả đề xuất của học phần</p>
+          <Load q={proposals}>
+            {(list) => (list.length ? list.map(card) : "Chưa có đề xuất")}
+          </Load>
+        </>
       ) : (
         <>
-          {!cid && !m.data && (
-            <p className="assistantHint">
-              Chọn gợi ý hoặc nhập yêu cầu. Bạn có thể xem thay đổi trước khi áp
-              dụng.
-            </p>
+          {cid && (
+            <button
+              disabled={pending}
+              onClick={() => {
+                sessionStorage.removeItem(key);
+                client.setQueryData(threadKey, {
+                  ...thread,
+                  cid: "",
+                  error: "",
+                  draft: "",
+                });
+                m.reset();
+                setLocalText("");
+              }}
+            >
+              Hội thoại mới
+            </button>
           )}
-          {selected.length > 0 && (
-            <p className="chip">Đã chọn · {selected.join(", ")}</p>
+          {codes.length > 0 && (
+            <p className="chip">
+              Đã chọn · {codes.join(", ")}
+              {mode === "critic" && codes.length > 5
+                ? " (chỉ xem 5 câu đầu)"
+                : ""}
+            </p>
           )}
           {cid && (
             <Load q={messages}>
@@ -258,78 +375,101 @@ function Chat() {
               {!messages.data?.some((x: Row) => x.text === m.data.reply) && (
                 <p>{m.data.reply}</p>
               )}
-              {m.data.proposal &&
-                card(
-                  proposals.data?.find(
-                    (x: Row) => x.id === m.data.proposal.id,
-                  ) || m.data.proposal,
-                )}
             </>
           )}
+          {lastProposal &&
+            card(
+              proposals.data?.find((p: Row) => p.id === lastProposal.id) ??
+                lastProposal,
+            )}
           {write && (
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                if (!text.trim()) return;
-                m.mutate(
-                  {
-                    path:
-                      base +
-                      "/agent/" +
-                      (mode === "auto" ? "" : mode + "/") +
-                      "chat",
-                    data: {
-                      message: text,
-                      agent_type: mode,
-                      selected_question_mas: selected,
-                      conversation_id: cid || null,
-                    },
-                  },
-                  {
-                    onSuccess: (r) => {
-                      sessionStorage.setItem(key, r.conversation_id);
-                      save(r.conversation_id);
-                      set("");
-                    },
-                  },
-                );
+                if (!text.trim() || pending || (!edit && !profile)) return;
+                client.setQueryData(threadKey, {
+                  ...thread,
+                  draft: text,
+                  pending: true,
+                  error: "",
+                });
+                const inFlight = client.getQueryData(threadKey);
+                setLocalText(null);
+                try {
+                  const r = await m.mutateAsync(text);
+                  // A logout or a new session invalidates the original request.
+                  if (client.getQueryData(threadKey) !== inFlight) return;
+                  sessionStorage.setItem(key, r.conversation_id);
+                  client.setQueryData(threadKey, {
+                    cid: r.conversation_id,
+                    pending: false,
+                    draft: "",
+                    error: "",
+                  });
+                  if (cid)
+                    void client.invalidateQueries({
+                      queryKey: [
+                        base +
+                          "/agent/history?conversation_id=" +
+                          encodeURIComponent(cid),
+                      ],
+                    });
+                  if (edit)
+                    void client.invalidateQueries({
+                      queryKey: [base + "/proposals"],
+                    });
+                } catch (err) {
+                  if (client.getQueryData(threadKey) !== inFlight) return;
+                  client.setQueryData(threadKey, {
+                    ...thread,
+                    draft: text,
+                    error:
+                      err instanceof Failure
+                        ? err.message
+                        : "Chưa thể gửi yêu cầu. Vui lòng thử lại.",
+                  });
+                }
               }}
             >
-              <select
-                aria-label="Trợ lý"
-                value={mode}
-                onChange={(e) => choose(e.target.value)}
-              >
-                <option value="auto">Tự động</option>
-                <option value="matrix">Ma trận</option>
-                <option value="bank">Ngân hàng</option>
-              </select>
-              <details>
-                <summary>Gợi ý lệnh</summary>
-                {[
-                  ...(m.data?.suggestions || []),
-                  ...(agents.data?.agents || [])
-                    .filter((x: Row) => mode === "auto" || x.type === mode)
-                    .flatMap((x: Row) => x.quick_commands || []),
-                ].map((s, i) => (
-                  <button key={i} type="button" onClick={() => set(s)}>
-                    {s}
-                  </button>
-                ))}
-              </details>
+              {!edit && !profile && (
+                <Load q={agents}>
+                  {() => <p role="alert">Máy chủ chưa hỗ trợ trợ lý này.</p>}
+                </Load>
+              )}
+              {suggestions.length > 0 && (
+                <details open={!cid} className="advisorPrompts">
+                  <summary>Gợi ý cho bước này</summary>
+                  {suggestions.map((s) => (
+                    <button
+                      disabled={pending}
+                      type="button"
+                      key={s}
+                      onClick={() => set(s)}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </details>
+              )}
               <textarea
                 className="w-full"
+                disabled={pending}
                 aria-label="Yêu cầu"
+                placeholder={
+                  edit
+                    ? "Mô tả thay đổi cần xem trước…"
+                    : "Hỏi về " + titles[stage] + "…"
+                }
                 value={text}
                 onChange={(e) => set(e.target.value)}
               />
               <button
                 className="primary"
-                disabled={!text.trim() || m.isPending}
+                disabled={!text.trim() || pending || (!edit && !profile)}
               >
                 Gửi
               </button>
-              {m.error?.message}
+              {thread.error && <p role="alert">{thread.error}</p>}
             </form>
           )}
         </>
@@ -338,19 +478,55 @@ function Chat() {
   );
 }
 export default function Drawer() {
-  const { drawerOpen, setDrawerOpen } = useApp();
+  const {
+    drawerOpen,
+    setDrawerOpen,
+    page,
+    assistantRequest,
+    clearAssistantRequest,
+  } = useApp();
+  const [params] = useSearchParams();
+  const sub = params.get("tab") || "council";
+  const stage =
+    page === "council" &&
+    ["reviews", "minutes", "revision-report"].includes(sub)
+      ? sub
+      : page;
+  const request =
+    assistantRequest &&
+    (assistantRequest.stage === stage ||
+      (!assistantRequest.stage && stage === "revision-report"))
+      ? assistantRequest
+      : undefined;
+  const mode = request?.mode || stage;
   const [localOpen, setLocalOpen] = useState(false);
   const open = setDrawerOpen ? !!drawerOpen : localOpen;
   const set = setDrawerOpen || setLocalOpen;
   return (
     <>
-      <button className="primary" onClick={() => set(true)}>
+      <button
+        className="primary"
+        title={"Trợ lý " + titles[stage]}
+        onClick={() => set(true)}
+      >
         <MessagesSquare size={16} />
-        Trợ lý AI
+        <span>Trợ lý AI</span>
+        <span className="hidden xl:inline">· {titles[stage]}</span>
       </button>
       {open && (
-        <Modal title="Trợ lý AI" close={() => set(false)}>
-          <Chat />
+        <Modal
+          title="Trợ lý AI"
+          close={() => {
+            set(false);
+            clearAssistantRequest();
+          }}
+        >
+          <Chat
+            key={[stage, mode, request?.nonce].join(":")}
+            stage={stage}
+            mode={mode}
+            request={request}
+          />
         </Modal>
       )}
     </>

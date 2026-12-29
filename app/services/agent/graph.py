@@ -529,6 +529,7 @@ async def apply_or_reject_node(state: AgentGraphState, config: RunnableConfig) -
             user_id=user_id,
             course_id=course_id,
             confirm_large_batch=confirm_large_batch,
+            revision_item_tt=config["configurable"].get("revision_item_tt"),
         )
         return {
             "applied_proposal": res.model_dump(mode="json"),
@@ -613,6 +614,7 @@ async def resume_proposal_in_graph(
     user_id: str,
     db: Session,
     confirm_large_batch: bool = False,
+    revision_item_tt: Optional[int] = None,
 ) -> Optional[EditProposal]:
     """Khôi phục luồng LangGraph đang interrupt tại `human_approval` để Áp dụng hoặc Từ chối EditProposal."""
     thread_id = build_thread_id(course_id, conversation_id)
@@ -620,6 +622,7 @@ async def resume_proposal_in_graph(
         "configurable": {
             "thread_id": thread_id,
             "db": db,
+            "revision_item_tt": revision_item_tt,
         }
     }
 
